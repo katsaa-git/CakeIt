@@ -2,18 +2,32 @@
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/daisy_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 petals = 5
-petal_length = 0.034
-petal_width = 0.95
-center_color = Color(1, 0.86, 0.36, 1)
-center_size = 0.32
+petal_length = 0.036
+petal_width = 1.0
+center_color = Color(1, 0.8, 0.26, 1)
+center_size = 0.34
+white_eye = true
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+petals = 5
+petal_length = 0.036
+petal_width = 1.0
+center_color = Color(1, 0.8, 0.26, 1)
+center_size = 0.34
+white_eye = true
+shape_seed = 2
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
 id = &"forget_me_nots"
 display_name = "Forget-me-nots"
 description = "Tiny five-petalled blossoms. Hold and drag to scatter a little meadow of them."
@@ -24,8 +38,8 @@ placement = 2
 brush_radius = 0.13
 rate = 9.0
 sink = 0.05
-max_tilt = 12.0
+max_tilt = 7.0
 size_jitter = 0.15
 color_mode = 2
-colors = PackedColorArray(0.55, 0.72, 0.95, 1, 0.66, 0.8, 0.98, 1, 0.5, 0.64, 0.9, 1, 0.96, 0.78, 0.86, 1)
+colors = PackedColorArray(0.42, 0.62, 0.92, 1, 0.52, 0.71, 0.96, 1, 0.38, 0.54, 0.86, 1, 0.92, 0.6, 0.74, 1)
 roughness = 0.5

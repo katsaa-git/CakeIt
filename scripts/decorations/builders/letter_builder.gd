@@ -74,6 +74,7 @@ func word(text: String, color: Color) -> MeshArrays:
 			glyphs.indices.append(i)
 	else:
 		glyphs.indices = indices
+	_soften(glyphs)
 	var box: AABB = glyphs.bounds()
 	# A capital letter is about 70% of the font's line height.
 	var scale: float = letter_height / maxf(float(FONT_SIZE) * PIXEL * 0.72, 0.001)
@@ -84,3 +85,54 @@ func word(text: String, color: Color) -> MeshArrays:
 	var offset := Vector3(middle.x, middle.y, box.position.z)
 	add_transformed(out, glyphs, Transform3D(lay, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -offset))
 	return out
+
+
+## Rounds the sharp front edge TextMesh gives its letters: the side walls stop
+## short, the face is drawn in, and a curved strip joins the two.
+static func _soften(glyphs: MeshArrays) -> void:
+	var front: float = -INF
+	var back: float = INF
+	for v in glyphs.verts:
+		front = maxf(front, v.z)
+		back = minf(back, v.z)
+	var deep: float = front - back
+	var bevel: float = deep * 0.42
+	var outward: Dictionary = {}
+	var key: Callable = func(v: Vector3) -> Vector2i: return Vector2i(roundi(v.x * 20000.0), roundi(v.y * 20000.0))
+	for i in range(glyphs.verts.size()):
+		if absf(glyphs.normals[i].z) < 0.5 and glyphs.verts[i].z > front - deep * 0.1:
+			var at: Vector2i = key.call(glyphs.verts[i])
+			outward[at] = Vector3(outward.get(at, Vector3.ZERO)) + glyphs.normals[i]
+	for at: Vector2i in outward:
+		outward[at] = Vector3(outward[at]).normalized()
+	const STEPS: int = 4
+	var added := MeshArrays.new()
+	for t in range(0, glyphs.indices.size(), 3):
+		var edge: Array[int] = []
+		for k in range(3):
+			var i: int = glyphs.indices[t + k]
+			if absf(glyphs.normals[i].z) < 0.5 and glyphs.verts[i].z > front - deep * 0.1:
+				edge.append(i)
+		if edge.size() != 2:
+			continue
+		var start: int = added.vertex_count()
+		for step in range(STEPS + 1):
+			var a: float = PI * 0.5 * float(step) / float(STEPS)
+			for i in edge:
+				var side: Vector3 = outward[key.call(glyphs.verts[i])]
+				var p: Vector3 = glyphs.verts[i] - side * bevel * 0.8 * (1.0 - cos(a)) - Vector3.BACK * bevel * (1.0 - sin(a))
+				added.add_vertex(p, (side * cos(a) + Vector3.BACK * sin(a)).normalized(), glyphs.colors[i], Vector2.ZERO)
+		for step in range(STEPS):
+			var a: int = start + step * 2
+			_add_face(added, a, a + 1, a + 2, added.normals[a])
+			_add_face(added, a + 1, a + 3, a + 2, added.normals[a])
+	for i in range(glyphs.verts.size()):
+		if glyphs.verts[i].z <= front - deep * 0.1:
+			continue
+		if glyphs.normals[i].z > 0.5:
+			var at: Vector2i = key.call(glyphs.verts[i])
+			if outward.has(at):
+				glyphs.verts[i] -= Vector3(outward[at]) * bevel * 0.8
+		elif absf(glyphs.normals[i].z) < 0.5:
+			glyphs.verts[i].z = front - bevel
+	glyphs.append(added)

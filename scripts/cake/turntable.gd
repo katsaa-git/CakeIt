@@ -16,6 +16,8 @@ signal grab_ended(speed: float)
 const STAND_HEIGHT: float = 0.8
 const PLATE_THICKNESS: float = 0.12
 const PLATE_RADIUS: float = 2.25
+## The blush glaze along the rim, multiplied into the ceramic.
+const RIM_GLAZE := Color(0.95, 0.72, 0.7)
 ## The rim zone you can grab, measured in from the plate edge.
 const RIM_WIDTH: float = 0.5
 ## How quickly a free spin slows down (higher stops sooner).
@@ -183,7 +185,9 @@ func _world_angle(world_point: Vector3) -> float:
 
 func _build_stand() -> void:
 	var ceramic := StandardMaterial3D.new()
-	ceramic.albedo_color = Color(0.97, 0.95, 0.91)
+	ceramic.albedo_color = Color(0.94, 0.91, 0.86)
+	ceramic.vertex_color_use_as_albedo = true
+	ceramic.vertex_color_is_srgb = true
 	ceramic.roughness = 0.2
 	ceramic.metallic_specular = 0.55
 	ceramic.clearcoat_enabled = true
@@ -192,15 +196,24 @@ func _build_stand() -> void:
 
 	# Pedestal: a flared foot, a slim neck and a flared top.
 	var pedestal_points := PackedVector2Array([
-		Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.06, 0.02), Vector2(1.06, 0.05),
-		Vector2(0.98, 0.09), Vector2(0.7, 0.14), Vector2(0.45, 0.2), Vector2(0.33, 0.28),
-		Vector2(0.29, 0.38), Vector2(0.28, 0.5), Vector2(0.3, 0.6), Vector2(0.36, 0.68),
-		Vector2(0.5, 0.75), Vector2(0.72, 0.79), Vector2(0.8, STAND_HEIGHT), Vector2(0.0, STAND_HEIGHT),
+		Vector2(0.0, 0.0), Vector2(1.06, 0.0), Vector2(1.13, 0.02), Vector2(1.14, 0.05), Vector2(1.11, 0.08),
+		Vector2(1.02, 0.1), Vector2(0.94, 0.11), Vector2(0.9, 0.135), Vector2(0.84, 0.15), Vector2(0.66, 0.18),
+		Vector2(0.48, 0.23), Vector2(0.36, 0.3), Vector2(0.31, 0.36), Vector2(0.33, 0.385), Vector2(0.375, 0.41),
+		Vector2(0.385, 0.435), Vector2(0.37, 0.46), Vector2(0.32, 0.485), Vector2(0.29, 0.52), Vector2(0.3, 0.6),
+		Vector2(0.36, 0.68), Vector2(0.5, 0.75), Vector2(0.72, 0.79), Vector2(0.8, STAND_HEIGHT), Vector2(0.0, STAND_HEIGHT),
 	])
+	# The foot is scalloped to match the plate; the ring round the neck is not.
+	var foot_wave: Callable = func(a: float) -> float: return 1.0 - 0.03 * (1.0 - absf(cos(a * 6.0)))
 	var pedestal_profile: Dictionary = LatheMesh.smooth_profile(pedestal_points)
 	var pedestal := MeshInstance3D.new()
 	pedestal.name = "Pedestal"
-	pedestal.mesh = LatheMesh.build(pedestal_profile["points"], pedestal_profile["normals"], 96)
+	var pedestal_arrays: MeshArrays = LatheMesh.build_arrays(pedestal_profile["points"], pedestal_profile["normals"], 144, foot_wave)
+	for i in range(pedestal_arrays.verts.size()):
+		var y: float = pedestal_arrays.verts[i].y
+		var out: float = Vector2(pedestal_arrays.verts[i].x, pedestal_arrays.verts[i].z).length()
+		if (y < 0.085 and out > 1.0) or (y > 0.4 and y < 0.465):
+			pedestal_arrays.colors[i] = RIM_GLAZE
+	pedestal.mesh = pedestal_arrays.to_mesh()
 	pedestal.material_override = ceramic
 	add_child(pedestal)
 
@@ -232,6 +245,12 @@ func _build_stand() -> void:
 	var scallops: Callable = func(a: float) -> float: return 1.0 - 0.012 * (1.0 - absf(cos(a * 12.0)))
 	var plate := MeshInstance3D.new()
 	plate.name = "Plate"
-	plate.mesh = LatheMesh.build(plate_profile["points"], normals, 288, scallops, 2)
+	var plate_arrays: MeshArrays = LatheMesh.build_arrays(plate_profile["points"], normals, 288, scallops, 2)
+	# A band of blush glaze along the lip.
+	var per_ring: int = 289
+	for ring in range(2, 8):
+		for k in range(per_ring):
+			plate_arrays.colors[ring * per_ring + k] = RIM_GLAZE
+	plate.mesh = plate_arrays.to_mesh()
 	plate.material_override = plate_material
 	spin_root.add_child(plate)

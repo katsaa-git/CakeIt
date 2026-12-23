@@ -2,15 +2,32 @@
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/berry_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/fruit.gdshader" id="4_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 kind = 2
 size = 0.2
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+kind = 2
+size = 0.2
+shape_seed = 2
+
+[sub_resource type="Resource" id="Builder3"]
+script = ExtResource("2_builder")
+kind = 2
+size = 0.2
+shape_seed = 3
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
+shader_override = ExtResource("4_shader")
 id = &"blackberry"
 display_name = "Blackberry"
 description = "A glossy, inky blackberry."
@@ -20,7 +37,7 @@ tags = PackedStringArray("fruit", "berry", "fresh", "autumn")
 sink = 0.05
 max_tilt = 12.0
 color_mode = 1
-colors = PackedColorArray(0.2, 0.09, 0.17, 1)
-roughness = 0.2
-clearcoat = 0.7
-subsurface = 0.1
+colors = PackedColorArray(0.23, 0.07, 0.17, 1)
+roughness = 0.22
+clearcoat = 0.6
+subsurface = 0.0

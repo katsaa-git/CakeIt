@@ -19,3 +19,6 @@ sort_order = 5
 tags = PackedStringArray("fondant", "moon", "night")
 facing = 1
 sink = 0.05
+roughness = 0.62
+specular = 0.35
+subsurface = 0.12

@@ -2,15 +2,24 @@
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/sprig_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 kind = 1
-length = 0.4
+length = 0.46
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+kind = 1
+length = 0.46
+shape_seed = 2
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
 id = &"babys_breath"
 display_name = "Baby’s Breath"
 description = "A delicate sprig of tiny white florets: the perfect filler between bigger flowers."

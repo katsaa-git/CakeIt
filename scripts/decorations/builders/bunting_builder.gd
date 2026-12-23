@@ -24,9 +24,9 @@ func build() -> MeshArrays:
 	var wood := Color(stick_color.r, stick_color.g, stick_color.b, 0.0)
 	var half: float = width * 0.5
 	for x in [-half, half]:
-		var stick: Dictionary = LatheMesh.rounded_cylinder_profile(0.008, height + 0.03, 0.004, 2)
+		var stick: Dictionary = LatheMesh.rounded_cylinder_profile(0.0095, height + 0.03, 0.004, 2)
 		add_transformed(out, LatheMesh.build_arrays(stick["points"], stick["normals"], 8, Callable(), 0, wood), Transform3D(Basis.IDENTITY, Vector3(x, -STICK_SINK, 0.0)))
-		add_sphere(out, Vector3(x, height + 0.035, 0.0), 0.014, wood, 5, 8)
+		add_sphere(out, Vector3(x, height + 0.035, 0.0), 0.02, TINTABLE, 8, 12)
 	# The string sags in a gentle curve.
 	var sag: float = height * 0.13
 	var string := PackedVector3Array()
@@ -34,15 +34,23 @@ func build() -> MeshArrays:
 	for k in range(13):
 		var t: float = float(k) / 12.0
 		string.append(Vector3(lerpf(-half, half, t), height - sag * sin(t * PI), 0.0))
-		radii.append(0.004)
+		radii.append(0.0055)
 	add_tube(out, string, radii, Color(cream.r * 0.9, cream.g * 0.88, cream.b * 0.84, 0.0), 5)
 	# Flags hanging from the string, facing +Z, alternating colours.
-	var flag_width: float = width / float(flags) * 0.82
+	var flag_width: float = width / float(flags) * 0.92
 	for k in range(flags):
 		var t: float = (float(k) + 0.5) / float(flags)
 		var top := Vector3(lerpf(-half, half, t), height - sag * sin(t * PI) - 0.004, 0.006)
-		var outline := PackedVector2Array([Vector2(-flag_width * 0.5, 0.0), Vector2(flag_width * 0.5, 0.0), Vector2(0.0, -flag_width * 1.25)])
-		var flag: MeshArrays = extrude(outline, 0.008, TINTABLE if k % 2 == 0 else Color(cream.r, cream.g, cream.b, 0.0), true)
+		var cloth: Color = TINTABLE if k % 2 == 0 else Color(cream, 0.0)
+		var hem: Color = Color(cream, 0.0) if k % 2 == 0 else Color(1.0, 1.0, 1.0, 1.0)
+		var flag := MeshArrays.new()
+		var ripple: float = float(k) * 1.3
+		add_petal(flag, 10, 8, func(u: float, v: float) -> Vector3:
+			var s: float = u * 2.0 - 1.0
+			var half_width: float = flag_width * 0.5 * maxf(1.0 - v, 0.02)
+			return Vector3(s * half_width, 0.006 * sin(v * 3.0 + s * 1.4 + ripple) * v, -flag_width * 1.3 * v),
+			func(u: float, v: float) -> Color: return hem if v < 0.14 or absf(u * 2.0 - 1.0) * (1.0 - v) > 0.9 - v else cloth,
+			func(_u: float, v: float) -> Color: return hem if v < 0.14 else cloth, 0.004)
 		# A slight swing, as if a breeze caught them.
 		var swing: float = sin(float(k) * 1.7) * 0.12
 		var stand := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))

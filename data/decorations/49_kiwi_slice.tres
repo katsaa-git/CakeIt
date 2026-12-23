@@ -2,15 +2,26 @@
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/slice_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/fruit.gdshader" id="4_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 style = 1
 size = 0.22
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+style = 1
+size = 0.22
+shape_seed = 2
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
+shader_override = ExtResource("4_shader")
 id = &"kiwi_slice"
 display_name = "Kiwi Slice"
 description = "A slice of kiwi: green flesh, a pale heart and a ring of tiny black seeds."

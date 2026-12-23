@@ -1,15 +1,35 @@
-[gd_resource type="Resource" script_class="DecorationDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/curl_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
-length = 0.14
+length = 0.17
+turns = 1.7
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+length = 0.13
+turns = 1.25
+growth = 0.02
+drift = 0.05
+shape_seed = 2
+
+[sub_resource type="Resource" id="Builder3"]
+script = ExtResource("2_builder")
+length = 0.1
+turns = 2.1
+drift = 0.42
+growth = 0.009
+shape_seed = 3
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
 id = &"chocolate_curls"
 display_name = "Chocolate Curls"
 description = "Rolled shavings of dark, milk and white chocolate. Hold and drag to scatter."

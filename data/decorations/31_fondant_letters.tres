@@ -18,3 +18,6 @@ sort_order = 8
 tags = PackedStringArray("fondant", "letters", "numbers", "words")
 facing = 1
 sink = 0.05
+roughness = 0.62
+specular = 0.35
+subsurface = 0.12

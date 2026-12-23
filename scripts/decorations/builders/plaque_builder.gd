@@ -32,10 +32,15 @@ func build() -> MeshArrays:
 		var c: float = cos(a)
 		var s: float = sin(a)
 		var p := Vector2(signf(c) * pow(absf(c), 0.7), signf(s) * pow(absf(s), 0.7))
-		# A gently scalloped edge.
-		p *= 1.0 - 0.03 * (0.5 + 0.5 * cos(a * 22.0))
 		outline.append(Vector2(p.x * width * 0.5, p.y * height * 0.5))
-	return extrude(outline, thickness, TINTABLE)
+	return pillow(scalloped(outline, 24, height * 0.03), thickness, 0.0, func(_p: Vector2) -> Color: return TINTABLE, _rim.bind(width, height, thickness))
+
+
+## A raised rim just inside the edge, and a line of pressed dots within it.
+static func _rim(p: Vector2, wide: float, tall: float, thick: float) -> float:
+	var q := Vector2(p.x / wide, p.y / tall) * 2.0
+	var away: float = pow(pow(absf(q.x), 2.86) + pow(absf(q.y), 2.86), 1.0 / 2.86)
+	return thick * (0.55 * smoothstep(0.8, 0.86, away) - 0.12 * smoothstep(0.8, 0.5, away))
 
 
 func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
@@ -56,7 +61,7 @@ func add_extras(node: Node3D, decoration: DecorationData) -> void:
 	label.double_sided = false
 	label.shaded = true
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.width = width * 0.8 / label.pixel_size
+	label.width = width * 0.76 / label.pixel_size
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# Lying on the plaque, reading the right way up the screen.

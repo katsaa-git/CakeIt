@@ -14,7 +14,7 @@ branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.e
 | | Milestone | State |
 | --- | --- | --- |
 | 1 | Stable and smooth, fast long strokes | Done |
-| 2 | Look pass and model overhaul | Brighter light in; proof models approved; batch 1 done (piping, drip, sprinkles, candle). Next: fruit, then flowers |
+| 2 | Look pass and model overhaul | Done |
 | 3 | Tips and techniques as separate choices | Next |
 | 4 | First decorations: pick up, move, rotate, scale | Placing works, moving does not |
 | 5 | Spatula in three stages | Only smoothing exists |
@@ -479,6 +479,7 @@ How it works:
 
 - Headless tests:
   `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_runner.gd`
+  (about 50 s; start four at once with `-- --share=1/4` to `--share=4/4` and it takes about 13 s)
 - End-to-end input test (injects real mouse/keyboard events):
   `Godot_v4.7.2-stable_win64_console.exe --path . -- --scenario=input_test`
 - Fast and very long strokes, measured: `... --path . -- --scenario=fast_strokes` (`--part=fast` for the short part)
@@ -700,6 +701,17 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **2 (batch 2). Every remaining model, and the room.** Fruit with cut
+  faces drawn per pixel (`fruit.gdshader`), roses, peonies and tulips built
+  from rings of real petals (`RoseBuilder` styles), pillowed fondant,
+  rounder figures, better treats, ribbons and toppers, with variants by
+  seed. Room: sprinkle jar, jug of tulips, bowl, plates, jars, shelf, cloth
+  folds, tiles, window view, cake stand. Pale frosting keeps a little
+  warmth in the shade. Same ids and sizes, so saves and undo are untouched.
+  Shared helpers are in `DecorationBuilder`: `add_surface`, `add_petal`,
+  `pillow`, `scalloped`. The decorated cake went from 522,000 to 854,000
+  triangles.
 
 - **2 (batch 1). Piping, drip, sprinkles, candle; brighter light.** Fuller
   star tips with soft pulled ends, plump tucked shells, ruffles with real

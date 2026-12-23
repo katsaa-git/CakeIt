@@ -10,7 +10,7 @@ extends DecorationBuilder
 @export_range(0.5, 2.0) var height: float = 1.15
 @export_range(4, 12) var ridges: int = 8
 
-const RINGS: int = 16
+const RINGS: int = 26
 
 
 func radius() -> float:
@@ -36,8 +36,8 @@ func build() -> MeshArrays:
 	for k in range(RINGS + 1):
 		var t: float = float(k) / float(RINGS)
 		# Full at the bottom, drawn up into a peak that flops over a little.
-		var s: float = r * (cos(t * PI * 0.5) * (1.0 - 0.15 * t)) if t < 0.92 else r * 0.06
-		centers.append(Vector3(sin(t * PI * 0.5) * t * r * 0.35, t * top, 0.0))
+		var s: float = r * (pow(maxf(1.0 - pow(t, 1.45), 0.0), 0.95) * (0.92 + 0.1 * sin(t * TAU * 1.6 + 0.6) * (1.0 - t)) + 0.03)
+		centers.append(Vector3(smoothstep(0.7, 1.0, t) * r * 0.24, top * (t - 0.05 * smoothstep(0.86, 1.0, t)), 0.0))
 		ups.append(Vector3.BACK)
 		scales.append(maxf(s, r * 0.03))
 		twists.append(t * 1.6)
@@ -47,6 +47,7 @@ func build() -> MeshArrays:
 	for i in range(start, out.vertex_count()):
 		var lift: float = out.verts[i].y / top
 		var c: Color = out.colors[i]
-		var warm: float = (1.0 - smoothstep(0.0, 0.25, lift)) * 0.08
-		out.colors[i] = Color(c.r, c.g * (1.0 - warm * 0.4), c.b * (1.0 - warm), c.a)
+		# Toasted at the foot, at the peak and along the ridges.
+		var warm: float = (1.0 - smoothstep(0.0, 0.2, lift)) * 0.14 + smoothstep(0.8, 1.0, lift) * 0.22 + smoothstep(0.93, 1.0, c.g) * 0.05
+		out.colors[i] = Color(c.r, c.g * (1.0 - warm * 0.45), c.b * (1.0 - warm), c.a)
 	return out

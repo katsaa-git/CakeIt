@@ -2,7 +2,8 @@ shader_type spatial;
 // A fresh strawberry. The skin's seeds and the dimples they sit in are worked
 // out per pixel from the texture coordinates (u round the berry, v from the
 // leafy end to the tip), so they stay crisp close up while the mesh stays
-// light. Leaves have v below zero. Colour data as in decoration.gdshader.
+// light. Leaves have v below zero; the cut face of a halved berry has v + 4
+// and u from -1 to 1 across it. Colour data as in decoration.gdshader.
 render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 
 #include "res://art/shaders/shimmer.gdshaderinc"
@@ -59,7 +60,38 @@ void fragment() {
 	float rough = 0.62;
 	float coat = 0.0;
 	vec3 glow = albedo * 0.25;
-	if (UV.y >= 0.0) {
+	bool cut = UV.y > 2.0;
+	if (cut) {
+		float t = UV.y - 4.0;
+		float width = outline(t) * 0.42;
+		vec2 at = vec2(UV.x * width, t);
+		float wobble = frost_noise(vec3(at * 9.0, random_value * 20.0)).x;
+		// How deep under the skin we are, in berry lengths.
+		float depth = min((1.0 - abs(UV.x)) * width, min(t * 0.9, (1.0 - t) * 0.6)) + wobble * 0.006;
+		vec3 red = srgb_to_linear(vec3(0.86, 0.1, 0.13));
+		vec3 flesh = srgb_to_linear(vec3(0.97, 0.45, 0.42));
+		vec3 pale = srgb_to_linear(vec3(1.0, 0.88, 0.82));
+		albedo = mix(red, flesh, smoothstep(0.012, 0.1, depth));
+		// The core: a pale, pointed heart with a hollow down its middle.
+		float core_width = 0.105 * smoothstep(0.02, 0.2, t) * (1.0 - smoothstep(0.42, 0.82, t));
+		float across = abs(at.x + wobble * 0.008);
+		float core = 1.0 - smoothstep(core_width * 0.75, core_width * 1.25 + 0.004, across);
+		// Pale threads fan out from the core to the seeds.
+		vec2 from = vec2(at.x, (t - 0.32) * 0.62);
+		float way = atan(from.x, from.y);
+		vec4 thread = frost_noise(vec3(way * 9.0, length(from) * 2.0, random_value * 9.0));
+		float threads = smoothstep(0.15, 0.65, thread.x) * smoothstep(0.02, 0.07, depth);
+		albedo = mix(albedo, pale, threads * 0.42);
+		float ring = smoothstep(0.02, 0.0, abs(across - core_width)) * step(0.03, core_width);
+		albedo = mix(albedo, pale, core * 0.72);
+		albedo = mix(albedo, flesh, ring * 0.55);
+		float hollow = (1.0 - smoothstep(0.0, 0.017, across)) * smoothstep(0.1, 0.2, t) * (1.0 - smoothstep(0.36, 0.5, t));
+		albedo = mix(albedo, srgb_to_linear(vec3(0.9, 0.5, 0.45)), hollow * 0.6);
+		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(thread.y, 0.0, thread.z) * 0.03);
+		rough = 0.27;
+		coat = clearcoat * 0.8;
+		glow = albedo * 0.5;
+	} else if (UV.y >= 0.0) {
 		float t = UV.y;
 		vec3 x_dir = normalize(round_dir);
 		vec3 y_dir = normalize(along_dir);

@@ -208,4 +208,6 @@ void fragment() {
 	SPECULAR = spec * mix(edge_calm(NORMAL, VIEW), 1.0, metal);
 	SSS_STRENGTH = mix(0.08, 0.26, max(coated_now, frost_mask)) * (1.0 - metal);
 	EMISSION = albedo * highlight * 0.32;
+	// Butter is never grey: pale frosting keeps a little warmth in the shade.
+	EMISSION += albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.048, 0.018) * (1.0 - metal);
 }

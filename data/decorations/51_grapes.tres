@@ -2,15 +2,26 @@
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/fruit_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/fruit.gdshader" id="4_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 kind = 3
 size = 0.5
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+kind = 3
+size = 0.5
+shape_seed = 2
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
+shader_override = ExtResource("4_shader")
 id = &"grapes"
 display_name = "Grapes"
 description = "A small bunch of grapes with a soft bloom, green or red."
@@ -20,6 +31,7 @@ tags = PackedStringArray("fruit", "grapes", "autumn")
 sink = 0.05
 color_mode = 2
 colors = PackedColorArray(0.66, 0.8, 0.4, 1, 0.42, 0.2, 0.34, 1)
+sheen = 0.55
 roughness = 0.35
-sheen = 0.25
-subsurface = 0.3
+clearcoat = 0.3
+subsurface = 0.4

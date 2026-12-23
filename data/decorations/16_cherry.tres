@@ -1,15 +1,30 @@
-[gd_resource type="Resource" script_class="DecorationDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/cherry_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/fruit.gdshader" id="4_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 size = 0.066
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+size = 0.066
+shape_seed = 2
+
+[sub_resource type="Resource" id="Builder3"]
+script = ExtResource("2_builder")
+size = 0.066
+shape_seed = 3
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
+shader_override = ExtResource("4_shader")
 id = &"cherry"
 display_name = "Cherry"
 description = "A glossy cherry on top."
@@ -19,8 +34,8 @@ tags = PackedStringArray("fruit", "cherry", "classic")
 sink = 0.05
 max_tilt = 12.0
 color_mode = 1
-colors = PackedColorArray(0.78, 0.06, 0.12, 1)
-roughness = 0.12
 specular = 0.7
-clearcoat = 1.0
 subsurface = 0.2
+colors = PackedColorArray(0.82, 0.05, 0.11, 1)
+roughness = 0.16
+clearcoat = 0.8

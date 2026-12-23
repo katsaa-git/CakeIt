@@ -18,7 +18,14 @@ enum Shape { HEART, STAR, BLOSSOM, BUTTERFLY, MOON, CLOUD, LEAF }
 
 
 func build() -> MeshArrays:
-	var out: MeshArrays = extrude(outline(), thickness, TINTABLE)
+	if shape == Shape.CLOUD and size > 0.05:
+		return _puffy_cloud()
+	var out: MeshArrays
+	if size < 0.05 or shape == Shape.MOON:
+		# Sprinkles are too small (and too many) for the puffy version.
+		out = extrude(outline(), thickness, TINTABLE)
+	else:
+		out = pillow(outline(), thickness, 0.0 if shape == Shape.HEART else 0.35, _paint, _relief)
 	if fold > 0.0:
 		_fold(out)
 	match shape:
@@ -26,6 +33,57 @@ func build() -> MeshArrays:
 			_add_body(out)
 		Shape.LEAF:
 			_add_veins(out)
+		Shape.BLOSSOM:
+			if size > 0.05:
+				# A little ball pressed into the middle, with a ring of dots.
+				add_sphere(out, Vector3(0.0, thickness * 1.05, 0.0), size * 0.15, Color(1.0, 0.86, 0.5, 0.0), 6, 12, Vector3(1.0, 0.6, 1.0))
+	return out
+
+
+## Fondant is a touch deeper where it is pressed thin.
+func _paint(p: Vector2) -> Color:
+	var shade: float = 1.0
+	match shape:
+		Shape.BUTTERFLY:
+			shade = lerpf(0.74, 1.0, smoothstep(0.1, 0.8, p.length() / size))
+		Shape.BLOSSOM:
+			shade = lerpf(0.8, 1.0, smoothstep(0.1, 0.6, p.length() / size))
+	return Color(shade, shade, shade, 1.0)
+
+
+## Patterns pressed into the top: petal creases, the ridges of a star.
+func _relief(p: Vector2) -> float:
+	var away: float = p.length() / size
+	var a: float = p.angle()
+	match shape:
+		Shape.BLOSSOM:
+			var crease: float = pow(0.5 - 0.5 * cos(5.0 * (a - PI * 0.5)), 8.0)
+			var rib: float = pow(0.5 + 0.5 * cos(5.0 * (a - PI * 0.5)), 24.0)
+			return thickness * (-0.4 * crease * smoothstep(0.1, 0.4, away) - 0.16 * rib * smoothstep(0.2, 0.4, away) + 0.3 * smoothstep(0.35, 0.8, away))
+		Shape.STAR:
+			var ridge: float = pow(0.5 + 0.5 * cos(5.0 * (a - PI * 0.5)), 3.0)
+			return thickness * 0.22 * ridge * smoothstep(1.0, 0.4, away)
+		Shape.HEART:
+			return thickness * 0.7 * maxf(1.0 - away * away, 0.0)
+	return 0.0
+
+
+## A cloud modelled from balls of fondant pushed together and smoothed over,
+## flat at the back.
+func _puffy_cloud() -> MeshArrays:
+	var puffs: Array = [[-0.6, -0.14, 0.34], [-0.22, 0.1, 0.45], [0.26, 0.16, 0.42], [0.63, -0.1, 0.31], [0.02, -0.2, 0.36]]
+	var heap: Callable = func(p: Vector2) -> float:
+		# Heights blend into each other instead of meeting in a sharp crease.
+		var sum: float = 0.0
+		for puff: Array in puffs:
+			var r: float = puff[2]
+			var d2: float = (p / size - Vector2(float(puff[0]), float(puff[1]))).length_squared()
+			sum += pow(sqrt(maxf(r * r - d2, 0.0)), 5.0)
+		return pow(sum, 0.2) * size * 0.72
+	var out: MeshArrays = pillow(outline(), thickness * 1.3, 0.0, func(_p: Vector2) -> Color: return TINTABLE, heap)
+	for i in range(out.verts.size()):
+		var shade: float = lerpf(0.86, 1.0, smoothstep(0.0, size * 0.3, out.verts[i].y))
+		out.colors[i] = Color(shade, shade, shade, 1.0)
 	return out
 
 
@@ -134,7 +192,15 @@ func _fold(out: MeshArrays) -> void:
 
 func _add_body(out: MeshArrays) -> void:
 	var body := Color(0.72, 0.72, 0.72, 1.0)
-	add_blob(out, Transform3D(Basis.IDENTITY, Vector3(0.0, thickness * 1.3, -size * 0.02)), 1.0, body, Vector3(size * 0.09, size * 0.09, size * 0.42), 6, 10)
+	# Pale spots on each wing, lying in the fold.
+	for side in [-1.0, 1.0]:
+		var slope := Basis(Vector3.BACK, atan(fold) * side)
+		for spot: Array in [[0.62, 0.44, 0.13], [0.34, 0.3, 0.09], [0.42, -0.34, 0.11], [0.84, 0.56, 0.055]]:
+			var at: Vector3 = slope * Vector3(side * float(spot[0]) * size, thickness * 1.16, float(spot[1]) * size)
+			add_blob(out, Transform3D(slope, at), float(spot[2]) * size, Color(1.0, 0.99, 0.96, 0.25), Vector3(1.0, 0.3, 1.0), 5, 10)
+	for k in range(5):
+		var z: float = lerpf(-0.4, 0.26, float(k) / 4.0)
+		add_sphere(out, Vector3(0.0, thickness * 1.3, z * size), size * lerpf(0.07, 0.1, float(k) / 4.0), body, 6, 10)
 	add_sphere(out, Vector3(0.0, thickness * 1.4, size * 0.44), size * 0.1, body, 6, 10)
 	for side in [-1.0, 1.0]:
 		var tip := Vector3(side * size * 0.24, thickness * 2.4, size * 0.82)

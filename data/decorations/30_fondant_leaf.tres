@@ -19,3 +19,6 @@ category = &"fondant"
 sort_order = 7
 tags = PackedStringArray("fondant", "leaf", "autumn")
 sink = 0.05
+roughness = 0.62
+specular = 0.35
+subsurface = 0.12

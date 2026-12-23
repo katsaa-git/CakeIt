@@ -2,23 +2,24 @@
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/rose_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
-size = 0.17
-ring_petals = PackedInt32Array(5, 6, 7, 8, 9, 9)
-ring_radius = PackedFloat32Array(0.1, 0.2, 0.32, 0.45, 0.58, 0.7)
-ring_width = PackedFloat32Array(0.55, 0.7, 0.85, 0.95, 1.05, 1.1)
-ring_height = PackedFloat32Array(0.62, 0.7, 0.72, 0.68, 0.6, 0.5)
-ring_tilt = PackedFloat32Array(0.08, 0.18, 0.3, 0.44, 0.62, 0.86)
-ruffle = 0.3
-roll = 0.5
-inner_shade = 0.06
-stamens = true
+style = 1
+size = 0.18
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+style = 1
+size = 0.18
+shape_seed = 2
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
 id = &"peony"
 display_name = "Peony"
 description = "A full, frilly sugar peony with a golden heart. Click to place."
@@ -26,6 +27,6 @@ category = &"flowers"
 sort_order = 3
 tags = PackedStringArray("floral", "flower", "elegant", "peony")
 sink = 0.05
-max_tilt = 10.0
+max_tilt = 6.0
 roughness = 0.55
-subsurface = 0.16
+subsurface = 0.12

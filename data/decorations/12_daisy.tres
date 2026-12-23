@@ -1,15 +1,37 @@
-[gd_resource type="Resource" script_class="DecorationDefinition" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/daisy_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
+petals = 15
+petal_length = 0.09
+petal_width = 0.3
+florets = 46
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+petals = 17
+petal_length = 0.09
+petal_width = 0.3
+florets = 46
+shape_seed = 2
+
+[sub_resource type="Resource" id="Builder3"]
+script = ExtResource("2_builder")
 petals = 14
+petal_length = 0.09
+petal_width = 0.3
+florets = 46
+shape_seed = 3
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
 id = &"daisy"
 display_name = "Daisy"
 description = "A sugar daisy with a sunny middle. The petals take the colour you pick."
@@ -17,6 +39,6 @@ category = &"flowers"
 sort_order = 1
 tags = PackedStringArray("floral", "flower")
 sink = 0.02
-max_tilt = 12.0
+max_tilt = 6.0
 roughness = 0.65
 subsurface = 0.08

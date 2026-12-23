@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
 uniform vec3 cloth_color : source_color = vec3(0.97, 0.95, 0.91);
-uniform vec3 stripe_color : source_color = vec3(0.86, 0.62, 0.64);
+uniform vec3 stripe_color : source_color = vec3(0.88, 0.73, 0.72);
 uniform float weave_scale = 220.0;
 
 vec3 srgb_to_linear(vec3 c) {
@@ -23,7 +23,13 @@ void fragment() {
 	float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
 	float stripe = step(0.06, edge) * (1.0 - step(0.085, edge)) + step(0.1, edge) * (1.0 - step(0.115, edge));
 	vec3 color = mix(srgb_to_linear(cloth_color), srgb_to_linear(stripe_color), stripe);
-	ALBEDO = color * (0.965 + 0.035 * thread);
+	// The hem is a double layer with a line of stitches along it.
+	float hem = 1.0 - step(0.03, edge);
+	color *= 1.0 - 0.05 * hem;
+	float along = (abs(uv.x - 0.5) > abs(uv.y - 0.5)) ? uv.y : uv.x;
+	float stitch = (1.0 - smoothstep(0.0012, 0.0022, abs(edge - 0.027))) * step(0.35, fract(along * 90.0));
+	color *= 1.0 - 0.2 * stitch;
+	ALBEDO = color * (0.955 + 0.045 * thread);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.25;
 	SSS_STRENGTH = 0.15;

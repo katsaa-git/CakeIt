@@ -1,17 +1,30 @@
 [gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
-[ext_resource type="Script" path="res://scripts/decorations/builders/sprinkle_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/builders/aril_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/fruit.gdshader" id="4_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
-shape = 3
-length = 0.06
-thickness = 0.042
+length = 0.066
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+length = 0.066
+shape_seed = 2
+
+[sub_resource type="Resource" id="Builder3"]
+script = ExtResource("2_builder")
+length = 0.066
+shape_seed = 3
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
+shader_override = ExtResource("4_shader")
 id = &"pomegranate_seeds"
 display_name = "Pomegranate Seeds"
 description = "Jewel-like pomegranate seeds. Hold and drag to scatter them."
@@ -26,6 +39,6 @@ max_tilt = 40.0
 size_jitter = 0.18
 color_mode = 2
 colors = PackedColorArray(0.72, 0.06, 0.16, 1, 0.82, 0.1, 0.2, 1, 0.62, 0.04, 0.14, 1)
-roughness = 0.1
 clearcoat = 1.0
-subsurface = 0.4
+roughness = 0.08
+subsurface = 0.5

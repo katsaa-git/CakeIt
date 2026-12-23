@@ -180,9 +180,19 @@ func _build_shelf() -> void:
 	_group("Shelf")
 	var plank := Props.wood(Color(0.74, 0.56, 0.4))
 	var shelf_y: float = 7.6
-	_box(Vector3(5.6, 0.18, 1.3), Vector3(10.2, shelf_y, WALL_Z + 0.65), plank, "Shelf")
+	var outline := PackedVector2Array()
+	for corner: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+		for k in range(5):
+			var a: float = corner.angle() - PI * 0.25 + PI * 0.5 * float(k) / 4.0
+			outline.append((Vector2(2.8, 0.65) - Vector2.ONE * 0.12) * corner + Vector2(cos(a), sin(a)) * 0.12)
+	var plank_mesh := MeshInstance3D.new()
+	plank_mesh.name = "Shelf"
+	plank_mesh.mesh = DecorationBuilder.extrude(outline, 0.18, Color.WHITE, true).to_mesh()
+	plank_mesh.material_override = plank
+	plank_mesh.position = Vector3(10.2, shelf_y - 0.09, WALL_Z + 0.65)
+	_target.add_child(plank_mesh)
 	for x in [8.0, 12.4]:
-		_box(Vector3(0.16, 0.8, 1.0), Vector3(x, shelf_y - 0.45, WALL_Z + 0.5), plank)
+		_bracket(Vector3(x, shelf_y - 0.09, WALL_Z), plank)
 	var jars: Array = [[Color(0.98, 0.97, 0.94), 1.3, 8.6], [Color(0.97, 0.78, 0.82), 1.0, 9.7], [Color(0.55, 0.37, 0.27), 1.5, 10.8]]
 	for entry: Array in jars:
 		var jar: Node3D = Props.storage_jar(entry[0], entry[1])
@@ -194,11 +204,28 @@ func _build_shelf() -> void:
 	_target.add_child(plates)
 
 
+## A curved wooden bracket, cut from a plank, its top back corner at `at`.
+func _bracket(at: Vector3, material: Material) -> void:
+	var outline := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.05, 0.0), Vector2(1.05, -0.14)])
+	for k in range(13):
+		# A quarter circle scooped out of the corner, ending in a small foot.
+		var a: float = PI * 0.5 * float(k) / 12.0
+		outline.append(Vector2(0.98 - 0.76 * sin(a), -0.98 + 0.8 * cos(a)))
+	outline.append(Vector2(0.2, -1.08))
+	outline.append(Vector2(0.0, -1.12))
+	var node := MeshInstance3D.new()
+	node.mesh = DecorationBuilder.extrude(outline, 0.15, Color.WHITE, true).to_mesh()
+	node.material_override = material
+	# The outline's x runs out from the wall, its y up.
+	node.transform = Transform3D(Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP), at - Vector3(0.075, 0.0, 0.0))
+	_target.add_child(node)
+
+
 func _build_cloth() -> void:
 	_target = self
 	# A linen tea towel under the stand, with soft folds toward its edges.
 	var size: float = 5.6
-	var steps: int = 40
+	var steps: int = 72
 	var out := MeshArrays.new()
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.35
@@ -210,7 +237,15 @@ func _build_cloth() -> void:
 			var x: float = (u - 0.5) * size
 			var z: float = (v - 0.5) * size
 			var edge: float = smoothstep(1.2, size * 0.5, maxf(absf(x), absf(z)))
-			var y: float = 0.01 + absf(noise.get_noise_2d(x * 1.6, z * 1.6)) * 0.09 * edge
+			# Long, soft folds that rise toward the edges and settle under the
+			# stand, with one corner pushed up where it was straightened.
+			var fold: float = 0.5 + 0.5 * sin(x * 2.1 + z * 1.3 + noise.get_noise_2d(x * 0.7, z * 0.7) * 5.0)
+			var y: float = 0.012 + (pow(fold, 3.0) * 0.1 + absf(noise.get_noise_2d(x * 1.6, z * 1.6)) * 0.08) * edge
+			var corner: float = Vector2(x - size * 0.5, z - size * 0.5).length()
+			y += 0.16 * exp(-pow((corner - 1.15) / 0.24, 2.0)) * smoothstep(0.0, 0.5, corner)
+			var wander: float = noise.get_noise_2d(x * 0.5 + 9.0, z * 0.5) * 0.22 * edge
+			x += wander
+			z += wander * 0.7
 			out.add_vertex(Vector3(x, y, z), Vector3.UP, Color.WHITE, Vector2(u, v))
 	for j in range(steps):
 		for i in range(steps):

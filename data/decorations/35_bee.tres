@@ -23,4 +23,6 @@ top_only = true
 sink = 0.05
 color_mode = 1
 colors = PackedColorArray(1, 1, 1, 1)
-roughness = 0.45
+roughness = 0.62
+specular = 0.35
+subsurface = 0.12

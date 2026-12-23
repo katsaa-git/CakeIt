@@ -76,13 +76,13 @@ func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
 		var a: float = angles.x
 		var outward := Vector3(cos(a), 0.0, sin(a))
 		var basis := Basis(outward.cross(Vector3.UP).normalized(), outward, Vector3.UP)
-		var knot: MeshArrays = BowBuilder.make(w * 2.6, w * 0.85, thickness, color)
+		var knot: MeshArrays = BowBuilder.make(w * 3.0, w * 0.95, thickness, color)
 		add_transformed(out, knot, Transform3D(basis, outward * (r + thickness * 0.5) + Vector3(0.0, y - w * 0.15, 0.0)))
 	return out
 
 
 func _build_satin(out: MeshArrays, angles: Vector2, r: float, y: float, w: float, color: Color) -> void:
-	var profile: ProfileShape = BowBuilder.band_profile(thickness / (w * 0.5), 18)
+	var profile: ProfileShape = _satin_profile(thickness / (w * 0.5))
 	var colors: PackedColorArray = TubeBuilder.shaded_colors(profile, color, 0.0)
 	var segments: int = maxi(int((angles.y - angles.x) * r / 0.03), 6)
 	var centers := PackedVector3Array()
@@ -95,6 +95,18 @@ func _build_satin(out: MeshArrays, angles: Vector2, r: float, y: float, w: float
 		ups.append(outward)
 		scales.append(w * 0.5)
 	TubeBuilder.sweep(out, profile, colors, centers, ups, scales, PackedFloat32Array(), true, true)
+
+
+## A satin band's cross-section: gently domed, with a woven cord along each
+## edge that catches the light.
+static func _satin_profile(ratio: float) -> ProfileShape:
+	var loop := PackedVector2Array()
+	for x: float in [-1.0, -0.985, -0.955, -0.92, -0.895, -0.87, -0.5, 0.0, 0.5, 0.87, 0.895, 0.92, 0.955, 0.985, 1.0]:
+		var cord: float = sqrt(maxf(1.0 - pow((absf(x) - 0.945) / 0.058, 2.0), 0.0)) if absf(x) > 0.89 else 0.0
+		loop.append(Vector2(x, ratio * maxf(0.75 + 0.35 * (1.0 - x * x), 0.45 + 1.0 * cord) if absf(x) < 1.0 else 0.0))
+	loop.append(Vector2(0.9, -ratio))
+	loop.append(Vector2(-0.9, -ratio))
+	return ProfileShape.from_points(TipProfile.counter_clockwise(loop))
 
 
 ## Sugar lace: a thin sheet hugging the side, scalloped along its lower edge.

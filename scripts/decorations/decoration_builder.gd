@@ -95,6 +95,62 @@ static func add_blob(out: MeshArrays, xform: Transform3D, radius_value: float, c
 	add_transformed(out, piece, xform)
 
 
+## A smooth skin over (u, v), both 0..1: `place` gives the position, `paint`
+## the colour and `chart` the texture coordinates. Normals come from the
+## surface itself, so a skin that closes on itself (u = 0 meets u = 1) shows
+## no seam. It faces the side where v x u points; `flip` turns it over.
+static func add_surface(out: MeshArrays, rows: int, columns: int, place: Callable, paint: Callable, chart: Callable = Callable(), flip: bool = false) -> void:
+	const NUDGE: float = 0.002
+	var start: int = out.vertex_count()
+	for i in range(rows + 1):
+		var v: float = float(i) / float(rows)
+		var safe_v: float = clampf(v, NUDGE * 1.5, 1.0 - NUDGE * 1.5)
+		for j in range(columns + 1):
+			var u: float = float(j) / float(columns)
+			var along: Vector3 = place.call(u, safe_v + NUDGE) - place.call(u, safe_v - NUDGE)
+			var around: Vector3 = place.call(u + NUDGE, safe_v) - place.call(u - NUDGE, safe_v)
+			if around.length_squared() < 1e-14:
+				# The skin turns back on itself at its edge: look just inside it.
+				var inside: float = clampf(u, 0.05, 0.95)
+				around = place.call(inside + NUDGE, safe_v) - place.call(inside - NUDGE, safe_v)
+			var normal: Vector3 = along.cross(around).normalized()
+			out.add_vertex(place.call(u, v), -normal if flip else normal, paint.call(u, v), chart.call(u, v) if chart.is_valid() else Vector2(u, v))
+	for i in range(rows):
+		for j in range(columns):
+			var a: int = start + i * (columns + 1) + j
+			var c: int = a + columns + 1
+			if flip:
+				out.add_triangle(a, c, a + 1)
+				out.add_triangle(a + 1, c, c + 1)
+			else:
+				out.add_triangle(a, a + 1, c)
+				out.add_triangle(a + 1, c + 1, c)
+
+
+## A thin petal or leaf over (u across, v from foot to tip), both 0..1, seen
+## from both sides. `thickness` is how far apart the two sides are in the
+## middle; they meet at the edge. `under` is the colour of the far side.
+static func add_petal(out: MeshArrays, rows: int, columns: int, place: Callable, paint: Callable, under: Callable, thickness: float, chart: Callable = Callable()) -> void:
+	var first: int = out.vertex_count()
+	add_surface(out, rows, columns, place, paint, chart)
+	# The far side is the same sheet turned over and pushed back a little.
+	var start: int = out.vertex_count()
+	for i in range(rows + 1):
+		var v: float = float(i) / float(rows)
+		for j in range(columns + 1):
+			var u: float = float(j) / float(columns)
+			var s: float = u * 2.0 - 1.0
+			var k: int = first + i * (columns + 1) + j
+			var normal: Vector3 = -out.normals[k]
+			out.add_vertex(out.verts[k] + normal * thickness * (1.0 - s * s * s * s) * (1.0 - pow(v, 6.0)), normal, under.call(u, v), out.uvs[k])
+	for i in range(rows):
+		for j in range(columns):
+			var a: int = start + i * (columns + 1) + j
+			var c: int = a + columns + 1
+			out.add_triangle(a, c, a + 1)
+			out.add_triangle(a + 1, c, c + 1)
+
+
 ## A round shape spun from a (radius, height) outline, bottom to top, placed
 ## by `xform`.
 static func add_lathe(out: MeshArrays, outline: PackedVector2Array, color: Color, segments: int = 24, xform := Transform3D.IDENTITY) -> void:
@@ -228,6 +284,121 @@ static func extrude(outline: PackedVector2Array, thickness: float, color: Color,
 		for i in range(0, triangles.size(), 3):
 			_add_face(out, under + triangles[i], under + triangles[i + 1], under + triangles[i + 2], Vector3.DOWN)
 	return out
+
+
+## A puffy cut-out: like `extrude`, but the edge is properly round and the top
+## swells by `dome` (a fraction of the thickness) toward `center`. The outline
+## must be visible from `center`. `relief(point) -> height` presses patterns
+## into the top; `paint(point) -> Color` colours it; `back` closes the
+## underside, for shapes seen from behind.
+static func pillow(shape: PackedVector2Array, thickness: float, dome: float, paint: Callable, relief: Callable = Callable(), back: bool = false, center := Vector2.ZERO) -> MeshArrays:
+	var out := MeshArrays.new()
+	var outline: PackedVector2Array = even_loop(shape, shape.size())
+	var count: int = outline.size()
+	var area: float = 0.0
+	for k in range(count):
+		area += outline[k].cross(outline[(k + 1) % count])
+	var turn: float = 1.0 if area > 0.0 else -1.0
+	var inward := PackedVector2Array()
+	for k in range(count):
+		var t: Vector2 = (outline[(k + 1) % count] - outline[(k - 1 + count) % count]).normalized()
+		inward.append(Vector2(-t.y, t.x) * turn)
+	var round_edge: float = thickness * 0.45
+	# Each ring: [how far in along the normal, how far toward the middle, height].
+	var rings: Array = []
+	if back:
+		for k in range(3):
+			var a: float = PI * 0.5 * float(k) / 3.0
+			rings.append([round_edge * (1.0 - sin(a)), 0.0, 0.45 * (1.0 - cos(a))])
+	else:
+		rings.append([0.0, 0.0, 0.0])
+	for k in range(5):
+		var a: float = PI * 0.5 * float(k) / 4.0
+		rings.append([round_edge * (1.0 - cos(a)), 0.0, 0.5 + 0.5 * sin(a)])
+	for f in [0.1, 0.24, 0.4, 0.58, 0.78]:
+		rings.append([round_edge, f, 1.0 + dome * (1.0 - (1.0 - f) * (1.0 - f))])
+	for ring: Array in rings:
+		var inset := PackedVector2Array()
+		for k in range(count):
+			inset.append(outline[k] + inward[k] * float(ring[0]))
+		_unfold(inset, outline)
+		for k in range(count):
+			var p: Vector2 = inset[k].lerp(center, float(ring[1]))
+			var y: float = float(ring[2]) * thickness
+			if relief.is_valid() and float(ring[2]) > 0.8:
+				y += float(relief.call(p)) * smoothstep(0.8, 1.0, float(ring[2]))
+			out.add_vertex(Vector3(p.x, y, p.y), Vector3.UP, paint.call(p), Vector2(float(k) / float(count), float(ring[1])))
+	for i in range(rings.size() - 1):
+		for k in range(count):
+			var a: int = i * count + k
+			var b: int = i * count + (k + 1) % count
+			if turn > 0.0:
+				out.add_triangle(a, b, a + count)
+				out.add_triangle(b, b + count, a + count)
+			else:
+				out.add_triangle(a, a + count, b)
+				out.add_triangle(b, a + count, b + count)
+	var last: int = (rings.size() - 1) * count
+	var top: int = out.vertex_count()
+	out.add_vertex(Vector3(center.x, thickness * (1.0 + dome) + (float(relief.call(center)) if relief.is_valid() else 0.0), center.y), Vector3.UP, paint.call(center), Vector2.ZERO)
+	for k in range(count):
+		_add_face(out, last + k, last + (k + 1) % count, top, Vector3.UP)
+	if back:
+		var under: int = out.vertex_count()
+		out.add_vertex(Vector3(center.x, 0.0, center.y), Vector3.DOWN, paint.call(center), Vector2.ZERO)
+		for k in range(count):
+			_add_face(out, k, (k + 1) % count, under, Vector3.DOWN)
+	smooth_normals(out)
+	return out
+
+
+## A closed outline as `count` points an equal distance apart.
+static func even_loop(outline: PackedVector2Array, count: int) -> PackedVector2Array:
+	var total: float = 0.0
+	for k in range(outline.size()):
+		total += outline[k].distance_to(outline[(k + 1) % outline.size()])
+	var out := PackedVector2Array()
+	var gap: float = total / float(count)
+	var walked: float = 0.0
+	for k in range(outline.size()):
+		var a: Vector2 = outline[k]
+		var b: Vector2 = outline[(k + 1) % outline.size()]
+		var length: float = a.distance_to(b)
+		while out.size() < count and float(out.size()) * gap <= walked + length and length > 0.0:
+			out.append(a.lerp(b, (float(out.size()) * gap - walked) / length))
+		walked += length
+	return out
+
+
+## An outline with a wavy edge: `bumps` even scallops, `depth` deep.
+static func scalloped(outline: PackedVector2Array, bumps: int, depth: float) -> PackedVector2Array:
+	var count: int = bumps * 10
+	var even: PackedVector2Array = even_loop(outline, count)
+	var out := PackedVector2Array()
+	for k in range(count):
+		var t: Vector2 = (even[(k + 2) % count] - even[(k - 2 + count) % count]).normalized()
+		var away := Vector2(t.y, -t.x)
+		if away.dot(even[k]) < 0.0:
+			away = -away
+		out.append(even[k] - away * depth * (1.0 - absf(sin(PI * float(k) / 10.0))))
+	return out
+
+
+## Drawing an outline in can cross it over itself at a sharp point; this pulls
+## the crossed points together until none runs backward.
+static func _unfold(inset: PackedVector2Array, outline: PackedVector2Array) -> void:
+	var count: int = inset.size()
+	for turn in range(24):
+		var clean: bool = true
+		for k in range(count):
+			var n: int = (k + 1) % count
+			if (inset[n] - inset[k]).dot(outline[n] - outline[k]) < 0.0:
+				var middle: Vector2 = (inset[k] + inset[n]) * 0.5
+				inset[k] = middle
+				inset[n] = middle
+				clean = false
+		if clean:
+			return
 
 
 ## Adds a triangle wound so it faces `facing`.

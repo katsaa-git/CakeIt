@@ -66,6 +66,8 @@ void fragment() {
 	CLEARCOAT = clearcoat * calm;
 	CLEARCOAT_ROUGHNESS = 0.08;
 	SSS_STRENGTH = sss;
+	// Pale sugar, like the frosting, keeps a little warmth in the shade.
+	EMISSION = albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.048, 0.018) * (1.0 - metal);
 	RIM = sheen;
 	RIM_TINT = 0.6;
 }

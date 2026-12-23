@@ -1,44 +1,115 @@
 @tool
 class_name BerryBuilder
 extends DecorationBuilder
-## Fresh berries: a raspberry (a dome of little round drupelets), a
-## blackberry (taller, with more and glossier drupelets) or a blueberry (a
-## slightly flattened ball with a star-shaped crown).
+## Fresh berries: a raspberry (a soft cone of crowded drupelets, open at the
+## foot), a blackberry (rounder, with fewer, plumper and glossier drupelets)
+## or a blueberry (a slightly flattened ball with a star-shaped crown).
+## `shape_seed` gives a different berry, so a decoration can mix several.
 
 enum Kind { RASPBERRY, BLUEBERRY, BLACKBERRY }
 
 @export var kind: Kind = Kind.RASPBERRY
 ## Height of the berry, in game units.
 @export_range(0.03, 0.4) var size: float = 0.17
+@export var shape_seed: int = 1
 
 
 func build() -> MeshArrays:
 	var out := MeshArrays.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = shape_seed * 6151
 	if kind == Kind.BLUEBERRY:
-		var r: float = size * 0.5
-		add_sphere(out, Vector3(0.0, r * 0.85, 0.0), r, TINTABLE, 10, 16, Vector3(1.0, 0.85, 1.0))
-		var crown := Color(0.45, 0.42, 0.5, 1.0)
-		for k in range(5):
-			var a: float = TAU * float(k) / 5.0
-			add_sphere(out, Vector3(cos(a) * r * 0.2, r * 1.68, sin(a) * r * 0.2), r * 0.13, crown, 4, 6)
-		return out
-	var blackberry: bool = kind == Kind.BLACKBERRY
-	var stretch: float = 1.22 if blackberry else 1.0
-	var bead: float = 0.088 if blackberry else 0.095
-	var rows: int = 8 if blackberry else 6
-	var core := Color(0.72, 0.72, 0.72, 1.0)
-	add_sphere(out, Vector3(0.0, size * 0.48 * stretch, 0.0), size * 0.42, core, 8, 12, Vector3(0.82, 1.1 * stretch, 0.82))
-	for row in range(rows + 1):
-		var t: float = float(row) / float(rows)
-		var y: float = size * (0.1 + 0.82 * t) * stretch
-		var ring: float = size * 0.4 * sin(PI * (0.2 + 0.75 * t)) + size * 0.02
-		var count: int = maxi(int(TAU * ring / (size * bead * 1.4)), 1)
-		for k in range(count):
-			var a: float = TAU * (float(k) + 0.5 * float(row % 2)) / float(count)
-			var shade: float = 0.92 + 0.08 * sin(float(k * 7 + row * 3))
-			add_sphere(out, Vector3(cos(a) * ring, y, sin(a) * ring), size * bead, Color(shade, shade, shade, 1.0), 5, 7)
+		_blueberry(out, rng)
+	else:
+		_drupelets(out, rng)
 	return out
 
 
 func radius() -> float:
 	return size * 0.45
+
+
+## Radius of the berry (as a fraction of its height) at height `t`.
+func _outline(t: float) -> float:
+	if kind == Kind.BLACKBERRY:
+		return 0.36 * pow(maxf(sin(PI * (0.14 + 0.86 * pow(t, 0.95))), 0.0), 0.62)
+	return 0.41 * pow(maxf(sin(PI * (0.3 + 0.7 * pow(t, 1.12))), 0.0), 0.72)
+
+
+## Beads packed in staggered rows over the outline, each one a little oval,
+## pushed about by its neighbours.
+func _drupelets(out: MeshArrays, rng: RandomNumberGenerator) -> void:
+	var black: bool = kind == Kind.BLACKBERRY
+	var bead: float = 0.105 if black else 0.08
+	var lean: Vector2 = Vector2.from_angle(rng.randf() * TAU) * 0.05
+	var squash: float = rng.randf_range(0.92, 1.0)
+	# The flesh behind the beads, so no gap shows through.
+	var core := Color(0.5, 0.5, 0.5, 1.0)
+	add_surface(out, 8, 14, func(u: float, v: float) -> Vector3:
+		var r: float = _outline(v) * 0.86
+		return Vector3(cos(u * TAU) * r + lean.x * v * v, 0.06 + v * 0.84, sin(u * TAU) * r * squash + lean.y * v * v) * size,
+		func(_u: float, _v: float) -> Color: return core)
+	# Rows are spaced evenly along the outline's length, not its height.
+	var heights := PackedFloat32Array()
+	var travelled: float = 0.0
+	var step: float = bead * 1.42
+	var last := Vector2(_outline(0.0), 0.0)
+	heights.append(0.0)
+	for k in range(1, 201):
+		var t: float = float(k) / 200.0
+		var here := Vector2(_outline(t), t * 0.84)
+		travelled += here.distance_to(last)
+		last = here
+		if travelled >= step:
+			travelled -= step
+			heights.append(t)
+	for row in range(heights.size()):
+		var t: float = heights[row]
+		var ring: float = _outline(t)
+		var count: int = maxi(int(round(TAU * ring / (bead * 1.72))), 1)
+		if ring < bead * 0.8:
+			count = 1
+			ring = 0.0
+		var slope := Vector2(_outline(minf(t + 0.01, 1.0)) - _outline(maxf(t - 0.01, 0.0)), 0.0168).normalized()
+		for k in range(count):
+			var a: float = TAU * (float(k) + 0.5 * float(row % 2) + rng.randf_range(-0.09, 0.09)) / float(count)
+			var y: float = 0.09 + t * 0.84 + rng.randf_range(-0.012, 0.012)
+			var radial := Vector3(cos(a), 0.0, sin(a))
+			var outward: Vector3 = (radial * slope.y - Vector3.UP * slope.x).normalized() if ring > 0.0 else Vector3.UP
+			var middle: Vector3 = Vector3(radial.x * ring + lean.x * t * t, y, radial.z * ring * squash + lean.y * t * t)
+			var shade: float = rng.randf_range(0.86, 1.0)
+			var r: float = bead * rng.randf_range(0.94, 1.07)
+			var basis := Basis(TubeBuilder.any_perpendicular(outward), outward, Vector3.ZERO)
+			basis.z = basis.x.cross(basis.y)
+			add_blob(out, Transform3D(basis, middle * size), size * r, Color(shade, shade, shade, 1.0), Vector3(1.0, rng.randf_range(0.98, 1.16), 1.0), 5, 8)
+
+
+## A flattened ball whose top is drawn up into a crown: a little crater
+## ringed by five pointed flaps.
+func _blueberry(out: MeshArrays, rng: RandomNumberGenerator) -> void:
+	var r: float = size * 0.5
+	var lobes: float = rng.randf() * TAU
+	var tall: float = rng.randf_range(0.82, 0.92)
+	var skin: float = 0.76
+	add_surface(out, 26, 30, func(u: float, v: float) -> Vector3:
+		var a: float = u * TAU
+		var side := Vector3(cos(a), 0.0, sin(a))
+		var flap: float = pow(0.5 + 0.5 * cos(a * 5.0 + lobes), 1.4)
+		if v <= skin:
+			var phi: float = PI * 0.9 * v / skin
+			var bump: float = 1.0 + 0.02 * cos(a * 2.0 + lobes) * sin(phi)
+			return (side * sin(phi) * bump + Vector3.UP * (1.0 - cos(phi)) * tall) * r
+		# From the shoulder (0.31 r out) up the flaps, then down into the crater.
+		var t: float = (v - skin) / (1.0 - skin)
+		var top: float = (1.0 + cos(PI * 0.1)) * tall
+		var rim: float = 0.309 + 0.1 * flap
+		if t < 0.4:
+			var f: float = t / 0.4
+			return (side * lerpf(0.309, rim, f * f) + Vector3.UP * (top + (0.05 + 0.13 * flap) * sin(f * PI * 0.5))) * r
+		var g: float = (t - 0.4) / 0.6
+		return (side * rim * (1.0 - g) * (1.0 - 0.18 * sin(g * PI)) + Vector3.UP * (top + lerpf(0.05 + 0.13 * flap, -0.1, smoothstep(0.0, 0.7, g)))) * r,
+		func(u: float, v: float) -> Color:
+			var t: float = smoothstep(skin, 1.0, v)
+			var dark: float = lerpf(1.0, 0.42, smoothstep(0.5, 0.9, t))
+			return Color(dark, dark, dark, 1.0),
+		func(u: float, v: float) -> Vector2: return FruitSkin.chart(FruitSkin.Kind.BLOOM, Vector2(u, v)))

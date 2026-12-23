@@ -1,6 +1,6 @@
 # Every model, rated
 
-97 models, each photographed in the game's own light. **29 done**, **19 keep**, **37 improve**, **12 remake**.
+97 models, each photographed in the game's own light. **80 done**, **17 keep**, **0 improve**, **0 remake**.
 
 - **Done**: brought up to the approved standard.
 - **Keep**: meets the standard, or close enough to leave alone.
@@ -33,17 +33,13 @@ Dressed cakes, at play distance and close:
 
 ![Dressed cakes](sheet_borders.jpg)
 
-## Order for the rest
+## Batch 2: fruit, flowers, sweets and the room
 
-Most visible first:
+Same camera, same light. Left is before, right is after.
 
-1. Done: piping.
-2. Done: ganache drip, sprinkles, candle.
-3. Fruit, sharing the strawberry's method.
-4. Flowers: rose and peony first.
-5. Fondant and treats.
-6. Room props: sprinkle jar, tiles, view, jug.
-7. Ribbons, toppers and the rest.
+![Batch 2, before and after](batch2_before_after.jpg)
+
+![The room, before and after](batch2_room_before_after.jpg)
 
 ## Cake, stand and piping bag
 
@@ -52,7 +48,7 @@ Most visible first:
 | Model | Rating | Why |
 | --- | --- | --- |
 | Cake tier | **Done** | Proof model: plump edge, soft foot, scraper marks, spiral on top. |
-| Cake stand | Improve | Good scalloped plate, but the edge washes out to white and the foot is a plain disc. |
+| Cake stand | **Done** | Turned, scalloped foot; a blush glaze along the rim keeps the edge visible. |
 | Piping bag | **Done** | Proof model (see the before/after pictures): pleated bag, coupler, steel star nozzle. |
 
 ## Piping
@@ -117,8 +113,8 @@ Most visible first:
 | Model | Rating | Why |
 | --- | --- | --- |
 | Ganache drip | **Done** | Fat, uneven drips that flow out of the rim and end in a heavy drop. |
-| Chocolate curls | Improve | Good colours; every curl is the same neat tube. |
-| Chocolate shard | Improve | One flat slab. Needs several shapes and a snapped edge. |
+| Chocolate curls | **Done** | Several curls of different length and tightness. |
+| Chocolate shard | **Done** | Several snapped shapes with drizzle and crushed topping. |
 
 ## Fondant
 
@@ -126,19 +122,19 @@ Most visible first:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Heart | Improve | Good outline; slightly puffier, softer edge. |
-| Star | Improve | Thin arms; rounder and thicker. |
-| Blossom | Improve | Needs a cupped shape and a centre. |
-| Butterfly | Improve | Charming; wings need thickness and a pressed pattern. |
+| Heart | **Done** | Soft pillowed edge. |
+| Star | **Done** | Plump, rounded arms. |
+| Blossom | **Done** | Cupped petals and a sugar centre. |
+| Butterfly | **Done** | Thick wings with pressed spots. |
 | Moon | Keep | Clean and readable. |
-| Cloud | **Remake** | Reads as a blob. |
+| Cloud | **Done** | Puffy lobes that blend together. |
 | Leaf | Keep | Clear veins and point. |
-| Letters | Improve | Hard edges and a system font. Needs the bundled cosy font. |
-| Bow | Improve | Good pose; loops look like thin plastic. |
-| Plaque | Improve | Tiny words on a plain slab. |
-| Sugar bunny | Improve | Sweet idea; head and body are stacked balls. |
-| Sugar bee | **Remake** | The least cute model: black faceted head, sharp sting. |
-| Sugar toadstool | Improve | Nice cap; dots sit on top, stem too short. |
+| Letters | **Done** | Softened, pillowed edges. The font is still the system one: a bundled cosy font comes with the interface work. |
+| Bow | **Done** | Full loops with thickness and folds. |
+| Plaque | **Done** | Scalloped, bordered plaque. |
+| Sugar bunny | **Done** | One modelled body, soft ears and a sweet face. |
+| Sugar bee | **Done** | Smiling, round, faces the viewer. |
+| Sugar toadstool | **Done** | Longer stem, dots set into the cap. |
 
 ## Flowers
 
@@ -146,15 +142,15 @@ Most visible first:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Daisy | Improve | Good shape; petals flat and all alike. |
-| Rose | **Remake** | Crumpled paper; no spiral of petals. |
-| Peony | **Remake** | Crumpled paper, sharp edges. |
-| Sugar tulip | **Remake** | Jagged and faceted. |
-| Sunflower | Keep | Reads at once; good centre. |
-| Forget-me-nots | Keep | Charming, varied colours. |
-| Lavender | **Remake** | Tiny and dark at play distance, with a gap between flower and stem. |
-| Baby's breath | Improve | Stems show more than flowers. |
-| Leaves | **Remake** | Two plain, flat blades without veins. |
+| Daisy | **Done** | Uneven petals and a floret centre. |
+| Rose | **Done** | A real spiral of petals round a bud. |
+| Peony | **Done** | Ruffled, layered bowl of petals. |
+| Sugar tulip | **Done** | Smooth cupped petals. |
+| Sunflower | **Done** | Fuller petals, floret centre. |
+| Forget-me-nots | **Done** | White eye, lifted off the cake. |
+| Lavender | **Done** | Bigger, paler flower spikes joined to the stem. |
+| Baby's breath | **Done** | More flowers than stem. |
+| Leaves | **Done** | Folded, veined leaves in several shapes. |
 
 ## Fruit
 
@@ -162,18 +158,18 @@ Most visible first:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Raspberry | Improve | Good shape; beads too shiny and regular, like plastic. |
-| Blueberry | **Remake** | Visible facets; crown is dots; no bloom on the skin. |
-| Cherry | Improve | Facets on the outline; stem is good. |
+| Raspberry | **Done** | Uneven, softly lit beads. |
+| Blueberry | **Done** | Smooth, with a crown and a dusty bloom. |
+| Cherry | **Done** | Smooth outline, dimple at the stem. |
 | Strawberry | **Done** | Proof model: four shapes, sunken seeds, leafy cap. |
-| Halved strawberry | **Remake** | Must match the new strawberry; cut face is a blur. |
-| Blackberry | Improve | Same bead problem, and nearly black. |
-| Orange slice | Improve | Clear; needs juicy, see-through segments. |
-| Lemon slice | Improve | Same, and the pith lines are too strong. |
-| Kiwi slice | Improve | Good pattern; edge too thick and shiny. |
-| Halved fig | **Remake** | Blurry inside; does not read as a fig. |
-| Grapes | Improve | Good bunch; a neat flat triangle. |
-| Pomegranate seeds | **Remake** | Visible facets; should be clear, juicy drops. |
+| Halved strawberry | **Done** | Same berry as the proof model with a drawn cut face. |
+| Blackberry | **Done** | Deep purple, uneven beads. |
+| Orange slice | **Done** | Juicy segments drawn per pixel. |
+| Lemon slice | **Done** | Same, with finer pith. |
+| Kiwi slice | **Done** | Fine seeds and rays, thinner skin. |
+| Halved fig | **Done** | Pale rim, red seedy heart, purple skin. |
+| Grapes | **Done** | Rounded, tumbling bunch. |
+| Pomegranate seeds | **Done** | Clear, juicy drops. |
 
 ## Treats
 
@@ -181,10 +177,10 @@ Most visible first:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Macaron | Improve | Good shell; the ruffled foot looks like a gear. |
-| Meringue kiss | Improve | Good swirl; blunt tip. |
-| Mini donut | Improve | Cute; icing covers it all, so no dough shows. Too few sprinkles. |
-| Wafer roll | Improve | Reads well; perfectly straight and smooth, needs flaky layers and an open end. |
+| Macaron | **Done** | Uneven ruffled foot. |
+| Meringue kiss | **Done** | Soft pulled tip. |
+| Mini donut | **Done** | Dough shows under the icing; more sprinkles. |
+| Wafer roll | **Done** | Flaky wrapped layers, open end. |
 
 ## Ribbons
 
@@ -192,8 +188,8 @@ Most visible first:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Satin ribbon | Improve | Flat band; needs a satin sheen and soft edge. |
-| Ribbon and bow | **Remake** | Bow is small, stiff and sparkles along its edges. |
+| Satin ribbon | **Done** | Satin sheen and corded edges. |
+| Ribbon and bow | **Done** | Bigger, softer bow. |
 | Lace trim | Keep | Pretty and readable. |
 
 ## Candles and toppers
@@ -203,8 +199,8 @@ Most visible first:
 | Model | Rating | Why |
 | --- | --- | --- |
 | Candle | **Done** | Melted rim, wax runs, slightly thicker. |
-| Topper sign | Improve | Dull slab with a system font. |
-| Bunting | Improve | Cute; flags are flat, sticks thin. |
+| Topper sign | **Done** | Scalloped sign with a rim and hearts. |
+| Bunting | **Done** | Cloth flags with hems. |
 
 ## Bakery room
 
@@ -213,15 +209,15 @@ Most visible first:
 | Model | Rating | Why |
 | --- | --- | --- |
 | Counter | Keep | Soft marble, stays in the background. |
-| Cloth | Improve | Lies perfectly flat; needs folds and a hem. |
-| Wall tiles | Improve | Heavy olive-beige with dark joints. Lighter, softer, slight colour changes. |
-| Window and view | Improve | Lovely idea; flat sea and a plain green hill. |
+| Cloth | **Done** | Soft folds, a stitched hem, quieter stripe. |
+| Wall tiles | **Done** | Lighter glaze and grout, slight colour changes from tile to tile. |
+| Window and view | **Done** | Moving swell, a sailboat, gulls, cliffs, lighthouse and cottage. |
 | Window sill | Keep | Fine. |
 | Curtain | Keep | Soft folds, good tie. |
 | Herb pot | Keep | Lively and clear. |
-| Shelf | Improve | Two blocks and a plank. |
-| Storage jars | Improve | Faceted lids, solid-looking contents. |
-| Sprinkle jar | Improve | Always in view and visibly faceted. First of the props to fix. |
-| Flower jug | Improve | Nice colour; faceted jug and blocky tulips. |
-| Mixing bowl | Improve | Good bowl; batter is a flat disc. |
-| Plates | Improve | Thick discs without a rim. |
+| Shelf | **Done** | Rounded plank on curved brackets. |
+| Storage jars | **Done** | Turned lids, labels, settled contents. |
+| Sprinkle jar | **Done** | Real sprinkles heaped on top, turned lid, tag. |
+| Flower jug | **Done** | Smooth two-glaze jug with a handle and drooping tulips. |
+| Mixing bowl | **Done** | Banded bowl, folded batter, wooden spoon. |
+| Plates | **Done** | Foot, well, raised rim and painted line. |

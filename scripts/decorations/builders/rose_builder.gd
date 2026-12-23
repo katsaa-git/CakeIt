@@ -1,106 +1,129 @@
 @tool
 class_name RoseBuilder
 extends DecorationBuilder
-## Layered sugar flowers made of rings of thin, cupped petals: a rose (a
-## tight bud wrapped by petals that open out and roll back), a peony (many
-## broad, ruffled petals round a golden heart) or a tulip (a few tall,
-## pointed petals). Petals are thin sheets with two sides.
-##
-## Rings go from the middle out. Sizes are in units of `size`.
+## Layered sugar flowers. Every petal wraps round the flower's middle and
+## overlaps the next one, so rings nest inside each other like the real thing:
+##   ROSE   a tight spiral bud opening into broad petals with rolled-back lips;
+##   PEONY  a full, ruffled ball in a saucer of wide petals, gold in its heart;
+##   TULIP  a tall egg-shaped cup of six pointed petals.
+## `shape_seed` moves every petal a little.
 
+enum Style { ROSE, PEONY, TULIP }
+
+@export var style: Style = Style.ROSE
 ## Overall radius of the open flower, in game units.
 @export_range(0.03, 0.4) var size: float = 0.15
-## Petals in each ring.
-@export var ring_petals: PackedInt32Array = PackedInt32Array([3, 4, 5, 6, 7])
-## Distance of each ring from the middle.
-@export var ring_radius: PackedFloat32Array = PackedFloat32Array([0.04, 0.17, 0.32, 0.48, 0.62])
-@export var ring_width: PackedFloat32Array = PackedFloat32Array([0.7, 0.85, 0.95, 1.0, 1.05])
-@export var ring_height: PackedFloat32Array = PackedFloat32Array([0.8, 0.8, 0.74, 0.66, 0.56])
-## Outward lean of each ring, in radians.
-@export var ring_tilt: PackedFloat32Array = PackedFloat32Array([0.0, 0.1, 0.24, 0.4, 0.6])
-## Wavy, frilled petal edges (peonies), 0 = smooth.
-@export_range(0.0, 1.0) var ruffle: float = 0.0
-## 0 = round petal tips, 1 = pointed (tulips).
-@export_range(0.0, 1.0) var pointed: float = 0.0
-## How much the outer petals' tops roll back outward.
-@export_range(0.0, 1.5) var roll: float = 1.0
-## Inner petals this much deeper in colour.
-@export_range(0.0, 0.4) var inner_shade: float = 0.18
-## A cluster of golden stamens in the middle (peonies).
-@export var stamens: bool = false
-@export var stamen_color: Color = Color(0.98, 0.8, 0.36)
+@export var shape_seed: int = 1
+@export var stamen_color: Color = Color(0.98, 0.78, 0.32)
 
-const U_STEPS: int = 7
-## Extra steps across a ruffled petal so its waves stay smooth.
-const RUFFLE_STEPS: int = 6
-const V_STEPS: int = 6
-
-
-func build() -> MeshArrays:
-	var out := MeshArrays.new()
-	var rings: int = mini(ring_petals.size(), mini(ring_radius.size(), mini(ring_width.size(), mini(ring_height.size(), ring_tilt.size()))))
-	for r in range(rings):
-		var count: int = ring_petals[r]
-		var shade: float = lerpf(1.0 - inner_shade, 1.0, float(r) / float(maxi(rings - 1, 1)))
-		var color := Color(shade, shade, shade, 1.0)
-		for i in range(count):
-			var a: float = TAU * float(i) / float(count) + float(r) * 0.7
-			_add_petal(out, a, ring_radius[r] * size, ring_width[r] * size, ring_height[r] * size, ring_tilt[r], color, r * 31 + i)
-	if stamens:
-		var gold := Color(stamen_color.r, stamen_color.g, stamen_color.b, 0.0)
-		for k in range(14):
-			var a: float = float(k) * 2.39996
-			var d: float = sqrt(float(k) / 14.0) * size * 0.12
-			add_sphere(out, Vector3(cos(a) * d, size * 0.32 + size * 0.04 * (1.0 - d / (size * 0.12)), sin(a) * d), size * 0.03, gold, 4, 6)
-	return out
-
-
-func _add_petal(out: MeshArrays, angle: float, ring_radius_value: float, width: float, height: float, tilt: float, color: Color, petal_seed: int) -> void:
-	var outward := Vector3(cos(angle), 0.0, sin(angle))
-	var across: Vector3 = Vector3.UP.cross(outward)
-	var up: Vector3 = Vector3.UP * cos(tilt) + outward * sin(tilt)
-	var out_dir: Vector3 = across.cross(up)
-	var origin: Vector3 = outward * ring_radius_value
-	var u_steps: int = U_STEPS + int(round(ruffle * float(RUFFLE_STEPS)))
-	var v_steps: int = V_STEPS + (2 if ruffle > 0.0 else 0)
-	var sheet := PackedVector3Array()
-	for v in range(v_steps + 1):
-		var fv: float = float(v) / float(v_steps)
-		for u in range(u_steps + 1):
-			var fu: float = float(u) / float(u_steps) * 2.0 - 1.0
-			# Narrow at the base, broad and round at the top like a real petal
-			# (or drawn to a point for tulips).
-			var half: float = width * 0.5 * (0.4 + 0.6 * sin(minf(fv * 1.6, 1.0) * PI * 0.5))
-			var round_top: float = 1.0 - 0.32 * fu * fu
-			var point_top: float = 1.0 - 0.6 * absf(fu)
-			var y: float = fv * height * lerpf(round_top, point_top, pointed * smoothstep(0.4, 1.0, fv))
-			# Cupped round the bud; the outer, more open petals roll their top
-			# edge back outward.
-			var z: float = -fu * fu * width * 0.38 + pow(fv, 3.0) * height * 0.4 * minf(tilt * 1.4, 1.0) * roll
-			if ruffle > 0.0:
-				# Frilled edges: waves that grow toward the rim of the petal.
-				z += sin(fu * 6.0 + float(petal_seed) * 1.7) * width * 0.07 * ruffle * fv * fv
-				y += cos(fu * 7.0 + float(petal_seed)) * height * 0.05 * ruffle * fv
-			sheet.append(origin + across * fu * half + up * y + out_dir * z)
-	var thickness: float = size * 0.02
-	for side in [1.0, -1.0]:
-		var start: int = out.vertex_count()
-		for k in range(sheet.size()):
-			out.add_vertex(sheet[k] - out_dir * thickness * (0.5 - 0.5 * side), out_dir * side, color, Vector2.ZERO)
-		for v in range(v_steps):
-			for u in range(u_steps):
-				var a: int = start + v * (u_steps + 1) + u
-				var b: int = a + 1
-				var c: int = a + u_steps + 1
-				var d: int = c + 1
-				if side > 0.0:
-					out.add_triangle(a, c, b)
-					out.add_triangle(b, c, d)
-				else:
-					out.add_triangle(a, b, c)
-					out.add_triangle(b, d, c)
-		smooth_normals(out, start)
+## One ring per row, from the middle out, in units of `size`:
+## [petals, foot radius, lip radius, height, half span in radians, how far the
+## lip rolls out, bulge halfway up].
+const ROSE: Array = [
+	[2, 0.02, 0.06, 0.84, 2.3, 0.0, 0.05],
+	[3, 0.05, 0.13, 0.88, 1.5, 0.03, 0.08],
+	[3, 0.08, 0.21, 0.87, 1.4, 0.07, 0.1],
+	[4, 0.1, 0.31, 0.82, 1.12, 0.12, 0.12],
+	[5, 0.12, 0.45, 0.72, 0.88, 0.18, 0.13],
+	[6, 0.13, 0.62, 0.56, 0.72, 0.22, 0.12],
+	[6, 0.13, 0.78, 0.34, 0.7, 0.2, 0.08],
+]
+const PEONY: Array = [
+	[5, 0.08, 0.1, 0.62, 0.8, 0.0, 0.1],
+	[6, 0.12, 0.2, 0.72, 0.7, 0.02, 0.16],
+	[8, 0.16, 0.3, 0.76, 0.56, 0.03, 0.22],
+	[8, 0.18, 0.44, 0.72, 0.58, 0.05, 0.24],
+	[9, 0.2, 0.6, 0.6, 0.52, 0.08, 0.22],
+	[7, 0.18, 0.86, 0.32, 0.64, 0.1, 0.1],
+]
+const TULIP: Array = [
+	[3, 0.14, 0.32, 1.5, 1.08, 0.0, 0.27],
+	[3, 0.16, 0.44, 1.46, 1.12, 0.05, 0.27],
+]
 
 
 func radius() -> float:
 	return size
+
+
+func build() -> MeshArrays:
+	var out := MeshArrays.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = shape_seed * 3571
+	var rings: Array = [ROSE, PEONY, TULIP][style]
+	var turn: float = rng.randf() * TAU
+	for r in range(rings.size()):
+		var ring: Array = rings[r]
+		var count: int = ring[0]
+		turn += PI / float(count) + rng.randf_range(-0.25, 0.25)
+		for i in range(count):
+			var a: float = turn + TAU * float(i) / float(count) + rng.randf_range(-0.07, 0.07)
+			_petal(out, rng, a, ring, float(r) / float(rings.size() - 1))
+	if style == Style.PEONY:
+		_stamens(out, rng)
+	return out
+
+
+func _petal(out: MeshArrays, rng: RandomNumberGenerator, angle: float, ring: Array, outer: float) -> void:
+	var foot: float = ring[1]
+	var lip: float = float(ring[2]) * rng.randf_range(0.95, 1.05)
+	var tall: float = float(ring[3]) * rng.randf_range(0.93, 1.05)
+	var span: float = ring[4]
+	var roll: float = float(ring[5]) * rng.randf_range(0.75, 1.25)
+	var bulge: float = ring[6]
+	var wave := Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf_range(0.7, 1.3))
+	var ruffle: float = 0.05 if style == Style.PEONY else 0.012
+	var tulip: bool = style == Style.TULIP
+	var place: Callable = func(u: float, v: float) -> Vector3:
+		var s: float = u * 2.0 - 1.0
+		# Narrow at the foot, broad above; the top corners are rounded off, or
+		# drawn up to a point.
+		var wide: float = lerpf(0.55, 1.0, sin(minf(v * 1.5, 1.0) * PI * 0.5))
+		# In the bud the outer edge of each petal slants down across the next
+		# one and the hidden edge stays up, so the rims read as a spiral.
+		var open: float = minf(outer * 1.4, 1.0) if style == Style.ROSE else 1.0
+		var spiral: float = (0.7 if s > 0.0 else 0.04) * pow(absf(s), 2.4)
+		var drop: float = lerpf(spiral, 0.26 * pow(absf(s), 2.6), open) - 0.035 * outer * exp(-s * s * 26.0)
+		if tulip:
+			wide = sin(PI * clampf(pow(v, 0.62) * 0.9 + 0.06, 0.0, 1.0)) * 0.98 + 0.05
+			drop = 0.0
+		var up: float = v * (1.0 - drop * smoothstep(0.1, 0.8, v))
+		var ripple: float = ruffle * up * up * (sin(s * 3.6 + wave.x) + 0.55 * sin(s * 6.5 + wave.y)) * wave.z
+		if style == Style.PEONY:
+			# A soft notch or two along the lip.
+			up -= 0.045 * v * v * (0.5 + 0.5 * cos(s * 5.5 + wave.y))
+		var r: float = lerpf(foot, lip, sin(up * PI * 0.5)) + bulge * sin(PI * pow(up, 0.8)) + ripple
+		var y: float = tall * lerpf(up, 1.0 - cos(up * PI * 0.5), 0.75 * outer if not tulip else 0.0)
+		# The lip rolls out and over, its corners first.
+		var k: float = clampf((up - 0.62 + 0.12 * s * s) / 0.38, 0.0, 1.2)
+		r += roll * k * k
+		y -= roll * 0.75 * k * k * k
+		# One side tucks under its neighbour, the other lies over it.
+		r += s * 0.04 * (0.7 + 0.6 * outer) + (0.03 * s * s if tulip else 0.0)
+		var a: float = angle + s * span * wide
+		return Vector3(cos(a) * r, y + 0.02 + 0.15 * r * outer, sin(a) * r) * size
+	var deep: Color = Color(0.84, 0.6, 0.56).lerp(Color(0.96, 0.84, 0.81), outer)
+	var paint: Callable = func(u: float, v: float) -> Color:
+		var s: float = absf(u * 2.0 - 1.0)
+		var c: Color = deep.lerp(Color.WHITE, smoothstep(0.35, 0.95, v))
+		if tulip:
+			# Paler at the foot and toward the edges, deeper up the middle.
+			c = Color(1.0, 0.9, 0.88).lerp(Color.WHITE, smoothstep(0.1, 0.9, s)).lerp(Color(1.0, 1.0, 0.86), 1.0 - smoothstep(0.0, 0.25, v))
+		return Color(c, 1.0)
+	var under: Callable = func(u: float, v: float) -> Color:
+		var c: Color = paint.call(u, v)
+		return Color(c.lerp(Color(1.0, 0.97, 0.94), 0.5), 1.0)
+	var rows: int = 9 if tulip else 8
+	var columns: int = 10 if style == Style.PEONY or outer < 0.3 else 9
+	# The outside of the cup is the side add_petal calls the top.
+	add_petal(out, rows, columns, place, under, paint, size * 0.018)
+
+
+## A tuft of golden stamens in the peony's heart.
+func _stamens(out: MeshArrays, rng: RandomNumberGenerator) -> void:
+	var gold := Color(stamen_color, 0.0)
+	for k in range(12):
+		var a: float = float(k) * 2.39996
+		var d: float = sqrt((float(k) + 0.5) / 12.0) * 0.12
+		var tip := Vector3(cos(a) * d, rng.randf_range(0.42, 0.52), sin(a) * d) * size
+		add_blob(out, Transform3D(Basis.IDENTITY, tip), size * 0.032, gold, Vector3(1.0, 1.5, 1.0), 4, 6)

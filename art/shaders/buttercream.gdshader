@@ -67,6 +67,8 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = spec * mix(edge_calm(NORMAL, VIEW), 1.0, metal);
 	SSS_STRENGTH = sss * (1.0 - metal);
+	// Butter is never grey: pale frosting keeps a little warmth in the shade.
+	EMISSION = albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.048, 0.018) * (1.0 - metal);
 	RIM = sheen;
 	RIM_TINT = 0.7;
 }
