@@ -49,11 +49,22 @@ func _run() -> void:
 	var context: EditorContext = main.get("context")
 	if args.get("hide_ui", "false") == "true":
 		main.get("hud").call("set_interface_visible", false)
+	if args.get("light", "") == "airy" and main.get("lighting").has_method("use_airy_light"):
+		main.get("lighting").call("use_airy_light")
 	match scenario:
 		"showcase":
 			_build_showcase(context)
 		"gallery":
 			_build_gallery(context)
+		"fringe":
+			await _wait_for_cake(context)
+			await _fringe(context)
+		"catalog":
+			await _wait_for_cake(context)
+			await _catalog(context)
+		"proof":
+			await _wait_for_cake(context)
+			await _proof(context)
 		"shimmer":
 			_build_shimmer(context)
 		"fx":
@@ -104,9 +115,9 @@ func _run() -> void:
 		await _benchmark(context)
 	if args.has("tool"):
 		(main.get("tools") as ToolController).select_tool(StringName(args["tool"]))
-	if args.has("shots"):
+	if args.has("shots") and scenario != "proof" and scenario != "catalog" and scenario != "fringe" and scenario != "fast_strokes":
 		await _take_shots(context)
-	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "input_test" or scenario == "fast_strokes":
+	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
 		get_tree().quit()
 
 
@@ -591,6 +602,15 @@ func _input_test_tools(context: EditorContext) -> void:
 	await get_tree().process_frame
 	_expect(not model.tiers[0].coat_color.is_equal_approx(mint), "undo takes the coat back off")
 	_send_key(KEY_Y, true)
+
+	# E looks straight down, and back.
+	var pitch_before: float = context.camera.pitch_goal
+	_send_key(KEY_E, false)
+	await get_tree().process_frame
+	_expect(context.camera.is_top_view(), "E looks straight down on the cake")
+	_send_key(KEY_E, false)
+	await get_tree().process_frame
+	_expect(is_equal_approx(context.camera.pitch_goal, pitch_before), "E again goes back to the same view")
 
 	# Tiers: select by clicking, resize, check the piping follows.
 	_send_key(KEY_T, false)
@@ -1401,3 +1421,205 @@ func _fast_strokes(context: EditorContext) -> void:
 		print("LONG   undo: worst frame %.1f ms, redo: worst frame %.1f ms" % [undone["worst_ms"], redone["worst_ms"]])
 		while not model.strokes.is_empty():
 			context.commands.undo()
+
+
+## The models the new standard is judged on, always from the same cameras:
+## a hand-frosted tier, strawberries, and the piping bag with a star nozzle,
+## each close up and from where you play.
+func _proof(context: EditorContext) -> void:
+	var folder: String = args.get("shots", OS.get_user_data_dir())
+	DirAccess.make_dir_recursive_absolute(folder)
+	var model: CakeModel = context.model
+	var tools: ToolController = main.get("tools")
+	var deco: DecorationTool = tools.tools[&"decorate"]
+	var tier: TierData = model.tiers[0]
+	var pink := Color(0.97, 0.78, 0.82)
+	(main.get("hud") as Hud).set_interface_visible(false)
+	context.commands.run(TierCommands.CoatTier.new(model, tier.id, pink, true, 0.45, false))
+	tools.set_enabled(false)
+	await _proof_shot(context, folder, "cake_play", [0.35, 0.36, 7.2, 0.0])
+	await _proof_shot(context, folder, "cake_close", [0.35, 0.5, 2.9, 0.42])
+	_add(context, DemoCake.side_ring(model, tier, 0.05, &"open_star", 1, Color(1.0, 0.97, 0.92), 0.0, 0, 1.03))
+	await _wait_for_cake(context)
+	var front: float = _front_angle(context)
+	await _proof_shot(context, folder, "frosting_close", [-0.2, 0.3, 2.9, -0.12])
+	seed(4)
+	for i in range(7):
+		var a: float = front + (float(i) - 3.0) * 0.27
+		var r: float = tier.radius - 0.24
+		deco.place_one(Content.decoration(&"strawberry"), tier.id, Vector3(cos(a) * r, tier.height, sin(a) * r), Vector3.UP)
+	await _proof_shot(context, folder, "strawberry_play", [0.35, 0.36, 7.2, 0.0])
+	await _proof_shot(context, folder, "strawberry_close", [0.35, 0.42, 2.7, 0.62])
+	while not model.decorations.is_empty():
+		context.commands.undo()
+	context.set_tip(Content.tip(&"open_star"))
+	context.set_size_index(2)
+	context.set_color(Color(0.93, 0.56, 0.66))
+	tools.set_enabled(true)
+	for shot: Array in [["bag_play", [0.35, 0.36, 7.2, 0.0], true], ["bag_close", [0.35, 0.42, 3.2, 0.95], false]]:
+		var spot := Vector3(cos(front - 0.1) * 0.7, tier.height, sin(front - 0.1) * 0.7)
+		if shot[2]:
+			spot = Vector3(cos(front - 0.15) * tier.radius, tier.height * 0.62, sin(front - 0.15) * tier.radius)
+		await _proof_shot(context, folder, shot[0], shot[1], spot)
+	if context.camera.has_method("toggle_top_view"):
+		await _proof_shot(context, folder, "bag_overhead", [0.35, PI * 0.5, 6.0, 0.0], Vector3(cos(front) * 0.8, tier.height, sin(front) * 0.8))
+
+
+func _proof_shot(context: EditorContext, folder: String, shot_name: String, angle: Array, pointer: Variant = null) -> void:
+	var camera: OrbitCamera = context.camera
+	camera.yaw = angle[0]
+	camera.yaw_goal = angle[0]
+	camera.pitch = angle[1]
+	camera.pitch_goal = angle[1]
+	camera.distance = angle[2]
+	camera.distance_goal = angle[2]
+	camera.pan = angle[3]
+	camera.pan_goal = angle[3]
+	await get_tree().create_timer(0.5).timeout
+	if pointer != null:
+		_send_motion(_screen_of(context, pointer), Vector2.ZERO, 0)
+		await get_tree().create_timer(0.6).timeout
+	get_viewport().get_texture().get_image().save_png(folder.path_join(shot_name + ".png"))
+	print("SHOT ", shot_name)
+
+
+## Hunts for bright outlines: the same close-up with one effect off at a time,
+## cropped to a berry's edge and enlarged.
+func _fringe(context: EditorContext) -> void:
+	var folder: String = args.get("shots", OS.get_user_data_dir())
+	DirAccess.make_dir_recursive_absolute(folder)
+	(main.get("hud") as Hud).set_interface_visible(false)
+	(main.get("tools") as ToolController).set_enabled(false)
+	var tier: TierData = context.model.tiers[0]
+	var deco: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
+	context.commands.run(TierCommands.CoatTier.new(context.model, tier.id, Color(0.97, 0.78, 0.82), true, 0.45, false))
+	var front: float = _front_angle(context)
+	deco.place_one(Content.decoration(&"strawberry"), tier.id, Vector3(cos(front) * 1.1, tier.height, sin(front) * 1.1), Vector3.UP)
+	_add(context, DemoCake.top_ring(context.model, tier, 0.6, &"round", 2, Color(1.0, 0.97, 0.92)))
+	var env: Environment = (main.get("lighting") as StudioLighting).environment
+	var view: Viewport = get_viewport()
+	var probe: ReflectionProbe = (main.get("lighting") as Node).get_node("RoomReflections")
+	var steps: Array = [
+		["0_all_on", func(_on: bool) -> void: pass],
+		["1_no_dof", func(on: bool) -> void: context.camera.attributes = context.camera.dof if on else null],
+		["2_no_ssao", func(on: bool) -> void: env.ssao_enabled = on],
+		["3_no_glow", func(on: bool) -> void: env.glow_enabled = on],
+		["4_no_msaa", func(on: bool) -> void: view.msaa_3d = Viewport.MSAA_2X if on else Viewport.MSAA_DISABLED],
+		["5_no_smaa", func(on: bool) -> void: view.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if on else Viewport.SCREEN_SPACE_AA_DISABLED],
+		["6_no_sss", func(on: bool) -> void: RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_MEDIUM if on else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)],
+		["7_no_probe", func(on: bool) -> void: probe.visible = on],
+	]
+	for step: Array in steps:
+		(step[1] as Callable).call(false)
+		await _proof_shot(context, folder, step[0], [0.35, 0.42, 2.7, 0.62])
+		var image: Image = get_viewport().get_texture().get_image()
+		var at: Vector2 = _screen_of(context, Vector3(cos(front) * 1.1, tier.height + 0.17, sin(front) * 1.1))
+		var crop: Image = image.get_region(Rect2i(int(at.x) - 150, int(at.y) - 130, 260, 200))
+		crop.resize(1040, 800, Image.INTERPOLATE_NEAREST)
+		crop.save_png(folder.path_join(String(step[0]) + ".png"))
+		(step[1] as Callable).call(true)
+
+
+## Photographs every model in the game on its own, in the game's own light, and
+## lays them out on numbered sheets: --shots=<folder>. One small .jpg each too.
+func _catalog(context: EditorContext) -> void:
+	var folder: String = args.get("shots", OS.get_user_data_dir())
+	DirAccess.make_dir_recursive_absolute(folder)
+	(main.get("hud") as Hud).set_interface_visible(false)
+	var tools: ToolController = main.get("tools")
+	tools.set_enabled(false)
+	var deco: DecorationTool = tools.tools[&"decorate"]
+	var model: CakeModel = context.model
+	var tier: TierData = model.tiers[0]
+	context.commands.run(TierCommands.CoatTier.new(model, tier.id, Color(0.99, 0.95, 0.88), true, 0.8, false))
+	var camera := Camera3D.new()
+	camera.fov = 30.0
+	main.add_child(camera)
+	camera.make_current()
+	var top: Vector3 = context.picker.to_world(Vector3(0.0, tier.height, 0.0))
+	var sheets: Dictionary = {}
+	var shoot: Callable = func(group: String, id: String, at: Vector3, reach: float, tilt: float) -> void:
+		camera.position = at + Vector3(sin(0.35) * cos(tilt), sin(tilt), cos(0.35) * cos(tilt)) * reach
+		camera.look_at(at)
+		for i in range(5):
+			await get_tree().process_frame
+		var image: Image = get_viewport().get_texture().get_image()
+		var w: int = image.get_height() * 4 / 3
+		image = image.get_region(Rect2i((image.get_width() - w) / 2, 0, w, image.get_height()))
+		image.convert(Image.FORMAT_RGB8)
+		image.resize(320, 240, Image.INTERPOLATE_LANCZOS)
+		image.save_jpg(folder.path_join("%s_%s.jpg" % [group, id]), 0.88)
+		if not sheets.has(group):
+			sheets[group] = []
+		(sheets[group] as Array).append([id, image])
+	await shoot.call("cake", "tier", top + Vector3(0.0, -0.5, 0.0), 6.5, 0.4)
+	await shoot.call("cake", "stand", top + Vector3(0.0, -1.3, 0.0), 10.0, 0.25)
+	for tip in Content.tips():
+		var definition := tip as TipDefinition
+		var stroke := StrokeData.new()
+		stroke.id = model.new_id()
+		stroke.tier_id = tier.id
+		stroke.tip_id = definition.id
+		stroke.radius = definition.preset_size(1)
+		stroke.color = Color(0.97, 0.76, 0.8)
+		for i in range(60):
+			var t: float = float(i) / 59.0
+			stroke.add_sample(Vector3(lerpf(-0.55, 0.55, t), tier.height, 0.12 * sin(t * TAU)), Vector3.UP, 1.0)
+		_add(context, stroke)
+		await _wait_for_cake(context)
+		await shoot.call("tips", String(definition.id), top, 3.0, 0.75)
+		context.commands.undo()
+	context.set_color(Color(0.97, 0.72, 0.78))
+	context.decoration_text = "LOVE"
+	for item in Content.decorations():
+		var def := item as DecorationDefinition
+		var before: int = model.decorations.size()
+		var reach: float = clampf(def.radius() * 9.0, 0.8, 4.5)
+		var at: Vector3 = top + Vector3(0.0, minf(def.radius() * 0.6, 0.3), 0.0)
+		match def.placement:
+			DecorationDefinition.Placement.BAND:
+				deco.wrap_ribbon(def, tier.id, 0.35, 0.0, TAU)
+				reach = 5.5
+				at = top + Vector3(0.0, -0.5, 0.0)
+			DecorationDefinition.Placement.RIM:
+				deco.pour_drip(def, tier.id, 0.0, TAU)
+				reach = 5.5
+				at = top + Vector3(0.0, -0.4, 0.0)
+			DecorationDefinition.Placement.SCATTER:
+				for k in range(22):
+					var spot: Vector2 = Vector2.from_angle(float(k) * 2.4) * sqrt(float(k) / 22.0) * def.radius() * 6.0
+					deco.place_one(def, tier.id, Vector3(spot.x, tier.height, spot.y), Vector3.UP)
+				reach = clampf(def.radius() * 24.0, 0.7, 4.0)
+			_:
+				deco.place_one(def, tier.id, Vector3(0.0, tier.height, 0.0), Vector3.UP)
+				# Tall things (candle, wafer roll, lavender) need the camera further back.
+				if not def.is_unique():
+					var tall: float = def.mesh(0).get_aabb().end.y * def.preset_size(1)
+					at.y = top.y + tall * 0.5
+					reach = maxf(reach if tall < def.radius() * 4.0 else 0.0, tall * 2.6)
+		await shoot.call(String(def.category), String(def.id), at, reach, 0.6)
+		while model.decorations.size() > before:
+			context.commands.undo()
+	context.turntable.visible = false
+	var places: Array = [
+		["counter", Vector3(0.0, 0.0, 0.5), 7.0, 0.5], ["cloth", Vector3(0.0, 0.0, 0.0), 11.0, 0.7],
+		["wall_tiles", Vector3(-2.0, 1.5, -5.5), 6.0, 0.1], ["window_and_view", Vector3(0.0, 7.5, -5.5), 22.0, 0.0],
+		["window_sill", Vector3(-1.5, 2.8, -5.5), 7.0, 0.2], ["curtain", Vector3(-4.0, 8.0, -5.2), 17.0, 0.0],
+		["herb_pot", Vector3(3.0, 3.7, -5.8), 6.0, 0.15], ["shelf", Vector3(10.2, 7.8, -4.9), 11.0, 0.05],
+		["storage_jars", Vector3(9.7, 8.3, -4.9), 6.5, 0.1], ["sprinkle_jar", Vector3(-5.4, 1.4, -2.6), 7.5, 0.2],
+		["flower_jug", Vector3(-8.2, 3.0, -3.4), 12.0, 0.15], ["mixing_bowl", Vector3(6.2, 0.7, -3.0), 7.5, 0.4],
+		["plates", Vector3(5.2, 0.15, 1.6), 6.5, 0.5],
+	]
+	for place: Array in places:
+		await shoot.call("kitchen", place[0], place[1], place[2], place[3])
+	for group: String in sheets:
+		var items: Array = sheets[group]
+		var rows: int = ceili(float(items.size()) / 5.0)
+		var sheet := Image.create_empty(5 * 326, rows * 246, false, Image.FORMAT_RGB8)
+		sheet.fill(Color.WHITE)
+		var order := PackedStringArray()
+		for i in range(items.size()):
+			sheet.blit_rect(items[i][1], Rect2i(0, 0, 320, 240), Vector2i(i % 5 * 326, i / 5 * 246))
+			order.append(items[i][0])
+		sheet.save_jpg(folder.path_join("sheet_%s.jpg" % group), 0.88)
+		print("SHEET %s: %s" % [group, ", ".join(order)])

@@ -62,6 +62,20 @@ func _build_environment() -> void:
 	add_child(world)
 
 
+## A brighter, airier light being tried out (not the default yet): pastel
+## swatches look like themselves on the cake instead of turning brick red.
+## See it with `--light=airy` after `--`.
+func use_airy_light() -> void:
+	environment.tonemap_exposure = 1.3
+	environment.tonemap_agx_contrast = 1.12
+	environment.ambient_light_energy = 0.42
+	environment.adjustment_contrast = 1.03
+	environment.adjustment_saturation = 1.1
+	sun.light_energy = 1.55
+	fill.light_energy = 0.85
+	fill.basis = Basis.looking_at(Vector3(0.6, -0.4, -0.7).normalized(), Vector3.UP)
+
+
 func _build_lights() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "WindowLight"

@@ -2,7 +2,7 @@
 class_name FruitBuilder
 extends DecorationBuilder
 ## Fresh fruit for the top of a cake:
-##   STRAWBERRY       a whole berry standing on its green hull, with seeds;
+##   STRAWBERRY       (the whole berry now has its own StrawberryBuilder);
 ##   STRAWBERRY_HALF  a halved berry lying cut side up (red rim, pale core);
 ##   FIG_HALF         a halved fig, purple skin round a pink, seedy middle;
 ##   GRAPES           a small bunch lying on its side, with a stem.
@@ -29,7 +29,9 @@ func build() -> MeshArrays:
 	var out := MeshArrays.new()
 	match kind:
 		Kind.STRAWBERRY:
-			_whole_strawberry(out)
+			var berry := StrawberryBuilder.new()
+			berry.size = size
+			out = berry.build()
 		Kind.STRAWBERRY_HALF:
 			_half(out, BERRY, Callable(self, "_berry_face"))
 			_hull(out, Vector3(0.0, size * 0.36, -size * 0.43), Vector3.FORWARD, 5, 0.6)
@@ -53,25 +55,6 @@ static func _outline_radius(outline: Array, t: float) -> float:
 			var f: float = (t - float(a[1])) / maxf(float(b[1]) - float(a[1]), 0.0001)
 			return lerpf(float(a[0]), float(b[0]), clampf(f, 0.0, 1.0))
 	return 0.0
-
-
-func _whole_strawberry(out: MeshArrays) -> void:
-	var points := PackedVector2Array()
-	for p: Array in BERRY:
-		points.append(Vector2(float(p[0]), float(p[1])) * size)
-	# A berry is never perfectly round: it is a little wider one way.
-	add_lathe(out, points, TINTABLE, 28, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.92)), Vector3(0.0, size * 0.02, 0.0)))
-	# Seeds in little rows round the berry.
-	var count: int = 46
-	for k in range(count):
-		var t: float = lerpf(0.12, 0.9, float(k) / float(count - 1))
-		var r: float = _outline_radius(BERRY, t) * size
-		var a: float = float(k) * 2.39996
-		var n := Vector3(cos(a), 0.25, sin(a) * 0.92).normalized()
-		var spot := Vector3(cos(a) * r, t * size + size * 0.02, sin(a) * r * 0.92)
-		var turn := Basis.looking_at(n, Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT)
-		add_blob(out, Transform3D(turn, spot - n * size * 0.004), 1.0, SEED_GOLD, Vector3(size * 0.016, size * 0.009, size * 0.009), 3, 5)
-	_hull(out, Vector3(0.0, size * 0.03, 0.0), Vector3.DOWN, 7, 1.0)
 
 
 ## Green sepals spreading from `center` (pointing out and toward `toward`).

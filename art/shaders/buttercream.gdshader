@@ -3,18 +3,17 @@ shader_type spatial;
 // already darkened in the grooves of star tips. On top of that: a satin
 // sheen, soft subsurface glow, and a faint "just piped" surface texture so
 // the frosting never looks like smooth plastic.
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 
 #include "res://art/shaders/shimmer.gdshaderinc"
+#include "res://art/shaders/frosting.gdshaderinc"
 
-uniform float roughness : hint_range(0.0, 1.0) = 0.44;
+uniform float roughness : hint_range(0.0, 1.0) = 0.46;
 uniform float specular_amount : hint_range(0.0, 1.0) = 0.42;
-uniform float sss : hint_range(0.0, 1.0) = 0.18;
-uniform float sheen : hint_range(0.0, 1.0) = 0.06;
+uniform float sss : hint_range(0.0, 1.0) = 0.26;
+uniform float sheen : hint_range(0.0, 1.0) = 0.0;
 // Tiny surface ripples.
-uniform float bump_strength : hint_range(0.0, 4.0) = 0.75;
-uniform float bump_scale = 2.4;
-uniform sampler3D noise3d : repeat_enable, filter_linear_mipmap;
+uniform float bump_strength : hint_range(0.0, 4.0) = 1.0;
 // Multiplies the final colour.
 uniform vec4 tint : source_color = vec4(1.0);
 
@@ -39,31 +38,20 @@ void fragment() {
 		NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	}
 	vec3 base = srgb_to_linear(COLOR.rgb) * tint.rgb;
-	float h = texture(noise3d, obj_pos * bump_scale).r;
-	float fine = texture(noise3d, obj_pos * bump_scale * 4.1 + vec3(0.37)).r;
-	float height = h * 0.8 + fine * 0.2;
+	// Soft ripples from the squeeze, a fine whipped texture and air bubbles.
+	float pixel = length(fwidth(obj_pos));
+	const float SOFT = 15.0;
+	const float FINE = 62.0;
+	vec4 soft = frost_noise(obj_pos * SOFT) * frost_visible(SOFT, pixel);
+	vec4 fine = frost_noise(obj_pos * FINE + 3.7) * frost_visible(FINE, pixel);
+	vec4 bubble = frost_bubbles(obj_pos, 13.0, 0.22, 0.007) * frost_visible(60.0, pixel);
+	vec3 slope = (soft.yzw * SOFT * 0.0013 + fine.yzw * FINE * 0.00034) * bump_strength + bubble.xyz * 0.5;
+	slope = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * slope;
+	NORMAL = normalize(NORMAL - (slope - NORMAL * dot(slope, NORMAL)));
 
-	// Bump from screen-space derivatives (no tangents needed).
-	vec3 dpdx = dFdx(VERTEX);
-	vec3 dpdy = dFdy(VERTEX);
-	float dhx = dFdx(height);
-	float dhy = dFdy(height);
-	vec3 r1 = cross(dpdy, NORMAL);
-	vec3 r2 = cross(NORMAL, dpdx);
-	float det = dot(dpdx, r1);
-	vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
-	// Fade the ripples out toward the silhouette: there the screen-space
-	// derivatives get huge and would make the edges sparkle.
-	float facing = smoothstep(0.08, 0.45, abs(dot(NORMAL, VIEW)));
-	vec3 bumped = abs(det) * NORMAL - grad * bump_strength * 0.004 * facing;
-	float bumped_length = length(bumped);
-	// Guard against zero-length normals (they turn into NaN and black squares).
-	if (bumped_length > 1e-20 && abs(det) > 1e-24) {
-		NORMAL = bumped / bumped_length;
-	}
-
-	vec3 albedo = base * (0.97 + 0.06 * h);
-	float rough = roughness - 0.06 * fine;
+	vec3 albedo = base * (1.0 + 0.025 * soft.x);
+	albedo = mix(albedo, albedo * albedo * 0.35 + albedo * 0.6, bubble.w * 0.35);
+	float rough = roughness + 0.05 * fine.x;
 	float metal = 0.0;
 	float spec = specular_amount;
 	// Vertex alpha carries the finish: 1 plain, lower for metallic paint.
@@ -77,7 +65,7 @@ void fragment() {
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	SPECULAR = spec;
+	SPECULAR = spec * mix(edge_calm(NORMAL, VIEW), 1.0, metal);
 	SSS_STRENGTH = sss * (1.0 - metal);
 	RIM = sheen;
 	RIM_TINT = 0.7;

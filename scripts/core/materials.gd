@@ -63,7 +63,6 @@ static func buttercream() -> ShaderMaterial:
 	if _buttercream == null:
 		_buttercream = ShaderMaterial.new()
 		_buttercream.shader = BUTTERCREAM_SHADER
-		_buttercream.set_shader_parameter("noise3d", noise3d())
 	return _buttercream
 
 

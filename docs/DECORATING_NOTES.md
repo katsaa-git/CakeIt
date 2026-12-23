@@ -5,13 +5,38 @@ to extend it, and what still needs work. Newest milestone first in the log.
 
 ## Handoff: where things stand
 
-**Finished and committed:** milestones A (version check, piping core,
-performance), B (turntable, tiers, coat, spatula, interface layout), C
-(lighting, set and look), D (the ten piping tips), E (decorations), E2
-(more content and shimmer) and F (juice and audio).
+The project is `C:\Users\celia\CakeGame\CakeIt` (GitHub `katsaa-git/CakeIt`,
+branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.exe`
+(use the `_console` one from a terminal).
 
-Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.exe` (use
-the `_console` one from a terminal).
+**The plan now has numbered milestones** (they replace the old G and H):
+
+| | Milestone | State |
+| --- | --- | --- |
+| 1 | Stable and smooth, fast long strokes | Done |
+| 2 | Look pass and model overhaul | Three proof models made. **Waiting for approval before the rest** |
+| 3 | Tips and techniques as separate choices | Next |
+| 4 | First decorations: pick up, move, rotate, scale | Placing works, moving does not |
+| 5 | Spatula in three stages | Only smoothing exists |
+| 6 | Sound, animation, interface polish, photo mode, save/load | Sound done; the rest partly or not started. Then **checkpoint A: stop** |
+| 7 | Demo slice | Then **checkpoint B: stop** |
+| 8 | Full town, Steam, release | |
+
+**Model overhaul:** every model is rated, with pictures and the working order, in
+`docs/models/README.md`. The tag `before-model-overhaul` marks the version
+before it. Rules: generated code (no outside models or AI art without
+asking), variants by seed, same ids so saves and undo keep working, 60+ fps.
+
+**Open questions for the user:** approve the three proof models; keep
+today's light or switch to the airy one (`-- --light=airy`).
+
+**System verdicts:** keep the cake model, undo, camera, turntable,
+interface and decoration system. Refactor piping (a tip still decides the
+technique; split them into two data types) and materials/lighting (drab
+pastels). Build save/load (only `to_dict` / `from_dict` exist), photo mode,
+gallery, spatula stages, snapping and assists, density, three-colour bag.
+
+The sections below describe the older milestones A to F, all finished.
 
 **What E2 added** (details in the sections below):
 
@@ -57,32 +82,11 @@ the `_console` one from a terminal).
   covers the shader warm-up (and the GPU prepares the main materials
   behind it).
 
-**Next: milestone G (UI polish and photo mode).** Not started.
-
-**Exact next steps for G:**
-
-1. Pick up / erase a single decoration (decorations become pickable:
-   a light collision shape per piece, like stamps have), with its own
-   sound (`tock` reversed) and a puff.
-2. Bigger icons and nicer tooltips (title plus description, the sizes in
-   cm), and a check of every shelf and panel at 1280x720 and 2560x1440.
-3. A graphics quality option (SSAO, depth of field, glow, render scale)
-   in a settings panel next to the sound one (`Settings` already saves to
-   `user://settings.cfg`).
-4. Photo mode: interface hidden, freer camera, click to focus, a shutter
-   sound and flash, saves a PNG to `user://screenshots`.
-5. A bundled cosy font for the interface, signs, plaques and letters.
-
-**Remaining milestones** (from the original brief, in order):
-
-- **G. UI polish and photo mode** (see the steps just above).
-- **H. Save/load and tests:**
-  - Versioned JSON of tiers, strokes and decorations. Every data class
-    already has `to_dict` / `from_dict` (strokes keep their click
-    direction, stripe and finish; decorations their words, ribbon and drip
-    paths and finish; tiers their coat finish and lustre dust).
-  - A save/load panel and autosave.
-  - A save/load round-trip test.
+**Carried over to milestone 6** from the old plan: bigger icons and nicer
+tooltips, checks at 1280x720 and 2560x1440, a graphics quality option,
+photo mode (freer camera, click to focus, PNG to `user://screenshots`), a
+bundled cosy font, versioned JSON save/load with a round-trip test and
+autosave. Every data class already has `to_dict` / `from_dict`.
 
 ## Design decisions so far
 
@@ -149,6 +153,7 @@ the `_console` one from a terminal).
 | Right-drag | Orbit the camera |
 | Mouse wheel | Zoom (over a shelf: next / previous page) |
 | Middle-drag | Pan up and down |
+| E | Look straight down, and back |
 | Drag the stand's rim, or Space + left-drag | Spin the turntable (flick it to let it coast) |
 | A / D (hold) | Spin the turntable smoothly |
 | R | Auto-spin on / off |
@@ -179,9 +184,20 @@ Everything is created from code; there are no hand-made models.
   rebuilt each frame; the rest is frozen in chunks. The exact same code
   rebuilds a stroke from saved data, so what you saw while piping is exactly
   what is kept (tested).
+- **Following the hand** (`PipingTool._follow`): while drawing, every mouse
+  report is used, not one per frame (`Input.use_accumulated_input` is off,
+  `ToolController` collects them in `trail`). The path is smoothed on
+  screen with a lag of at most 4 pixels, then stepped along the cake 6
+  pixels at a time, halving a step to tell a real gap from a fast curve.
 - **Merging**: finished strokes are merged into a few big meshes per tier
   (`StrokeBatch`) in the background, a little per frame, so a busy cake is
-  only a handful of draw calls and releasing a stroke never hitches.
+  only a handful of draw calls and releasing a stroke never hitches. A very
+  long stroke is merged piece by piece and may span several meshes.
+- **Frosting look** (`art/shaders/frosting.gdshaderinc`): shared noise with
+  exact slopes for the coat and piping, scraper marks, a spiral on top and
+  air bubbles. `edge_calm` (in `shimmer.gdshaderinc`) stops the room's
+  reflection from drawing a pale outline round food. The plate and other
+  props use standard materials and are not covered.
 - **Turntable**: the cake spins, but its collision shapes don't. The mouse ray
   is turned into the cake's own frame instead, so picking is exact even while
   spinning fast.
@@ -465,6 +481,9 @@ How it works:
   `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_runner.gd`
 - End-to-end input test (injects real mouse/keyboard events):
   `Godot_v4.7.2-stable_win64_console.exe --path . -- --scenario=input_test`
+- Fast and very long strokes, measured: `... --path . -- --scenario=fast_strokes` (`--part=fast` for the short part)
+- Model photos: `--scenario=catalog --shots=C:/some/folder` (every model, on sheets), `--scenario=proof` (the three proof models, fixed cameras). Add `--light=airy` for the trial light.
+- Put pictures side by side: `... --headless --path . --script res://scripts/dev/contact_sheet.gd -- out.jpg name,name before_folder after_folder`
 - Screenshots with the real renderer:
   `... --path . -- --scenario=showcase --shots=C:/some/folder --angles=front,close,high`
 - Benchmark: `... --path . -- --scenario=bench`
@@ -497,6 +516,28 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### Milestone 1 and the three proof models (December 2026)
+
+Old and new builds alternated, two runs each:
+
+| Case | Before | After |
+| --- | --- | --- |
+| Heavy 3-tier cake spinning, avg fps | 124.5 / 135.7 | 133.0 / 118.6 |
+| Same, 1% low | 102 / 103 | 100 / 94 |
+| Empty cake, avg fps | 154.4 / 156.4 | 142.2 / 142.4 |
+| Empty cake, GPU | 5.4 / 5.4 ms | 5.9 / 5.9 ms |
+| Piping a long line live, avg cost | 1.71 / 1.66 ms | 1.61 / 1.33 ms |
+
+The new frosting costs about 0.5 ms of GPU time up close.
+
+| Fast and long strokes | Before | After |
+| --- | --- | --- |
+| Pieces a fast stroke broke into | 2 to 6 | 1 |
+| Average distance from the hand's path | 7 to 12 mm | 0.1 to 0.2 mm |
+| Worst distance | 43 mm | 1.5 mm |
+| Worst frame after releasing a 6 m shell line | 143.8 ms | 14.8 ms |
+| Same, triple line | 28.9 ms | 11.4 ms |
 
 ### End of milestone F (side by side with E2, on battery)
 
@@ -594,6 +635,11 @@ a long stroke cost ~39 ms. What changed then:
 
 ## Known issues
 
+- Pastels and the room look drab under today's light (a pink swatch looks
+  brick rose on the shaded side). The airy trial light fixes most of it.
+- Dust flakes can show as dark specks very close up; ribbon bows sparkle
+  along their edges; peonies sink under piped rims.
+
 - The sounds were tuned by measuring them (level, length, smooth endings,
   seamless loops), not by ear: they need a listening pass on real speakers
   and headphones. All recipes are in `Synth`, easy to adjust.
@@ -641,6 +687,14 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **2 (part one). Model overhaul proof.** Cake tier (plump edge, foot,
+  scraper marks), strawberry (`StrawberryBuilder`, four shapes, sunken
+  seeds, leafy cap) and piping bag (pleated bag, coupler, cut steel tip
+  that matches the tip in use, leans clear of the cake). Pale outlines on
+  food removed. Every model photographed and rated.
+- **1. Stable and smooth.** Fast strokes follow the hand; long strokes no
+  longer freeze on release; E looks straight down. New input tests.
 
 - **F. Juice and audio.** Every sound made in code (`Synth`): piping
   squeeze, squish and plip, sprinkle ticks, tocks and pats for placed

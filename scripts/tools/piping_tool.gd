@@ -121,7 +121,6 @@ func release() -> void:
 
 
 func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void:
-	var camera_position: Vector3 = context.camera.global_position
 	if _builder != null:
 		_follow(delta, screen_position)
 	elif _button_held and hit != null:
@@ -136,7 +135,7 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 			lean_goal = ((hit.world_position - _last_hit_world) / maxf(delta, 0.001)).limit_length(1.5) * 0.4
 		_last_hit_world = hit.world_position
 		_lean = _lean.lerp(lean_goal, 1.0 - exp(-6.0 * delta))
-		bag.aim(hit.world_position, hit.world_normal, camera_position, context.size, _lean)
+		bag.aim(hit.world_position, hit.world_normal, context.camera, context.size, _lean)
 		bag.set_shown(true)
 		var forward: Vector3 = context.camera.global_basis.y
 		preview.show_at(hit.world_position, hit.world_normal, forward)
@@ -156,8 +155,8 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 func _refresh_looks() -> void:
 	if context.tip == null:
 		return
-	bag.set_tip(context.tip)
-	bag.set_color(context.color)
+	bag.set_tip(context.tip, context.size)
+	bag.set_color(context.color, context.stripe())
 	preview.configure(context.tip, context.size, context.color, context.stripe())
 
 

@@ -61,8 +61,9 @@ void fragment() {
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	SPECULAR = spec;
-	CLEARCOAT = clearcoat;
+	float calm = mix(edge_calm(NORMAL, VIEW), 1.0, metal);
+	SPECULAR = spec * calm;
+	CLEARCOAT = clearcoat * calm;
 	CLEARCOAT_ROUGHNESS = 0.08;
 	SSS_STRENGTH = sss;
 	RIM = sheen;

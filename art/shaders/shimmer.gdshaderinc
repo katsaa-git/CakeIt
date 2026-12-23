@@ -16,6 +16,13 @@ uniform sampler2D shimmer_mask : filter_linear, repeat_enable;
 // w 1 when this tier has any dust at all.
 uniform vec4 shimmer_tier = vec4(1.0, 1.0, 0.0, 0.0);
 
+// Shiny things mirror the whole bright room at their very edges, even where
+// the cake itself is in the way, which draws a pale outline round them. This
+// is how much reflection to keep: all of it facing us, little at the edge.
+float edge_calm(vec3 normal, vec3 view) {
+	return mix(0.22, 1.0, smoothstep(0.05, 0.6, abs(dot(normal, view))));
+}
+
 // Position in the tier's own frame (origin at the middle of its bottom).
 vec3 shimmer_local(vec3 world_position) {
 	return (cake_from_world * vec4(world_position, 1.0)).xyz - vec3(0.0, shimmer_tier.z, 0.0);

@@ -1,26 +1,50 @@
 [gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
-[ext_resource type="Script" path="res://scripts/decorations/builders/fruit_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/builders/strawberry_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/strawberry.gdshader" id="4_shader"]
 
-[sub_resource type="Resource" id="Builder"]
+[sub_resource type="Resource" id="Berry1"]
 script = ExtResource("2_builder")
-kind = 0
 size = 0.3
+shape_seed = 1
+
+[sub_resource type="Resource" id="Berry2"]
+script = ExtResource("2_builder")
+size = 0.285
+shape_seed = 2
+stretch = 0.9
+leaves = 8
+
+[sub_resource type="Resource" id="Berry3"]
+script = ExtResource("2_builder")
+size = 0.3
+shape_seed = 3
+stretch = 1.1
+leaves = 10
+
+[sub_resource type="Resource" id="Berry4"]
+script = ExtResource("2_builder")
+size = 0.31
+shape_seed = 5
+stretch = 0.96
 
 [resource]
 script = ExtResource("1_def")
-builder = SubResource("Builder")
+builder = SubResource("Berry1")
+variants = Array[ExtResource("3_base")]([SubResource("Berry2"), SubResource("Berry3"), SubResource("Berry4")])
+shader_override = ExtResource("4_shader")
 id = &"strawberry"
 display_name = "Strawberry"
-description = "A whole ripe strawberry standing on its green hull."
+description = "A whole ripe strawberry standing on its frill of leaves. No two are quite alike."
 category = &"fruit"
 sort_order = 4
 tags = PackedStringArray("fruit", "berry", "fresh", "summer")
 sink = 0.05
 max_tilt = 8.0
 color_mode = 1
-colors = PackedColorArray(0.86, 0.12, 0.16, 1)
-roughness = 0.3
-clearcoat = 0.4
-subsurface = 0.15
+colors = PackedColorArray(0.86, 0.075, 0.13, 1)
+roughness = 0.34
+clearcoat = 0.45
+subsurface = 0.3

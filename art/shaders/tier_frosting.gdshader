@@ -1,14 +1,16 @@
 shader_type spatial;
 // The frosted surface of a cake tier.
-//  - Coated: smooth buttercream with soft spatula marks (long smears around
-//    the sides, circular swirls on top). `smoothness` fades the marks.
+//  - Coated: hand-smoothed buttercream. Long drags and soft ridges left by the
+//    scraper run round the sides, the palette knife leaves a slow spiral on
+//    top. `smoothness` fades the marks (a few tiny ones always stay).
 //  - Naked (semi-naked cake): sponge and filling layers show through a thin,
 //    scraped coat on the sides; the top stays frosted.
 //  - A new coat spreads from the top centre down the sides (`sweep` 0 -> 1),
 //    pushing a little ridge of frosting ahead of it.
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 
 #include "res://art/shaders/shimmer.gdshaderinc"
+#include "res://art/shaders/frosting.gdshaderinc"
 
 uniform vec3 coat_color : source_color = vec3(1.0, 0.96, 0.89);
 uniform vec3 prev_color : source_color = vec3(1.0, 0.96, 0.89);
@@ -56,17 +58,59 @@ float spread_coord(vec3 p, float top_w) {
 	return mix(side, top, top_w);
 }
 
-// Spatula marks: long horizontal smears on the side, circular swirls on top.
-// All noise is sampled with the 3D position (never the angle), so there is
-// no seam where the angle wraps around.
-float spatula(vec3 p, float r, float top_w, float smooth_amount) {
-	vec3 s = vec3(seed);
-	float side_marks = n3(vec3(p.x * 0.3, p.y * 1.7, p.z * 0.3) + s);
-	side_marks = side_marks * 0.7 + n3(vec3(p.x * 0.8, p.y * 4.6, p.z * 0.8) + s + 0.31) * 0.3;
-	float top_marks = n3(vec3(r * 1.9, p.x * 0.22, p.z * 0.22) + s + 0.62);
-	top_marks = top_marks * 0.7 + n3(vec3(r * 5.0, p.x * 0.6, p.z * 0.6) + s + 0.83) * 0.3;
-	float marks = mix(side_marks, top_marks, top_w);
-	return marks * (1.0 - smooth_amount);
+// Slope of smoothstep(0, 1, t), scaled to peak at a quarter.
+float side_bump(float t) {
+	t = clamp(t, 0.0, 1.0);
+	return t * (1.0 - t);
+}
+
+// The scraper's drag marks on the side: xyz slope, w height (game units).
+vec4 side_marks(vec3 p, float pixel) {
+	vec3 s = vec3(seed * 31.0);
+	// Broad, slow waves where the hand pressed more or less.
+	const vec3 F1 = vec3(0.9, 5.0, 0.9);
+	vec4 a = frost_noise(p * F1 + s);
+	// Soft creases: the edge of one pass of the scraper over the last.
+	const vec3 F2 = vec3(0.55, 6.5, 0.55);
+	vec4 b = frost_noise(p * F2 + s + 17.0);
+	float crease = 1.0 - smoothstep(0.0, 0.2, abs(b.x));
+	float side = smoothstep(0.0, 0.2, abs(b.x));
+	float crease_slope = -6.0 * side_bump(abs(b.x) / 0.2) / 0.2 * sign(b.x);
+	// Fine drag lines.
+	const vec3 F3 = vec3(1.7, 34.0, 1.7);
+	vec4 c = frost_noise(p * F3 + s + 41.0) * frost_visible(34.0, pixel);
+	const float A1 = 0.0125;
+	const float A2 = 0.0065;
+	const float A3 = 0.0017;
+	float patchy = 0.5 + 0.5 * a.x;
+	vec3 slope = a.yzw * F1 * A1 + b.yzw * F2 * crease_slope * A2 * patchy + c.yzw * F3 * A3;
+	return vec4(slope, a.x * A1 + crease * A2 * patchy + c.x * A3);
+}
+
+// The palette knife's spiral on top, winding out from the middle.
+vec4 top_marks(vec3 p, float r, float pixel) {
+	vec3 s = vec3(seed * 31.0);
+	float safe_r = max(r, 0.02);
+	vec3 out_dir = vec3(p.x, 0.0, p.z) / safe_r;
+	vec3 round_dir = vec3(-out_dir.z, 0.0, out_dir.x);
+	const vec3 FW = vec3(1.15, 1.0, 1.15);
+	vec4 warp = frost_noise(p * FW + s + 5.0);
+	float turns = r * 3.1 - atan(p.z, p.x) / 6.2831853 + warp.x * 0.62;
+	float phase = turns * 6.2831853;
+	// One edge of each groove is steeper, as the knife leaves it.
+	float wave = sin(phase + 0.55 * sin(phase));
+	float wave_slope = cos(phase + 0.55 * sin(phase)) * (1.0 + 0.55 * cos(phase)) * 6.2831853;
+	float middle = smoothstep(0.02, 0.3, r) * (1.0 - smoothstep(tier_radius - 0.32, tier_radius - 0.1, r));
+	float lively = 0.12 + 0.88 * smoothstep(-0.45, 0.55, frost_noise(p * vec3(1.7, 1.0, 1.7) + s + 63.0).x);
+	const float A1 = 0.0085;
+	float amount = A1 * middle * lively;
+	vec3 slope = (out_dir * 3.1 - round_dir / (6.2831853 * max(r, 0.06)) + warp.yzw * FW * 0.62) * wave_slope * amount;
+	// Fine drag lines following the knife round.
+	const float F3 = 30.0;
+	vec4 c = frost_noise(vec3(r * F3, p.x * 1.4, p.z * 1.4) + s + 29.0) * frost_visible(F3, pixel);
+	const float A3 = 0.0016;
+	slope += (out_dir * c.y * F3 + vec3(c.z, 0.0, c.w) * 1.4) * A3;
+	return vec4(slope, wave * amount + c.x * A3);
 }
 
 void fragment() {
@@ -91,8 +135,18 @@ void fragment() {
 	float coated_now = mix(prev_coated, coated, is_new);
 	float smooth_now = mix(prev_smoothness, smoothness, is_new);
 
-	// Surface height for bump: spatula marks plus the spreading ridge.
-	float height = spatula(p, r, top_w, smooth_now) * 0.6 + ridge * 1.2;
+	// Surface detail as a height and its slope in the tier's own space.
+	float pixel = length(fwidth(p));
+	vec4 marks = mix(side_marks(p, pixel), top_marks(p, r, pixel), top_w);
+	float hand = mix(mix(3.6, 2.0, top_w), 0.16, smooth_now);
+	vec3 slope = marks.xyz * hand;
+	float height = marks.w * hand;
+	// Whipped texture and the odd air bubble, on any coat.
+	const float FINE = 62.0;
+	vec4 fine = frost_noise(p * FINE + seed) * frost_visible(FINE, pixel);
+	slope += fine.yzw * FINE * 0.00016;
+	vec4 bubble = frost_bubbles(p + seed, 13.0, 0.3, 0.0075) * frost_visible(60.0, pixel) * (1.0 - 0.6 * smooth_now);
+	slope += bubble.xyz * 0.55;
 
 	// Semi-naked sides: golden sponge layers with creamy filling at the seams,
 	// seen through a thin scraped veil of frosting that is thicker in patches,
@@ -115,29 +169,34 @@ void fragment() {
 	float naked_rough = mix(0.75, 0.5, frost_mask);
 
 	vec3 albedo = mix(naked, color_now, coated_now);
-	albedo *= 0.975 + 0.05 * n3(p * 0.35 + vec3(seed));
-	height += (1.0 - coated_now) * (1.0 - frost_mask) * crumb * 0.5;
-
-	vec3 dpdx = dFdx(VERTEX);
-	vec3 dpdy = dFdy(VERTEX);
-	float dhx = dFdx(height);
-	float dhy = dFdy(height);
-	vec3 r1 = cross(dpdy, NORMAL);
-	vec3 r2 = cross(NORMAL, dpdx);
-	float det = dot(dpdx, r1);
-	vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
-	// No bump right at the silhouette, where derivatives would make it sparkle.
-	float facing = smoothstep(0.08, 0.45, abs(dot(NORMAL, VIEW)));
-	vec3 bumped = abs(det) * NORMAL - grad * 0.012 * facing;
-	float bumped_length = length(bumped);
-	// Guard against zero-length normals (they turn into NaN and black squares).
-	if (bumped_length > 1e-20 && abs(det) > 1e-24) {
-		NORMAL = bumped / bumped_length;
+	// Buttercream glows a little warmer and deeper in its hollows and is paler
+	// on its ridges.
+	float hollow = clamp(0.5 - height * 26.0, 0.0, 1.0) * 0.6 + bubble.w * 0.8;
+	albedo = mix(albedo, albedo * albedo * 0.35 + albedo * 0.6, hollow * 0.6);
+	albedo *= 0.985 + 0.03 * frost_noise(p * 1.8 + seed * 9.0).x;
+	// The spreading ridge and bare sponge crumbs use their height as it comes.
+	float rough_height = ridge * 1.2 + (1.0 - coated_now) * (1.0 - frost_mask) * crumb * 0.5;
+	if (rough_height > 0.0001) {
+		vec3 dpdx = dFdx(VERTEX);
+		vec3 dpdy = dFdy(VERTEX);
+		vec3 r1 = cross(dpdy, NORMAL);
+		vec3 r2 = cross(NORMAL, dpdx);
+		float det = dot(dpdx, r1);
+		vec3 grad = sign(det) * (dFdx(rough_height) * r1 + dFdy(rough_height) * r2);
+		float facing = smoothstep(0.08, 0.45, abs(dot(NORMAL, VIEW)));
+		vec3 bumped = abs(det) * NORMAL - grad * 0.012 * facing;
+		// Guard against zero-length normals (they turn into NaN and black squares).
+		if (length(bumped) > 1e-20 && abs(det) > 1e-24) {
+			NORMAL = normalize(bumped);
+		}
 	}
+	slope *= mix(frost_mask, 1.0, coated_now);
+	slope = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * slope;
+	NORMAL = normalize(NORMAL - (slope - NORMAL * dot(slope, NORMAL)));
 
-	float rough = mix(naked_rough, 0.46 - 0.08 * smooth_now, coated_now);
+	float rough = mix(naked_rough, 0.48 - 0.1 * smooth_now, coated_now) + 0.05 * fine.x;
 	float metal = 0.0;
-	float spec = 0.42;
+	float spec = 0.4;
 	float shine = mix(prev_shine, coat_shine, is_new) * coated_now;
 	apply_finish(shine, NORMAL, VIEW, albedo, rough, metal, spec);
 	vec3 normal = NORMAL;
@@ -146,9 +205,7 @@ void fragment() {
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	SPECULAR = spec;
-	SSS_STRENGTH = mix(0.08, 0.18, max(coated_now, frost_mask)) * (1.0 - metal);
-	RIM = 0.05;
-	RIM_TINT = 0.7;
+	SPECULAR = spec * mix(edge_calm(NORMAL, VIEW), 1.0, metal);
+	SSS_STRENGTH = mix(0.08, 0.26, max(coated_now, frost_mask)) * (1.0 - metal);
 	EMISSION = albedo * highlight * 0.32;
 }
