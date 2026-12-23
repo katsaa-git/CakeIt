@@ -12,12 +12,13 @@ sides = 16
 [sub_resource type="Resource" id="Stamp_mum"]
 script = ExtResource("3_stamp")
 rows = 4
-petals = 20
-length = 1.6
-petal_width = 0.5
+petals = 15
+length = 1.4
+petal_width = 0.58
 droop = 0.22
 outer_angle = 22.0
 inner_angle = 78.0
+thickness = 0.6
 
 [resource]
 script = ExtResource("1_tip")

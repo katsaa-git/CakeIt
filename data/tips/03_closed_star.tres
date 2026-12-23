@@ -5,9 +5,9 @@
 
 [sub_resource type="Resource" id="Profile_closed_star"]
 script = ExtResource("2_profile")
-points = 10
-depth = 0.42
-ridge_fullness = 2.6
+points = 6
+depth = 0.5
+ridge_fullness = 3.4
 squash = 0.95
 sides = 80
 
@@ -21,13 +21,14 @@ tags = PackedStringArray("border", "rosette", "star", "swirl")
 profile = SubResource("Profile_closed_star")
 lift = 0.55
 end_style = 1
-end_length = 1.7
+end_length = 1.6
 dollop_height = 1.5
 dollop_twist = 1.6
 ring_spacing = 0.25
 speed_thinning = 0.12
 dwell_growth = 0.7
 size_names = PackedStringArray("Small", "Medium", "Large")
-size_presets = PackedFloat32Array(0.05, 0.08, 0.115)
+size_presets = PackedFloat32Array(0.055, 0.09, 0.13)
 min_size = 0.03
 max_size = 0.18
+wobble = 0.025

@@ -14,6 +14,8 @@ extends StampShape
 @export_range(0.5, 4.0) var length: float = 1.9
 ## Width of a petal at its widest.
 @export_range(0.05, 1.0) var petal_width: float = 0.34
+## Petal thickness, as a fraction of its width.
+@export_range(0.1, 0.9) var thickness: float = 0.3
 ## How far the outer petals droop at their tips.
 @export_range(0.0, 1.0) var droop: float = 0.3
 ## Angle of the outer row above the cake, and of the inner row, in degrees.
@@ -36,7 +38,7 @@ func shows_alone() -> bool:
 func emit(out: MeshArrays, context: StampContext) -> void:
 	if _petal == null:
 		# Cupped upward (a little channel down each petal).
-		_petal = PetalFlowerStamp.cupped_profile(-0.35, 0.3, 8)
+		_petal = PetalFlowerStamp.cupped_profile(-0.35, thickness, 10)
 	var r: float = context.radius
 	var side: Vector3 = context.side()
 	var turn: float = context.rng.randf() * TAU

@@ -106,11 +106,12 @@ static func bag_colors(shape: ProfileShape, color: Color, stripe: Color, groove_
 
 ## Sweeps a whole path at once. `centers`, `ups` and `scales` must be the same
 ## length (at least 2). Tangents and normal tilt are worked out from
-## neighbouring points. Optional poles close either end.
+## neighbouring points. Optional poles close either end. `waves` (one per
+## point, in game units) moves the profile's frilly edge, as in a ruffle.
 static func sweep(out: MeshArrays, shape: ProfileShape, colors: PackedColorArray,
 		centers: PackedVector3Array, ups: PackedVector3Array, scales: PackedFloat32Array,
 		twists: PackedFloat32Array = PackedFloat32Array(), close_start: bool = false, close_end: bool = false,
-		u_start: float = 0.0, u_scale: float = 1.0) -> void:
+		u_start: float = 0.0, u_scale: float = 1.0, waves: PackedFloat32Array = PackedFloat32Array()) -> void:
 	var count: int = centers.size()
 	if count < 2:
 		return
@@ -139,7 +140,12 @@ static func sweep(out: MeshArrays, shape: ProfileShape, colors: PackedColorArray
 		if k == 0 and close_start:
 			start_pole = add_pole_vertex(out, centers[0] - tangent * scales[0] * 0.2, -tangent, colors[0], u_start)
 		var ring0: int = out.verts.size()
-		emit_ring(out, shape, colors, centers[k], side, up, tangent, scales[k], dscale, twist, u)
+		var wave: float = 0.0
+		var wave_slope: float = 0.0
+		if waves.size() == count:
+			wave = waves[k]
+			wave_slope = clampf((waves[k1] - waves[k0]) / span, -25.0, 25.0)
+		emit_ring(out, shape, colors, centers[k], side, up, tangent, scales[k], dscale, twist, u, wave, wave_slope)
 		if k > 0:
 			bridge_last(out, ring_size)
 		elif start_pole >= 0:

@@ -6,18 +6,21 @@
 
 [sub_resource type="Resource" id="Profile_shell"]
 script = ExtResource("2_profile")
-points = 8
-depth = 0.3
-ridge_fullness = 1.4
+points = 9
+depth = 0.27
+ridge_fullness = 2.2
 squash = 0.95
-sides = 40
+sides = 54
 
 [sub_resource type="Resource" id="Stamp_shell"]
 script = ExtResource("3_stamp")
-length = 3.0
-height = 0.7
-head_at = 0.25
-twist = 0.3
+length = 2.9
+height = 0.75
+head_at = 0.34
+twist = 0.0
+plump = 1.16
+tail_taper = 1.45
+arch = 0.2
 
 [resource]
 script = ExtResource("1_tip")
@@ -29,11 +32,11 @@ tags = PackedStringArray("border", "shell")
 profile = SubResource("Profile_shell")
 behavior = 1
 stamp = SubResource("Stamp_shell")
-stamp_spacing = 1.5
+stamp_spacing = 1.95
 ring_spacing = 0.3
 speed_thinning = 0.0
 dwell_growth = 0.6
 size_names = PackedStringArray("Small", "Medium", "Large")
-size_presets = PackedFloat32Array(0.05, 0.075, 0.1)
+size_presets = PackedFloat32Array(0.05, 0.078, 0.108)
 min_size = 0.03
 max_size = 0.16

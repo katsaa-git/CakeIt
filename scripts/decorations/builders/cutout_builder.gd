@@ -53,8 +53,11 @@ func outline() -> PackedVector2Array:
 				var t: float = -a
 				p = Vector2(16.0 * pow(sin(t), 3.0), 13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)) / 17.0
 				p.y += 0.12
+				# Blunt the bottom point, as soft dough does.
+				p.y = maxf(p.y, -0.8 + 0.6 * p.x * p.x)
 			Shape.STAR:
-				var r: float = 0.52 + 0.48 * pow(0.5 + 0.5 * cos(5.0 * (a - PI * 0.5)), 1.6)
+				# Broad, rounded arms: a cutter star, not a starfish.
+				var r: float = 0.6 + 0.4 * pow(0.5 + 0.5 * cos(5.0 * (a - PI * 0.5)), 1.25)
 				p = Vector2(cos(a), sin(a)) * r
 			Shape.BLOSSOM:
 				var r: float = 0.6 + 0.4 * pow(absf(cos(2.5 * (a - PI * 0.5))), 0.55)

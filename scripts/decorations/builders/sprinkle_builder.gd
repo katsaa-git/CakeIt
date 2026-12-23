@@ -17,28 +17,32 @@ func build() -> MeshArrays:
 	var out := MeshArrays.new()
 	match shape:
 		Shape.ROD:
-			var profile := ProfileShape.circle(6)
+			var profile := ProfileShape.circle(8)
 			var colors: PackedColorArray = TubeBuilder.shaded_colors(profile, TINTABLE, 0.0)
 			var centers := PackedVector3Array()
 			var ups := PackedVector3Array()
 			var scales := PackedFloat32Array()
-			for i in range(9):
-				var t: float = float(i) / 8.0
-				centers.append(Vector3((t - 0.5) * length, thickness * 0.45, 0.0))
+			# A straight little rod with a half ball at each end.
+			var r: float = thickness * 0.5
+			var straight: float = maxf(length * 0.5 - r, 0.0)
+			for i in range(8):
+				var end: float = -1.0 if i < 4 else 1.0
+				var phi: float = PI * 0.5 * float(3 - i if i < 4 else i - 4) / 3.2
+				centers.append(Vector3(end * (straight + sin(phi) * r), r * 0.9, 0.0))
 				ups.append(Vector3.UP)
-				scales.append(thickness * 0.5 * maxf(pow(sin(PI * t), 0.3), 0.15))
+				scales.append(r * cos(phi))
 			TubeBuilder.sweep(out, profile, colors, centers, ups, scales, PackedFloat32Array(), true, true)
 		Shape.DISC:
 			var r: float = length * 0.5
 			var profile: Dictionary = LatheMesh.rounded_cylinder_profile(r, thickness, thickness * 0.45, 2)
 			out = LatheMesh.build_arrays(profile["points"], profile["normals"], 14, Callable(), 0, TINTABLE)
 		Shape.GEM:
-			# A plump, slightly faceted kernel, a bit pointed at one end.
-			add_sphere(out, Vector3(0.0, thickness * 0.5, 0.0), 1.0, TINTABLE, 4, 7, Vector3(thickness * 0.5, thickness * 0.5, length * 0.5))
+			# A plump, juicy kernel.
+			add_sphere(out, Vector3(0.0, thickness * 0.5, 0.0), 1.0, TINTABLE, 7, 10, Vector3(thickness * 0.5, thickness * 0.5, length * 0.5))
 		Shape.CRYSTAL:
 			_crystal(out)
 		Shape.BALL:
-			add_sphere(out, Vector3(0.0, length * 0.45, 0.0), length * 0.5, TINTABLE, 5, 8)
+			add_sphere(out, Vector3(0.0, length * 0.45, 0.0), length * 0.5, TINTABLE, 6, 10)
 	return out
 
 
@@ -49,12 +53,14 @@ func radius() -> float:
 ## A sugar crystal: a little cube with flat, sharp faces that glint.
 func _crystal(out: MeshArrays) -> void:
 	var h: float = length * 0.5
+	# Half its own colour, half clear white, like coloured sugar.
+	var sugar := Color(1.0, 1.0, 1.0, 0.45)
 	var faces: Array = [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]
 	for n: Vector3 in faces:
 		var u: Vector3 = TubeBuilder.any_perpendicular(n)
 		var v: Vector3 = n.cross(u)
 		var start: int = out.vertex_count()
 		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			out.add_vertex((n + u * corner.x + v * corner.y) * h + Vector3(0.0, h * 0.8, 0.0), n, TINTABLE, corner)
+			out.add_vertex((n + u * corner.x + v * corner.y) * h + Vector3(0.0, h * 0.8, 0.0), n, sugar, corner)
 		out.add_triangle(start, start + 2, start + 1)
 		out.add_triangle(start, start + 3, start + 2)

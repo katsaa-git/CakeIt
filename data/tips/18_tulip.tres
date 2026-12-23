@@ -12,15 +12,18 @@ sides = 24
 [sub_resource type="Resource" id="Stamp_tulip"]
 script = ExtResource("3_stamp")
 row_petals = PackedInt32Array(3, 3)
-row_radius = PackedFloat32Array(0.42, 0.22)
-row_height = PackedFloat32Array(1.9, 1.75)
-row_lean = PackedFloat32Array(14, 5)
-row_width = PackedFloat32Array(1.45, 1.25)
-pointed = 0.8
-cup = 0.95
-curl = 0.22
+row_radius = PackedFloat32Array(0.42, 0.24)
+row_height = PackedFloat32Array(1.9, 1.8)
+row_lean = PackedFloat32Array(9, 2)
+row_width = PackedFloat32Array(1.35, 1.1)
+pointed = 0.6
+cup = 0.9
+curl = 0.12
 bud = false
 inner_shade = 0.1
+belly = 0.2
+thickness = 0.3
+petal_sides = 16
 
 [resource]
 script = ExtResource("1_tip")
@@ -32,7 +35,7 @@ tags = PackedStringArray("floral", "flower", "russian", "tulip")
 profile = SubResource("Profile_tulip")
 behavior = 1
 stamp = SubResource("Stamp_tulip")
-stamp_spacing = 2.4
+stamp_spacing = 2.5
 ring_spacing = 0.3
 speed_thinning = 0.0
 dwell_growth = 0.3

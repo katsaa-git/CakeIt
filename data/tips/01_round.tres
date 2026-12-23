@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="Profile_round"]
 script = ExtResource("2_profile")
-squash = 0.9
+squash = 0.84
 sides = 20
 
 [resource]
@@ -16,13 +16,14 @@ description = "Plain lines, dots and pearls. Hold still to grow a bigger pearl."
 sort_order = 10
 tags = PackedStringArray("line", "dot", "pearl", "writing")
 profile = SubResource("Profile_round")
-lift = 0.5
+lift = 0.44
 end_style = 0
 dollop_height = 1.0
 ring_spacing = 0.3
 speed_thinning = 0.15
 dwell_growth = 0.8
 size_names = PackedStringArray("Fine", "Medium", "Bold")
-size_presets = PackedFloat32Array(0.035, 0.06, 0.095)
+size_presets = PackedFloat32Array(0.035, 0.068, 0.108)
 min_size = 0.02
 max_size = 0.16
+wobble = 0.03

@@ -5,9 +5,9 @@
 
 [sub_resource type="Resource" id="Profile_french_star"]
 script = ExtResource("2_profile")
-points = 16
-depth = 0.17
-ridge_fullness = 1.9
+points = 14
+depth = 0.22
+ridge_fullness = 2.0
 squash = 0.95
 sides = 96
 
@@ -21,13 +21,14 @@ tags = PackedStringArray("border", "rosette", "star", "elegant")
 profile = SubResource("Profile_french_star")
 lift = 0.55
 end_style = 1
-end_length = 1.5
+end_length = 1.4
 dollop_height = 1.35
 dollop_twist = 0.5
 ring_spacing = 0.26
 speed_thinning = 0.12
 dwell_growth = 0.7
 size_names = PackedStringArray("Small", "Medium", "Large")
-size_presets = PackedFloat32Array(0.05, 0.08, 0.115)
+size_presets = PackedFloat32Array(0.055, 0.09, 0.13)
 min_size = 0.03
 max_size = 0.18
+wobble = 0.025

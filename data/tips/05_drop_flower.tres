@@ -8,14 +8,14 @@
 script = ExtResource("2_profile")
 points = 5
 depth = 0.55
-ridge_fullness = 0.55
+ridge_fullness = 0.8
 squash = 1.0
 sides = 50
 
 [sub_resource type="Resource" id="Stamp_drop_flower"]
 script = ExtResource("3_stamp")
-height = 0.85
-spread = 1.25
+height = 0.8
+spread = 1.45
 twist = 0.8
 
 [resource]
@@ -28,7 +28,7 @@ tags = PackedStringArray("floral", "flower")
 profile = SubResource("Profile_drop_flower")
 behavior = 1
 stamp = SubResource("Stamp_drop_flower")
-stamp_spacing = 2.8
+stamp_spacing = 3.2
 ring_spacing = 0.3
 speed_thinning = 0.0
 dwell_growth = 0.5

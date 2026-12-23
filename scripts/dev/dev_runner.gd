@@ -49,8 +49,6 @@ func _run() -> void:
 	var context: EditorContext = main.get("context")
 	if args.get("hide_ui", "false") == "true":
 		main.get("hud").call("set_interface_visible", false)
-	if args.get("light", "") == "airy" and main.get("lighting").has_method("use_airy_light"):
-		main.get("lighting").call("use_airy_light")
 	match scenario:
 		"showcase":
 			_build_showcase(context)
@@ -1538,6 +1536,8 @@ func _catalog(context: EditorContext) -> void:
 	camera.make_current()
 	var top: Vector3 = context.picker.to_world(Vector3(0.0, tier.height, 0.0))
 	var sheets: Dictionary = {}
+	var only: PackedStringArray = String(args.get("only", "")).split(",", false)
+	var wanted: Callable = func(group: String) -> bool: return only.is_empty() or only.has(group)
 	var shoot: Callable = func(group: String, id: String, at: Vector3, reach: float, tilt: float) -> void:
 		camera.position = at + Vector3(sin(0.35) * cos(tilt), sin(tilt), cos(0.35) * cos(tilt)) * reach
 		camera.look_at(at)
@@ -1547,14 +1547,21 @@ func _catalog(context: EditorContext) -> void:
 		var w: int = image.get_height() * 4 / 3
 		image = image.get_region(Rect2i((image.get_width() - w) / 2, 0, w, image.get_height()))
 		image.convert(Image.FORMAT_RGB8)
+		if group == "borders" or args.get("big", "") == "true":
+			var big: Image = image.duplicate()
+			big.resize(960, 720, Image.INTERPOLATE_LANCZOS)
+			big.save_png(folder.path_join("%s_big.png" % id))
 		image.resize(320, 240, Image.INTERPOLATE_LANCZOS)
 		image.save_jpg(folder.path_join("%s_%s.jpg" % [group, id]), 0.88)
 		if not sheets.has(group):
 			sheets[group] = []
 		(sheets[group] as Array).append([id, image])
-	await shoot.call("cake", "tier", top + Vector3(0.0, -0.5, 0.0), 6.5, 0.4)
-	await shoot.call("cake", "stand", top + Vector3(0.0, -1.3, 0.0), 10.0, 0.25)
-	for tip in Content.tips():
+	if wanted.call("borders"):
+		await _catalog_borders(context, shoot, top)
+	if wanted.call("cake"):
+		await shoot.call("cake", "tier", top + Vector3(0.0, -0.5, 0.0), 6.5, 0.4)
+		await shoot.call("cake", "stand", top + Vector3(0.0, -1.3, 0.0), 10.0, 0.25)
+	for tip in Content.tips() if wanted.call("tips") else []:
 		var definition := tip as TipDefinition
 		var stroke := StrokeData.new()
 		stroke.id = model.new_id()
@@ -1564,15 +1571,28 @@ func _catalog(context: EditorContext) -> void:
 		stroke.color = Color(0.97, 0.76, 0.8)
 		for i in range(60):
 			var t: float = float(i) / 59.0
-			stroke.add_sample(Vector3(lerpf(-0.55, 0.55, t), tier.height, 0.12 * sin(t * TAU)), Vector3.UP, 1.0)
+			stroke.add_sample(Vector3(lerpf(-0.42, 0.42, t), tier.height, 0.08 * sin(t * TAU)), Vector3.UP, 1.0)
 		_add(context, stroke)
+		# And one click, in front of the line.
+		var click := StrokeData.new()
+		click.id = model.new_id()
+		click.tier_id = tier.id
+		click.tip_id = definition.id
+		click.radius = stroke.radius
+		click.color = stroke.color
+		click.forward = Vector3.RIGHT
+		click.add_sample(Vector3(-0.08, tier.height, 0.36), Vector3.UP, 1.0)
+		_add(context, click)
 		await _wait_for_cake(context)
-		await shoot.call("tips", String(definition.id), top, 3.0, 0.75)
+		await shoot.call("tips", String(definition.id), top + Vector3(0.0, 0.0, 0.15), 2.1, 0.75)
+		context.commands.undo()
 		context.commands.undo()
 	context.set_color(Color(0.97, 0.72, 0.78))
 	context.decoration_text = "LOVE"
 	for item in Content.decorations():
 		var def := item as DecorationDefinition
+		if not wanted.call(String(def.category)):
+			continue
 		var before: int = model.decorations.size()
 		var reach: float = clampf(def.radius() * 9.0, 0.8, 4.5)
 		var at: Vector3 = top + Vector3(0.0, minf(def.radius() * 0.6, 0.3), 0.0)
@@ -1610,7 +1630,7 @@ func _catalog(context: EditorContext) -> void:
 		["flower_jug", Vector3(-8.2, 3.0, -3.4), 12.0, 0.15], ["mixing_bowl", Vector3(6.2, 0.7, -3.0), 7.5, 0.4],
 		["plates", Vector3(5.2, 0.15, 1.6), 6.5, 0.5],
 	]
-	for place: Array in places:
+	for place: Array in places if wanted.call("kitchen") else []:
 		await shoot.call("kitchen", place[0], place[1], place[2], place[3])
 	for group: String in sheets:
 		var items: Array = sheets[group]
@@ -1623,3 +1643,57 @@ func _catalog(context: EditorContext) -> void:
 			order.append(items[i][0])
 		sheet.save_jpg(folder.path_join("sheet_%s.jpg" % group), 0.88)
 		print("SHEET %s: %s" % [group, ", ".join(order)])
+
+
+## A few dressed cakes at play distance and close by: borders are what the
+## player sees most, and a tip alone on a plain cake hides how it reads.
+func _catalog_borders(context: EditorContext, shoot: Callable, top: Vector3) -> void:
+	var model: CakeModel = context.model
+	var tier: TierData = model.tiers[0]
+	var deco: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
+	var pink := Color(0.97, 0.76, 0.8)
+	var white := Color(1.0, 0.98, 0.95)
+	# [tip, colour, where (0 = base, 1 = top edge, between = up the side), size preset]
+	var cakes: Dictionary = {
+		"shell_and_ruffle": [["shell", pink, 0.0, 1], ["ruffle", white, 0.5, 1], ["shell", white, 1.0, 1]],
+		"stars": [["closed_star", pink, 0.0, 2], ["petal", pink, 0.55, 1], ["open_star", white, 1.0, 1]],
+		"flowers": [["grass", Color(0.62, 0.78, 0.5), 0.0, 1], ["basketweave_comb", white, 0.5, 1], ["tulip", pink, 1.0, 1]],
+	}
+	for id: String in cakes:
+		var strokes: int = 0
+		for spec: Array in cakes[id]:
+			var definition: TipDefinition = Content.tip(StringName(spec[0]))
+			var stroke := StrokeData.new()
+			stroke.id = model.new_id()
+			stroke.tier_id = tier.id
+			stroke.tip_id = definition.id
+			stroke.radius = definition.preset_size(spec[3])
+			stroke.color = spec[1]
+			var where: float = spec[2]
+			for i in range(181):
+				var a: float = TAU * float(i) / 180.0
+				var out := Vector3(cos(a), 0.0, sin(a))
+				if where >= 1.0:
+					stroke.add_sample(out * (tier.radius - 0.13) + Vector3(0.0, tier.height, 0.0), Vector3.UP, 1.0)
+				else:
+					stroke.add_sample(out * tier.radius + Vector3(0.0, maxf(where * tier.height, stroke.radius * 0.6), 0.0), out, 1.0)
+			_add(context, stroke)
+			strokes += 1
+		await _wait_for_cake(context)
+		await shoot.call("borders", id + "_play", top + Vector3(0.0, -0.4, 0.0), 6.5, 0.4)
+		await shoot.call("borders", id + "_close", top + Vector3(0.2, -0.35, 1.0), 2.6, 0.45)
+		for k in range(strokes):
+			context.commands.undo()
+	context.set_color(Color(0.45, 0.28, 0.2))
+	deco.pour_drip(Content.decoration(&"ganache_drip"), tier.id, 0.0, TAU)
+	context.set_color(pink)
+	for k in range(5):
+		deco.place_one(Content.decoration(&"candle"), tier.id, Vector3(cos(k * TAU / 5.0) * 0.4, tier.height, sin(k * TAU / 5.0) * 0.4), Vector3.UP)
+	for k in range(160):
+		var spot: Vector2 = Vector2.from_angle(float(k) * 2.4) * sqrt(float(k) / 160.0) * (tier.radius - 0.1)
+		deco.place_one(Content.decoration(&"rainbow_sprinkles"), tier.id, Vector3(spot.x, tier.height + 0.03, spot.y), Vector3.UP)
+	await _wait_for_cake(context)
+	await shoot.call("borders", "party_play", top + Vector3(0.0, -0.3, 0.0), 6.5, 0.4)
+	await shoot.call("borders", "party_close", top + Vector3(0.2, -0.15, 0.9), 2.6, 0.45)
+	while not model.decorations.is_empty():
+		context.commands.undo()

@@ -12,7 +12,7 @@ sides = 12
 [sub_resource type="Resource" id="Stamp_lace"]
 script = ExtResource("3_stamp")
 depth = 0.42
-line = 0.42
+line = 0.52
 dots = 3
 drop = true
 

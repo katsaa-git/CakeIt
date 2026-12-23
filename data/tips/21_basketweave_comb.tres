@@ -5,10 +5,10 @@
 
 [sub_resource type="Resource" id="Profile_comb"]
 script = ExtResource("2_profile")
-teeth = 9
-thickness = 0.3
-tooth_depth = 0.09
-crest = 0.3
+teeth = 6
+thickness = 0.5
+tooth_depth = 0.22
+crest = 0.35
 sides = 54
 
 [resource]

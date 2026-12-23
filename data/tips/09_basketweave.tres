@@ -5,11 +5,10 @@
 
 [sub_resource type="Resource" id="Profile_basketweave"]
 script = ExtResource("2_profile")
-thickness = 0.26
+thickness = 0.42
 ridges = 4
-ridge_depth = 0.05
-squareness = 6.0
-sides = 64
+ridge_depth = 0.13
+sides = 56
 
 [resource]
 script = ExtResource("1_tip")

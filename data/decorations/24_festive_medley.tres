@@ -9,13 +9,13 @@
 script = ExtResource("2_builder")
 shape = 0
 length = 0.06
-thickness = 0.016
+thickness = 0.018
 
 [sub_resource type="Resource" id="Star"]
 script = ExtResource("4_cutout")
 shape = 1
 size = 0.03
-thickness = 0.009
+thickness = 0.013
 
 [sub_resource type="Resource" id="Ball"]
 script = ExtResource("2_builder")

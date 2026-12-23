@@ -10,6 +10,8 @@ extends TipProfile
 @export_range(0.0, 0.8) var vein_depth: float = 0.4
 ## Width of the vein, as a fraction of the half-width.
 @export_range(0.02, 0.4) var vein_width: float = 0.13
+## How much the thin sides ripple up and down along the leaf.
+@export_range(0.0, 1.0) var frill: float = 0.0
 
 
 func make_loop(count: int) -> PackedVector2Array:
@@ -26,3 +28,12 @@ func make_loop(count: int) -> PackedVector2Array:
 			y = -thickness * 0.55 * body
 		loop.append(Vector2(x, y))
 	return counter_clockwise(loop)
+
+
+func make_wave(loop: PackedVector2Array) -> PackedVector2Array:
+	if frill <= 0.0:
+		return PackedVector2Array()
+	var out := PackedVector2Array()
+	for p in loop:
+		out.append(Vector2(0.0, smoothstep(0.35, 1.0, absf(p.x)) * frill))
+	return out

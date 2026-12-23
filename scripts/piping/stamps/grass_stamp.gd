@@ -31,7 +31,7 @@ func follows_direction() -> bool:
 
 func emit(out: MeshArrays, context: StampContext) -> void:
 	if _strand == null:
-		_strand = ProfileShape.circle(5)
+		_strand = ProfileShape.circle(6)
 	var rng: RandomNumberGenerator = context.rng
 	var side: Vector3 = context.side()
 	var r: float = context.radius

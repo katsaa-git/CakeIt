@@ -28,3 +28,4 @@ specular = 0.9
 clearcoat = 1.0
 casts_shadow = false
 size_names = PackedStringArray("Fine", "Coarse", "Chunky")
+subsurface = 0.3

@@ -7,7 +7,7 @@
 script = ExtResource("2_builder")
 shape = 0
 length = 0.06
-thickness = 0.016
+thickness = 0.018
 
 [resource]
 script = ExtResource("1_def")

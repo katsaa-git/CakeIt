@@ -3,18 +3,18 @@ class_name DripBuilder
 extends DecorationBuilder
 ## Ganache drip: a glossy pool along a tier's top edge that rolls over the
 ## rim and runs down the side in drips of different lengths, each ending in
-## a rounder drop. Built per decoration from the tier's size and the rim
+## a heavy, round drop. Neighbouring drips run into each other at the rim. Built per decoration from the tier's size and the rim
 ## angles the player dragged across (`DecorationData.path`: start and end,
 ## radians, unwrapped), so it always fits the tier, even after resizing.
 
 ## How far in from the edge the pool on top reaches, in game units.
 @export_range(0.05, 1.0) var pool_width: float = 0.24
-@export_range(0.01, 0.1) var thickness: float = 0.03
+@export_range(0.01, 0.1) var thickness: float = 0.042
 ## Distance between drips along the edge, in game units.
-@export_range(0.05, 0.5) var drip_spacing: float = 0.15
-@export_range(0.05, 1.0) var drip_min: float = 0.12
-@export_range(0.05, 1.5) var drip_max: float = 0.45
-@export_range(0.01, 0.15) var drip_width: float = 0.05
+@export_range(0.05, 0.5) var drip_spacing: float = 0.19
+@export_range(0.05, 1.0) var drip_min: float = 0.13
+@export_range(0.05, 1.5) var drip_max: float = 0.5
+@export_range(0.01, 0.15) var drip_width: float = 0.088
 
 
 func is_unique() -> bool:
@@ -58,7 +58,7 @@ func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
 		if rng.randf() < 0.3:
 			length *= 0.45
 		length = minf(length, tier.height * 0.8)
-		_build_drip(out, tier, angle, length, drip_width * rng.randf_range(0.8, 1.2), color)
+		_build_drip(out, tier, angle, length, drip_width * rng.randf_range(0.78, 1.25), color)
 	return out
 
 
@@ -71,11 +71,15 @@ func _build_pool(out: MeshArrays, tier: TierData, angles: Vector2, color: Color,
 	var reach: float = r if full else minf(pool_width, r)
 	# Walking up the side, over the rim and in across the top (like a lathe
 	# profile, so the outside faces out).
-	var points := PackedVector2Array([
-		Vector2(r + 0.002, h - 0.07), Vector2(r + th * 0.55, h - 0.045), Vector2(r + th * 0.75, h - 0.015),
-		Vector2(r + th * 0.55, h + th * 0.45), Vector2(r - 0.02, h + th), Vector2(r - reach * 0.5, h + th * 0.75),
-		Vector2(r - reach * 0.85, h + th * 0.6), Vector2(r - reach, h + th * (0.55 if full else 0.05)),
-	])
+	# The outside is one round shoulder that thins away down the side.
+	var points := PackedVector2Array([Vector2(r + 0.001, h - 0.125), Vector2(r + th * 0.32, h - 0.095), Vector2(r + th * 0.55, h - 0.055)])
+	for k in range(6):
+		var a: float = PI * 0.5 * float(k) / 5.0
+		var round_edge: float = 0.05
+		points.append(Vector2(r + th * 0.6 - round_edge + cos(a) * round_edge, h + th * 0.75 - round_edge + sin(a) * round_edge))
+	points.append(Vector2(r - minf(reach * 0.35, 0.2), h + th * 0.7))
+	points.append(Vector2(r - reach * 0.75, h + th * 0.62))
+	points.append(Vector2(r - reach, h + th * (0.6 if full else 0.05)))
 	var profile: Dictionary = LatheMesh.smooth_profile(points)
 	var normals: PackedVector2Array = profile["normals"]
 	var segments: int = maxi(int((angles.y - angles.x) * r / 0.025), 4)
@@ -93,21 +97,76 @@ func _build_pool(out: MeshArrays, tier: TierData, angles: Vector2, color: Color,
 			out.add_triangle(a + 1, a + stride + 1, a + stride)
 
 
+## How far the pool stands out from the side, `down` below the tier's top.
+func _skirt(down: float) -> float:
+	var th: float = thickness
+	if down < 0.055:
+		return lerpf(th * 0.6, th * 0.55, clampf((down - 0.0185) / 0.0365, 0.0, 1.0))
+	if down < 0.095:
+		return lerpf(th * 0.55, th * 0.32, (down - 0.055) / 0.04)
+	return lerpf(th * 0.32, 0.001, (down - 0.095) / 0.03)
+
+
+## The larger of two depths, with the corner between them filled in smoothly.
+static func _melt(a: float, b: float, soft: float) -> float:
+	var h: float = maxf(soft - absf(a - b), 0.0) / soft
+	return maxf(a, b) + h * h * soft * 0.25
+
+
+## One drip: a sheet laid over the side that starts as part of the pool,
+## swells into a bead as it runs down and rounds off in a heavy drop. Its
+## edges dip just under the frosting, so there is never a gap or a seam.
 func _build_drip(out: MeshArrays, tier: TierData, angle: float, length: float, width: float, color: Color) -> void:
-	var outward := Vector3(cos(angle), 0.0, sin(angle))
-	var profile := ProfileShape.circle(10, 0.6)
-	var colors: PackedColorArray = TubeBuilder.shaded_colors(profile, color, 0.0)
-	var centers := PackedVector3Array()
-	var ups := PackedVector3Array()
-	var scales := PackedFloat32Array()
-	var rings: int = 12
-	for i in range(rings + 1):
-		var t: float = float(i) / float(rings)
-		var s: float = width * 0.5 * (0.8 + 0.4 * smoothstep(0.55, 0.9, t))
-		if t > 0.9:
-			s *= cos((t - 0.9) / 0.1 * PI * 0.5)
-		s = maxf(s, width * 0.02)
-		centers.append(outward * (tier.radius + s * 0.25) + Vector3(0.0, tier.height - 0.03 - length * t, 0.0))
-		ups.append(outward)
-		scales.append(s)
-	TubeBuilder.sweep(out, profile, colors, centers, ups, scales, PackedFloat32Array(), true, true)
+	const COLUMNS: int = 12
+	const RUN: int = 15
+	const CAP: int = 5
+	const SOFT: float = 0.022
+	const START: float = 0.0185
+	var half: float = width * 0.5
+	var drop: float = half * 1.2
+	var straight: float = START + maxf(length + 0.05 - drop, half)
+	var rows: int = RUN + CAP
+	var start: int = out.vertex_count()
+	for i in range(rows + 1):
+		var down: float
+		var reach: float
+		var depth: float
+		if i <= RUN:
+			down = lerpf(START, straight, float(i) / float(RUN))
+			var from_rim: float = down - START
+			var belly: float = smoothstep(half * 3.2, 0.0, straight - down)
+			var body: float = half * lerpf(0.86, 1.2, belly)
+			# Wide webs where it leaves the rim.
+			reach = body + half * 1.5 * pow(maxf(1.0 - from_rim / 0.16, 0.0), 2.0)
+			depth = lerpf(-SOFT, body * 0.86, smoothstep(0.0, 0.11, from_rim))
+		else:
+			var phi: float = PI * 0.5 * float(i - RUN) / float(CAP)
+			down = straight + sin(phi) * drop
+			reach = maxf(cos(phi) * drop, half * 0.03)
+			depth = cos(phi) * drop * 0.86
+		var skirt: float = _skirt(down)
+		for j in range(COLUMNS + 1):
+			var x: float = -cos(PI * float(j) / float(COLUMNS))
+			var bead: float = depth * sqrt(maxf(1.0 - x * x, 0.0)) if depth > 0.0 else depth
+			if j == 0 or j == COLUMNS:
+				bead = minf(bead, -0.004)
+			var stand: float = _melt(bead, skirt, SOFT) if down < 0.16 else bead
+			var a: float = angle + x * reach / tier.radius
+			var r: float = tier.radius + maxf(stand, -0.004)
+			out.add_vertex(Vector3(cos(a) * r, tier.height - down, sin(a) * r), Vector3(cos(a), 0.0, sin(a)), color, Vector2(float(j) / float(COLUMNS), float(i) / float(rows)))
+	var stride: int = COLUMNS + 1
+	for i in range(rows):
+		for j in range(COLUMNS):
+			var k: int = start + i * stride + j
+			out.add_triangle(k, k + stride, k + 1)
+			out.add_triangle(k + 1, k + stride, k + stride + 1)
+	# Normals from the neighbours on the sheet.
+	for i in range(rows + 1):
+		for j in range(stride):
+			var across: Vector3 = out.verts[start + i * stride + mini(j + 1, COLUMNS)] - out.verts[start + i * stride + maxi(j - 1, 0)]
+			var along: Vector3 = out.verts[start + maxi(i - 1, 0) * stride + j] - out.verts[start + mini(i + 1, rows) * stride + j]
+			var n: Vector3 = along.cross(across)
+			var facing: Vector3 = out.normals[start + i * stride + j]
+			if n.length_squared() > 1e-16:
+				n = n.normalized()
+				out.normals[start + i * stride + j] = n if n.dot(facing) >= 0.0 else -n

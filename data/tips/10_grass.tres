@@ -11,11 +11,11 @@ sides = 14
 
 [sub_resource type="Resource" id="Stamp_grass"]
 script = ExtResource("3_stamp")
-strands = 14
-length = 2.1
-thickness = 0.2
+strands = 9
+length = 2.0
+thickness = 0.3
 splay = 0.35
-droop = 0.6
+droop = 0.75
 lean = 0.3
 
 [resource]

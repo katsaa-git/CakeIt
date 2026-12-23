@@ -5,10 +5,11 @@
 
 [sub_resource type="Resource" id="Profile_leaf"]
 script = ExtResource("2_profile")
-thickness = 0.42
-vein_depth = 0.4
-vein_width = 0.13
+thickness = 0.5
+vein_depth = 0.6
+vein_width = 0.17
 sides = 40
+frill = 1.0
 
 [resource]
 script = ExtResource("1_tip")
@@ -22,10 +23,13 @@ lift = 0.3
 end_style = 2
 end_length = 2.6
 click_length = 3.2
-ring_spacing = 0.25
+ring_spacing = 0.18
 speed_thinning = 0.3
 dwell_growth = 0.6
 size_names = PackedStringArray("Small", "Medium", "Large")
 size_presets = PackedFloat32Array(0.045, 0.07, 0.1)
 min_size = 0.025
 max_size = 0.16
+wave_amplitude = 0.17
+wave_length = 0.95
+wave_variety = 0.5

@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 pool_width = 0.24
-thickness = 0.03
+thickness = 0.042
 
 [resource]
 script = ExtResource("1_def")

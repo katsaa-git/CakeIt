@@ -6,8 +6,8 @@
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 shape = 1
-size = 0.03
-thickness = 0.009
+size = 0.033
+thickness = 0.013
 
 [resource]
 script = ExtResource("1_def")

@@ -14,7 +14,7 @@ branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.e
 | | Milestone | State |
 | --- | --- | --- |
 | 1 | Stable and smooth, fast long strokes | Done |
-| 2 | Look pass and model overhaul | Three proof models made. **Waiting for approval before the rest** |
+| 2 | Look pass and model overhaul | Brighter light in; proof models approved; batch 1 done (piping, drip, sprinkles, candle). Next: fruit, then flowers |
 | 3 | Tips and techniques as separate choices | Next |
 | 4 | First decorations: pick up, move, rotate, scale | Placing works, moving does not |
 | 5 | Spatula in three stages | Only smoothing exists |
@@ -27,8 +27,8 @@ branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.e
 before it. Rules: generated code (no outside models or AI art without
 asking), variants by seed, same ids so saves and undo keep working, 60+ fps.
 
-**Open questions for the user:** approve the three proof models; keep
-today's light or switch to the airy one (`-- --light=airy`).
+**Decided by the user:** the proof models are the standard for the rest, and
+the brighter light is the default.
 
 **System verdicts:** keep the cake model, undo, camera, turntable,
 interface and decoration system. Refactor piping (a tip still decides the
@@ -236,8 +236,8 @@ Everything is created from code; there are no hand-made models.
 | Round | `RoundProfile` | lines, writing | dot / pearl (hold to grow) |
 | Writing | `RoundProfile`, tiny sizes, `smoothing` 8 | steady lettering | a small dot |
 | Open Star | `StarProfile`, 8 soft ridges | ridged lines, borders | star kiss with a twist |
-| French Star | `StarProfile`, 16 fine ridges | pleated borders | soft star kiss |
-| Closed Star | `StarProfile`, 10 deep, tight grooves | bold borders, ropes | twisted star |
+| French Star | `StarProfile`, 14 fine ridges | pleated borders | soft star kiss |
+| Closed Star | `StarProfile`, 6 bold lobes with deep creases | bold borders, ropes | twisted star |
 | Rosette Swirl | `RosetteStamp` (1M-style swirl) | a row of rosettes | one rosette |
 | Twisted Rope | `RopeProfile` (3 strands) + `twist_rate` | rope border | twisted kiss |
 | Shell | `ShellStamp` on a star profile | a row of overlapping shells | one shell |
@@ -247,7 +247,7 @@ Everything is created from code; there are no hand-made models.
 | Russian Flower | `PetalFlowerStamp`, three rows round a bud | a row of flowers | one flower |
 | Tulip | `PetalFlowerStamp`, six tall pointed petals | a row of tulips | one tulip |
 | Chrysanthemum | `SpikyFlowerStamp` | a row of mums | one mum |
-| Leaf | `LeafProfile` (V-notch vein, pointed sides), `end_style` POINT | a leaf drawn out to a point | a small leaf |
+| Leaf | `LeafProfile` (V-notch vein, pointed sides that ripple with `frill`), `end_style` POINT | a leaf drawn out to a point | a small leaf |
 | Petal | `PetalProfile` (slanted teardrop) | swags, ribbons | one petal |
 | Ruffle | `PetalProfile` with `frill`, plus `wave_amplitude` | a frilly border | one petal |
 | Basketweave | `RibbonProfile` (flat band, ribbed top) | ribbons | one bar of the weave |
@@ -482,7 +482,7 @@ How it works:
 - End-to-end input test (injects real mouse/keyboard events):
   `Godot_v4.7.2-stable_win64_console.exe --path . -- --scenario=input_test`
 - Fast and very long strokes, measured: `... --path . -- --scenario=fast_strokes` (`--part=fast` for the short part)
-- Model photos: `--scenario=catalog --shots=C:/some/folder` (every model, on sheets), `--scenario=proof` (the three proof models, fixed cameras). Add `--light=airy` for the trial light.
+- Model photos: `--scenario=catalog --shots=C:/some/folder` (every model, on sheets), `--scenario=proof` (the three proof models, fixed cameras). `--only=tips,borders` limits the catalogue to some groups, `--big=true` also saves large pictures; `borders` shows dressed cakes at play distance and close.
 - Put pictures side by side: `... --headless --path . --script res://scripts/dev/contact_sheet.gd -- out.jpg name,name before_folder after_folder`
 - Screenshots with the real renderer:
   `... --path . -- --scenario=showcase --shots=C:/some/folder --angles=front,close,high`
@@ -516,6 +516,20 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### Model overhaul, batch 1 (December 2026)
+
+Old and new models, both under the new light, alternated, two runs each:
+
+| Case | Before | After |
+| --- | --- | --- |
+| Heavy 3-tier cake spinning, avg fps | 137.0 / 131.1 | 135.0 / 133.8 |
+| Decorated cake spinning, avg fps | 146.9 / 145.6 | 135.2 / 143.9 |
+| Piping a long line live, avg cost | 1.97 / 1.77 ms | 2.21 / 2.08 ms |
+| Worst frame after releasing a 6 m shell line | | 10.2 ms |
+
+One "after" run had a single 176 ms stall on the empty cake; the other did
+not. Watch for it, but nothing in this batch runs on an empty cake.
 
 ### Milestone 1 and the three proof models (December 2026)
 
@@ -635,8 +649,7 @@ a long stroke cost ~39 ms. What changed then:
 
 ## Known issues
 
-- Pastels and the room look drab under today's light (a pink swatch looks
-  brick rose on the shaded side). The airy trial light fixes most of it.
+- White frosting looks a little grey on the shaded side of the cake.
 - Dust flakes can show as dark specks very close up; ribbon bows sparkle
   along their edges; peonies sink under piped rims.
 
@@ -687,6 +700,14 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **2 (batch 1). Piping, drip, sprinkles, candle; brighter light.** Fuller
+  star tips with soft pulled ends, plump tucked shells, ruffles with real
+  folds, cupped petals, veined rippled leaves, round-bodied tulips, a
+  basketweave and a serrated weave you can tell apart. New tip settings:
+  `wobble` (natural swell), `wave_variety` (uneven folds). Clicks with
+  frilly tips ripple too. The drip is now a sheet per drip that melts into
+  the pool. Medium tip sizes are a little bigger; saved strokes keep theirs.
 
 - **2 (part one). Model overhaul proof.** Cake tier (plump edge, foot,
   scraper marks), strawberry (`StrawberryBuilder`, four shapes, sunken

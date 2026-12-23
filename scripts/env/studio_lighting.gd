@@ -33,11 +33,13 @@ func _build_environment() -> void:
 	environment.background_color = Color(0.93, 0.88, 0.82)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.98, 0.91, 0.84)
-	environment.ambient_light_energy = 0.22
+	environment.ambient_light_energy = 0.42
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
-	environment.tonemap_exposure = 1.05
-	environment.tonemap_agx_contrast = 1.45
+	# Bright and low in contrast, so a pastel swatch looks like itself on the
+	# cake (a harder curve turned pink into brick red).
+	environment.tonemap_exposure = 1.3
+	environment.tonemap_agx_contrast = 1.12
 	environment.ssao_enabled = true
 	environment.ssao_radius = 0.7
 	environment.ssao_intensity = 1.5
@@ -55,25 +57,11 @@ func _build_environment() -> void:
 	environment.fog_density = 0.0018
 	environment.fog_sky_affect = 0.0
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 1.06
-	environment.adjustment_contrast = 1.06
+	environment.adjustment_saturation = 1.1
+	environment.adjustment_contrast = 1.03
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
-
-
-## A brighter, airier light being tried out (not the default yet): pastel
-## swatches look like themselves on the cake instead of turning brick red.
-## See it with `--light=airy` after `--`.
-func use_airy_light() -> void:
-	environment.tonemap_exposure = 1.3
-	environment.tonemap_agx_contrast = 1.12
-	environment.ambient_light_energy = 0.42
-	environment.adjustment_contrast = 1.03
-	environment.adjustment_saturation = 1.1
-	sun.light_energy = 1.55
-	fill.light_energy = 0.85
-	fill.basis = Basis.looking_at(Vector3(0.6, -0.4, -0.7).normalized(), Vector3.UP)
 
 
 func _build_lights() -> void:
@@ -81,7 +69,7 @@ func _build_lights() -> void:
 	sun.name = "WindowLight"
 	sun.basis = Basis.looking_at(Vector3(0.42, -0.62, 0.66).normalized(), Vector3.UP)
 	sun.light_color = Color(1.0, 0.9, 0.77)
-	sun.light_energy = 1.7
+	sun.light_energy = 1.55
 	sun.light_specular = 0.8
 	sun.shadow_enabled = true
 	sun.shadow_blur = 2.4
@@ -94,9 +82,9 @@ func _build_lights() -> void:
 
 	fill = DirectionalLight3D.new()
 	fill.name = "FrontFill"
-	fill.basis = Basis.looking_at(Vector3(0.85, -0.35, -0.4).normalized(), Vector3.UP)
+	fill.basis = Basis.looking_at(Vector3(0.6, -0.4, -0.7).normalized(), Vector3.UP)
 	fill.light_color = Color(0.98, 0.95, 0.93)
-	fill.light_energy = 0.55
+	fill.light_energy = 0.85
 	fill.light_specular = 0.6
 	fill.shadow_enabled = false
 	add_child(fill)

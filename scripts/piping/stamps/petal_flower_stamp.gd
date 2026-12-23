@@ -32,7 +32,12 @@ extends StampShape
 ## Inner rows a little deeper in colour, like real petals in shadow.
 @export_range(0.0, 0.4) var inner_shade: float = 0.1
 
-const RINGS: int = 7
+## How far the petals belly outward halfway up (a tulip's round body).
+@export_range(0.0, 0.8) var belly: float = 0.0
+## Points round one petal's cross-section.
+@export_range(8, 24) var petal_sides: int = 12
+
+const RINGS: int = 9
 
 var _petal: ProfileShape
 var _dot: ProfileShape
@@ -62,7 +67,7 @@ static func cupped_profile(amount: float, thickness: float, count: int = 14) -> 
 
 func emit(out: MeshArrays, context: StampContext) -> void:
 	if _petal == null:
-		_petal = cupped_profile(cup, thickness, 12)
+		_petal = cupped_profile(cup, thickness, petal_sides)
 	var side: Vector3 = context.side()
 	var turn: float = context.rng.randf() * TAU
 	var rows: int = mini(row_petals.size(), mini(row_radius.size(), mini(row_height.size(), mini(row_lean.size(), row_width.size()))))
@@ -101,7 +106,7 @@ func _add_petal(out: MeshArrays, context: StampContext, outward: Vector3, row: i
 			var u: float = (t - 0.6) / 0.4
 			var round_top: float = sqrt(maxf(1.0 - u * u, 0.0))
 			shape = lerpf(round_top, 1.0 - u, pointed)
-		var p: Vector3 = base + up_dir * height * t - face * curl * r * t * t
+		var p: Vector3 = base + up_dir * height * t - face * curl * r * t * t + face * belly * r * sin(PI * minf(t * 1.1, 1.0))
 		centers.append(p)
 		ups.append((face + up_dir * curl * t * 0.6).normalized())
 		scales.append(maxf(width * 0.5 * shape, r * 0.012))

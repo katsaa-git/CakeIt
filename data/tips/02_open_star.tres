@@ -6,8 +6,8 @@
 [sub_resource type="Resource" id="Profile_open_star"]
 script = ExtResource("2_profile")
 points = 8
-depth = 0.24
-ridge_fullness = 1.6
+depth = 0.27
+ridge_fullness = 2.0
 squash = 0.95
 sides = 48
 
@@ -21,13 +21,14 @@ tags = PackedStringArray("border", "rosette", "star")
 profile = SubResource("Profile_open_star")
 lift = 0.55
 end_style = 1
-end_length = 1.6
+end_length = 1.45
 dollop_height = 1.4
 dollop_twist = 0.9
 ring_spacing = 0.28
 speed_thinning = 0.12
 dwell_growth = 0.7
 size_names = PackedStringArray("Small", "Medium", "Large")
-size_presets = PackedFloat32Array(0.045, 0.075, 0.11)
+size_presets = PackedFloat32Array(0.05, 0.085, 0.125)
 min_size = 0.025
 max_size = 0.18
+wobble = 0.025

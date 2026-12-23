@@ -1,7 +1,8 @@
 # Every model, rated
 
-97 models, each photographed in the game's own light. **3 done** as proof of the new standard, **19 keep**, **56 improve**, **19 remake**.
+97 models, each photographed in the game's own light. **29 done**, **19 keep**, **37 improve**, **12 remake**.
 
+- **Done**: brought up to the approved standard.
 - **Keep**: meets the standard, or close enough to leave alone.
 - **Improve**: right idea, needs work on shape or material.
 - **Remake**: start again.
@@ -18,16 +19,26 @@ Same camera, same light. Left is before, right is after.
 
 ![Strawberry and piping bag, before and after](proof_strawberry_and_bag.jpg)
 
-Optional brighter light. Left is today's light, right is the trial (`-- --light=airy`):
+The brighter light, now the default, is on the right here:
 
-![Today's light and the airy light](proof_airy_light.jpg)
+![Old light and new light](proof_airy_light.jpg)
+
+## Batch 1: piping, drip, sprinkles and candle
+
+Same camera, same light. Left is before, right is after.
+
+![Batch 1, before and after](batch1_before_after.jpg)
+
+Dressed cakes, at play distance and close:
+
+![Dressed cakes](sheet_borders.jpg)
 
 ## Order for the rest
 
-Most visible first, once the proof models are approved:
+Most visible first:
 
-1. Piping: shell, petal, ruffle, star tips, round.
-2. Ganache drip, sprinkles, candle.
+1. Done: piping.
+2. Done: ganache drip, sprinkles, candle.
 3. Fruit, sharing the strawberry's method.
 4. Flowers: rose and peony first.
 5. Fondant and treats.
@@ -40,9 +51,9 @@ Most visible first, once the proof models are approved:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Cake tier | Done | Proof model: plump edge, soft foot, scraper marks, spiral on top. |
+| Cake tier | **Done** | Proof model: plump edge, soft foot, scraper marks, spiral on top. |
 | Cake stand | Improve | Good scalloped plate, but the edge washes out to white and the foot is a plain disc. |
-| Piping bag | Done | Proof model (see the before/after pictures): pleated bag, coupler, steel star nozzle. |
+| Piping bag | **Done** | Proof model (see the before/after pictures): pleated bag, coupler, steel star nozzle. |
 
 ## Piping
 
@@ -50,27 +61,27 @@ Most visible first, once the proof models are approved:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Round | Improve | Clean but reads as a tube. Fatter, settled on the cake, softer ends. |
+| Round | **Done** | Fatter, settled on the cake, with a slight natural swell. |
 | Writing | Keep | Fine, steady, right for lettering. |
-| Open star | Improve | Good ridges; the end is a hard cone. Chunkier, with a pulled-off peak. |
-| French star | Improve | Same end problem; ridges a little shallow. |
-| Closed star | Improve | Too close to open star. Deeper grooves, bolder. |
+| Open star | **Done** | Rounder ridges; ends in a soft, rounded pull instead of a cone. |
+| French star | **Done** | Deeper pleats, soft end. |
+| Closed star | **Done** | Six bold lobes with deep creases: clearly its own tip now. |
 | Rosette | Keep | The best piped shape in the game. |
 | Rope | Keep | Reads at once as rope. Softer ends when the others are done. |
-| Shell | **Remake** | Reads as spikes, not plump shells with a tucked tail. |
+| Shell | **Done** | Plump ridged shells, each tucked over the last one's tail. |
 | Bead | Keep | Reads as a bead border. |
-| Lace scallop | Improve | Broken-looking when the line curves on top. |
-| Drop flower | Improve | Small and thin; needs thicker petals. |
-| Russian flower | Improve | Good flower, but petals look like paper, not frosting. |
-| Tulip | **Remake** | Looks like folded paper. |
-| Chrysanthemum | Improve | Right idea; spikes too thin for buttercream. |
-| Leaf | Improve | Nice point; needs a clearer vein and ruffled sides. |
-| Petal | **Remake** | A flat strip. Should be a standing, tapering petal edge. |
-| Ruffle | **Remake** | A flat strip with a wavy side. Needs real folds. |
-| Basketweave | Improve | Flat tape; ribs do not show at play distance. |
-| Serrated weave | **Remake** | Cannot be told apart from basketweave. |
+| Lace scallop | **Done** | Heavier line. It only looked broken because the test line crossed the middle of the cake. |
+| Drop flower | **Done** | Bigger, fuller petals. |
+| Russian flower | **Done** | Thicker petals, closer to frosting. |
+| Tulip | **Done** | Round body with cupped, overlapping petals. |
+| Chrysanthemum | **Done** | Fewer, thicker petals. |
+| Leaf | **Done** | Deep vein and rippled sides, on lines and single leaves. |
+| Petal | **Done** | A cupped petal with a thick fold and a loose, thin edge. |
+| Ruffle | **Done** | Real folds of uneven depth. |
+| Basketweave | **Done** | Broad, round ridges. |
+| Serrated weave | **Done** | Six deep, crisp grooves; bars with square ends. |
 | Triple line | Keep | Clear and tidy. |
-| Grass | Improve | Reads as fur; fewer, fatter strands. |
+| Grass | **Done** | Fewer, fatter strands. |
 
 ## Sprinkles
 
@@ -78,16 +89,16 @@ Most visible first, once the proof models are approved:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Rainbow sprinkles | Improve | Pointed like rice; real ones are rods with round ends. |
+| Rainbow sprinkles | **Done** | Little rods with round ends. |
 | Confetti | Keep | Reads well. |
-| Nonpareils | Improve | Facets show up close. |
-| Heart sprinkles | Improve | Pinched, tail-like tips. |
-| Star sprinkles | Improve | Arms bend unevenly; make them plumper. |
-| Glitter stars | **Remake** | Reads as dark metal scraps. |
+| Nonpareils | **Done** | Smooth. |
+| Heart sprinkles | **Done** | Plump, no tail. |
+| Star sprinkles | **Done** | Plump, even arms. |
+| Glitter stars | **Done** | Bright, readable stars that glint. |
 | Pearl mix | Keep | Lovely size mix and shine. |
-| Sanding sugar | Improve | Opaque chips; should be clear, sparkling crystals. |
-| Festive medley | Improve | Uses the pointed rods and faceted balls above. |
-| Pastel medley | Improve | Same shapes, nicer colours. |
+| Sanding sugar | **Done** | Pale, clear-looking crystals. |
+| Festive medley | **Done** | Uses the new rods, stars and balls. |
+| Pastel medley | **Done** | Uses the new rods and hearts. |
 
 ## Pearls
 
@@ -105,7 +116,7 @@ Most visible first, once the proof models are approved:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Ganache drip | **Remake** | Drips are thin strings. Should be fat, uneven, with heavy round ends. |
+| Ganache drip | **Done** | Fat, uneven drips that flow out of the rim and end in a heavy drop. |
 | Chocolate curls | Improve | Good colours; every curl is the same neat tube. |
 | Chocolate shard | Improve | One flat slab. Needs several shapes and a snapped edge. |
 
@@ -154,7 +165,7 @@ Most visible first, once the proof models are approved:
 | Raspberry | Improve | Good shape; beads too shiny and regular, like plastic. |
 | Blueberry | **Remake** | Visible facets; crown is dots; no bloom on the skin. |
 | Cherry | Improve | Facets on the outline; stem is good. |
-| Strawberry | Done | Proof model: four shapes, sunken seeds, leafy cap. |
+| Strawberry | **Done** | Proof model: four shapes, sunken seeds, leafy cap. |
 | Halved strawberry | **Remake** | Must match the new strawberry; cut face is a blur. |
 | Blackberry | Improve | Same bead problem, and nearly black. |
 | Orange slice | Improve | Clear; needs juicy, see-through segments. |
@@ -191,7 +202,7 @@ Most visible first, once the proof models are approved:
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Candle | Improve | Good flame and stripes; needs wax drips and a rounder top. |
+| Candle | **Done** | Melted rim, wax runs, slightly thicker. |
 | Topper sign | Improve | Dull slab with a system font. |
 | Bunting | Improve | Cute; flags are flat, sticks thin. |
 

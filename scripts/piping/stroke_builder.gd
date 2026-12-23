@@ -23,7 +23,7 @@ const CHUNK_RINGS: int = 20
 ## Stamps are gathered into pieces of about this many vertices.
 const STAMP_CHUNK_VERTS: int = 6000
 const CAP_RINGS: int = 6
-const END_RINGS: int = 8
+const END_RINGS: int = 12
 ## Shorter strokes than this (in tip radii) become a single dot or kiss.
 const DOLLOP_LENGTH: float = 0.7
 ## Rings are only placed where they are needed: when the path turns or tilts
@@ -229,8 +229,12 @@ func finish() -> void:
 			_open = MeshArrays.new()
 		return
 	var tail: MeshArrays = _build_tail()
-	var last: MeshArrays = _open
-	last.append(tail)
+	# A chunk that was only just started holds one lone ring and no faces: the
+	# tail begins with the same ring, so drop it.
+	var last: MeshArrays = tail
+	if not _open.is_empty():
+		last = _open
+		last.append(tail)
 	_open = MeshArrays.new()
 	if not last.is_empty():
 		pieces.append(last)
@@ -477,20 +481,38 @@ func _ring_args(k: int, p: PackedVector3Array, n: PackedVector3Array, w: PackedF
 	up = up.normalized()
 	var side: Vector3 = up.cross(tangent).normalized()
 	var pressure: float = w[local]
-	var scale: float = radius * pressure
-	var span: float = maxf(a[k1] - a[k0], 1e-6)
-	var dscale: float = clampf(radius * (w[k1] - w[k0]) / span, -25.0, 25.0)
 	var arc: float = a[local]
+	var span: float = maxf(a[k1] - a[k0], 1e-6)
+	var slope: float = radius * (w[k1] - w[k0]) / span
+	if tip.wobble > 0.0:
+		# Two slow waves that never line up, so the swell does not repeat.
+		var x: float = arc / radius
+		var start: float = float(rng_seed % 997)
+		var swell: float = 0.6 * sin(x * 0.83 + start) + 0.4 * sin(x * 1.91 + start * 1.7)
+		var swell_slope: float = (0.6 * 0.83 * cos(x * 0.83 + start) + 0.4 * 1.91 * cos(x * 1.91 + start * 1.7)) / radius
+		slope = slope * (1.0 + tip.wobble * swell) + radius * pressure * tip.wobble * swell_slope
+		pressure *= 1.0 + tip.wobble * swell
+	var scale: float = radius * pressure
+	var dscale: float = clampf(slope, -25.0, 25.0)
 	var center: Vector3 = p[local] + n[local] * radius * tip.lift * pressure
 	var twist: float = arc / radius * tip.twist_rate
 	var wave: float = 0.0
 	var wave_slope: float = 0.0
 	if tip.wave_amplitude > 0.0:
 		var wave_length: float = tip.wave_length * radius
-		var phase: float = TAU * arc / wave_length
-		wave = tip.wave_amplitude * scale * sin(phase)
-		wave_slope = tip.wave_amplitude * scale * cos(phase) * TAU / wave_length
+		var folds: Vector2 = _fold(arc / wave_length, tip.wave_variety)
+		wave = tip.wave_amplitude * scale * folds.x
+		wave_slope = tip.wave_amplitude * scale * folds.y / wave_length
 	return [center, side, up, tangent, scale, dscale, twist, arc / radius, wave, wave_slope]
+
+
+## Height and slope (per wave) of a frilly edge `waves` wavelengths along. With
+## `variety` the folds bunch up, spread out and differ in depth.
+static func _fold(waves: float, variety: float) -> Vector2:
+	var phase: float = TAU * waves + variety * 0.9 * sin(waves * 2.3)
+	var phase_slope: float = TAU + variety * 0.9 * 2.3 * cos(waves * 2.3)
+	var depth: float = 1.0 - variety * 0.3 * (0.5 + 0.5 * sin(waves * 3.7 + 1.0))
+	return Vector2(depth * sin(phase), depth * cos(phase) * phase_slope)
 
 
 func _emit_ring_with_caps(out: MeshArrays, k: int, args: Array) -> void:
@@ -541,9 +563,13 @@ func _emit_end_cap(out: MeshArrays, args: Array) -> void:
 			var length: float = tip.end_length * scale
 			for i in range(1, END_RINGS + 1):
 				var v: float = float(i) / float(END_RINGS + 1)
-				centers.append(center + tangent * v * length + up * scale * 0.45 * v * v)
-				scales.append(scale * pow(1.0 - v, 1.35) * (1.0 + 0.12 * sin(PI * v)))
-			pole = center + tangent * length + up * scale * 0.45
+				# The rope of frosting rounds off, then a little tail is pulled
+				# up and away as the bag leaves.
+				var body: float = sqrt(maxf(1.0 - pow(v / 0.78, 2.0), 0.0))
+				var tail: float = 0.34 * pow(1.0 - v, 0.9)
+				centers.append(center + tangent * v * length + up * scale * 0.4 * v * v)
+				scales.append(scale * maxf(lerpf(tail, 1.0, body), 0.02))
+			pole = center + tangent * length + up * scale * 0.4
 		TipDefinition.EndStyle.POINT:
 			var length: float = tip.end_length * scale
 			for i in range(1, END_RINGS + 1):
@@ -590,7 +616,7 @@ func _emit_dollop(out: MeshArrays) -> void:
 		pressure = maxf(pressure, w)
 	var scale: float = radius * pressure
 	var height: float = tip.dollop_height * scale
-	var rings: int = 10
+	var rings: int = 14
 	var centers := PackedVector3Array()
 	var ups := PackedVector3Array()
 	var scales := PackedFloat32Array()
@@ -607,7 +633,8 @@ func _emit_dollop(out: MeshArrays) -> void:
 			s = cos(phi)
 		else:
 			h = v * (height + scale * 0.25)
-			s = pow(1.0 - v, 0.8) * (1.0 + 0.14 * sin(PI * v))
+			# A plump kiss: a full round foot, narrowing to a soft peak.
+			s = pow(1.0 - v, 0.72) * (1.0 + 0.3 * sin(PI * minf(v * 1.25, 1.0)))
 		centers.append(base + normal * h)
 		ups.append(reference)
 		scales.append(maxf(s * scale, scale * 0.02))
@@ -630,7 +657,8 @@ func _emit_click_piece(out: MeshArrays) -> void:
 		forward = TubeBuilder.any_perpendicular(normal)
 	forward = forward.normalized()
 	var length: float = tip.click_length * scale
-	var rings: int = 14
+	var rings: int = 14 if tip.wave_amplitude <= 0.0 else 26
+	var waves := PackedFloat32Array()
 	var centers := PackedVector3Array()
 	var ups := PackedVector3Array()
 	var scales := PackedFloat32Array()
@@ -648,7 +676,9 @@ func _emit_click_piece(out: MeshArrays) -> void:
 		centers.append(origin + forward * (t - 0.15) * length + normal * scale * tip.lift * s)
 		ups.append(normal)
 		scales.append(s * scale)
-	TubeBuilder.sweep(out, _shape, _colors, centers, ups, scales, PackedFloat32Array(), true, true, 0.0, 1.0 / radius)
+		if tip.wave_amplitude > 0.0:
+			waves.append(tip.wave_amplitude * scale * s * _fold(t * tip.click_length / tip.wave_length, tip.wave_variety).x)
+	TubeBuilder.sweep(out, _shape, _colors, centers, ups, scales, PackedFloat32Array(), true, true, 0.0, 1.0 / radius, waves)
 
 
 func _emit_coarse(args: Array) -> void:
