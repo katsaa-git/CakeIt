@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+
+[resource]
+script = ExtResource("1_technique")
+id = &"grass"
+display_name = "Grass"
+description = "Tufts of tiny strands: lawns, fur and nests."
+sort_order = 70
+tags = PackedStringArray("grass", "fur", "texture")
+families = PackedStringArray("grass")
+native = true

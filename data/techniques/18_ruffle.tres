@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+
+[resource]
+script = ExtResource("1_technique")
+id = &"ruffle"
+display_name = "Ruffle"
+description = "A frilly edge that folds as you go, like the hem of a dress."
+sort_order = 61
+tags = PackedStringArray("border", "ruffle", "frill")
+families = PackedStringArray("ruffle", "petal")
+native = true

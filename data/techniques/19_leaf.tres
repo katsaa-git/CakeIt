@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+
+[resource]
+script = ExtResource("1_technique")
+id = &"leaf"
+display_name = "Leaf"
+description = "Click for a leaf, or drag for a long rippled one."
+sort_order = 62
+tags = PackedStringArray("floral", "leaf")
+families = PackedStringArray("leaf")
+native = true

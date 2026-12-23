@@ -16,6 +16,12 @@ func follows_direction() -> bool:
 	return false
 
 
+## How many stamps before the row looks the same again: 2 when every second
+## one is mirrored. A full ring needs a multiple of this.
+func repeats_every() -> int:
+	return 1
+
+
 ## Override: true when one stamp on its own shows the tip best (flowers and
 ## rosettes); false for stamps that read as a row (shells, grass, scallops).
 ## Used for the shelf picture.

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="TipDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/tip_definition.gd" id="1_tip"]
+[ext_resource type="Script" path="res://scripts/piping/profiles/round_profile.gd" id="2_profile"]
+
+[sub_resource type="Resource" id="Profile_round"]
+script = ExtResource("2_profile")
+squash = 0.84
+sides = 20
+
+[resource]
+script = ExtResource("1_tip")
+id = &"jumbo_round"
+display_name = "Jumbo Round"
+description = "A big round opening for plump clouds, pearls and soft-serve swirls."
+sort_order = 14
+family = &"round"
+default_technique = &"dots"
+tags = PackedStringArray("line", "dot", "pearl", "writing")
+profile = SubResource("Profile_round")
+lift = 0.44
+end_style = 0
+dollop_height = 1.0
+ring_spacing = 0.3
+speed_thinning = 0.15
+dwell_growth = 0.8
+size_names = PackedStringArray("Fine", "Medium", "Bold")
+size_presets = PackedFloat32Array(0.12, 0.155, 0.19)
+min_size = 0.08
+max_size = 0.24
+wobble = 0.03

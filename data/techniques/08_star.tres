@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/kiss_stamp.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+height = 1.55
+peak = 1.0
+twist = 0.7
+
+[resource]
+script = ExtResource("1_technique")
+id = &"star"
+display_name = "Star"
+description = "Squeeze and lift: a kiss drawn up to a soft peak."
+sort_order = 34
+tags = PackedStringArray("star", "kiss", "border")
+families = PackedStringArray("round", "star")
+stamp = SubResource("Shape")
+stamp_spacing = 2.1
+overrides = {
+"dwell_growth": 0.6
+}

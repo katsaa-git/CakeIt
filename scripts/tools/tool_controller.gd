@@ -9,6 +9,8 @@ extends Node
 ##   A / D (hold)       spin the turntable    R            auto-spin on/off
 ##   1 2 3              size presets          [ ]          fine-tune size
 ##   Tab / Shift+Tab    next / previous tip   Ctrl+Z, Ctrl+Y  undo, redo
+##   Q / Shift+Q        next / previous technique
+##   G                  free, guided, full ring   , .   closer, further apart
 ##   B C F V L T        pipe, coat, scraper, decorate, lustre dust, tiers
 ##   E                  straight-down view on / off
 ##   H  P               help, photo
@@ -94,7 +96,7 @@ func current_hit() -> CakePicker.Hit:
 
 func undo() -> void:
 	if active != null and active.is_busy():
-		active.release()
+		active.finish_now()
 	var command: CakeCommand = context.commands.undo()
 	if command != null:
 		undo_performed.emit(command)
@@ -280,6 +282,17 @@ func _handle_key(key: InputEventKey) -> void:
 		KEY_TAB:
 			if not key.echo:
 				context.cycle_tip(-1 if key.shift_pressed else 1)
+		KEY_Q:
+			if not key.echo and not ctrl and context.tool_id == &"pipe":
+				context.cycle_technique(-1 if key.shift_pressed else 1)
+		KEY_G:
+			if not key.echo and not ctrl and context.tool_id == &"pipe":
+				context.set_guide(context.guide + 1)
+				context.toast("Piping help: %s" % PipingGuides.MODE_NAMES[context.guide].to_lower())
+		KEY_COMMA:
+			context.set_spacing(context.spacing - 0.05)
+		KEY_PERIOD:
+			context.set_spacing(context.spacing + 0.05)
 		KEY_R:
 			if not key.echo and not ctrl:
 				toggle_auto_spin()

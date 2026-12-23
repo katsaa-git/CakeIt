@@ -5,12 +5,16 @@ extends RefCounted
 ## just by dropping a .tres file into the right folder.
 
 const TIPS_DIR: String = "res://data/tips/"
+const TECHNIQUES_DIR: String = "res://data/techniques/"
 const DECORATIONS_DIR: String = "res://data/decorations/"
 const TIER_PRESETS_DIR: String = "res://data/tiers/"
 const PALETTES_DIR: String = "res://data/palettes/"
 
 static var _tips: Array[TipDefinition] = []
 static var _tips_by_id: Dictionary = {}
+static var _techniques: Array[TechniqueDefinition] = []
+## "tip/technique" -> the two put together.
+static var _recipes: Dictionary = {}
 static var _decorations: Array[Resource] = []
 static var _decorations_by_id: Dictionary = {}
 static var _tier_presets: Array[Resource] = []
@@ -35,6 +39,49 @@ static func tip(id: StringName) -> TipDefinition:
 		push_warning("Unknown tip '%s', using '%s' instead" % [id, _tips[0].id])
 		return _tips[0]
 	return found
+
+
+## The tips on the shelf (without retired ones, which only older cakes use).
+static func shelf_tips() -> Array[TipDefinition]:
+	return tips().filter(func(each: TipDefinition) -> bool: return not each.retired)
+
+
+static func techniques() -> Array[TechniqueDefinition]:
+	if _techniques.is_empty():
+		for res in _load_all(TECHNIQUES_DIR):
+			if res is TechniqueDefinition:
+				_techniques.append(res)
+		_techniques.sort_custom(func(a: TechniqueDefinition, b: TechniqueDefinition) -> bool: return a.sort_order < b.sort_order)
+	return _techniques
+
+
+## The technique with this id, or null.
+static func technique(id: StringName) -> TechniqueDefinition:
+	for each in techniques():
+		if each.id == id:
+			return each
+	return null
+
+
+## Everything that can be piped with `for_tip`, in shelf order.
+static func techniques_for(for_tip: TipDefinition) -> Array[TechniqueDefinition]:
+	return techniques().filter(func(each: TechniqueDefinition) -> bool: return each.suits(for_tip))
+
+
+## A tip used with a technique, as the stroke builder wants it. Without a
+## technique (cakes from before they existed) it is the tip by itself.
+static func recipe(tip_id: StringName, technique_id: StringName) -> TipDefinition:
+	var base: TipDefinition = tip(tip_id)
+	if technique_id == &"" or base == null:
+		return base
+	var key: String = "%s/%s" % [base.id, technique_id]
+	if not _recipes.has(key):
+		var how: TechniqueDefinition = technique(technique_id)
+		if how == null:
+			push_warning("Unknown technique '%s', using the %s tip by itself" % [technique_id, base.id])
+			return base
+		_recipes[key] = how.recipe(base)
+	return _recipes[key]
 
 
 ## Decoration definitions, sorted by category (shelf tab order) then order.
@@ -94,6 +141,8 @@ static func palette(id: StringName) -> Resource:
 static func clear_cache() -> void:
 	_tips.clear()
 	_tips_by_id.clear()
+	_techniques.clear()
+	_recipes.clear()
 	_decorations.clear()
 	_decorations_by_id.clear()
 	_tier_presets.clear()

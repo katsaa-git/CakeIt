@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/weave_stamp.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+rows = 5
+row_height = 2.05
+
+[resource]
+script = ExtResource("1_technique")
+id = &"basketweave"
+display_name = "Basketweave"
+description = "A whole band of woven bars from one drag."
+sort_order = 68
+tags = PackedStringArray("basketweave", "texture")
+families = PackedStringArray("weave")
+stamp = SubResource("Shape")
+stamp_spacing = 2.9
+overrides = {
+"dwell_growth": 0.1
+}

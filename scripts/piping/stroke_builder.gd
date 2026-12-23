@@ -39,6 +39,10 @@ var radius: float = 0.07
 var color := Color.WHITE
 ## Second colour of a two-tone bag (alpha 0 = a plain bag).
 var stripe := Color(0.0, 0.0, 0.0, 0.0)
+## Third colour (alpha 0 = none).
+var stripe2 := Color(0.0, 0.0, 0.0, 0.0)
+## Distance between stamps or waves, times the usual. Set before the first sample.
+var spacing_scale: float = 1.0
 ## 0 = plain buttercream, 1 = metallic (see Finish).
 var shine: float = 0.0
 var rng_seed: int = 0
@@ -105,28 +109,47 @@ var _direction := Vector3.ZERO
 
 
 func _init(new_tip: TipDefinition, new_radius: float, new_color: Color, new_seed: int = 0,
-		new_stripe: Color = Color(0.0, 0.0, 0.0, 0.0), new_shine: float = 0.0, is_strand: bool = false) -> void:
+		new_stripe: Color = Color(0.0, 0.0, 0.0, 0.0), new_shine: float = 0.0, is_strand: bool = false,
+		new_stripe2: Color = Color(0.0, 0.0, 0.0, 0.0)) -> void:
 	tip = new_tip
 	radius = new_radius
 	color = new_color
 	stripe = new_stripe
+	stripe2 = new_stripe2
 	shine = new_shine
 	rng_seed = new_seed
 	_shape = tip.shape()
-	_colors = TubeBuilder.bag_colors(_shape, Finish.tone(color, shine), stripe)
+	_colors = TubeBuilder.bag_colors(_shape, Finish.tone(color, shine), stripe, 0.22, stripe2)
 	_spacing = radius * tip.ring_spacing
 	_to_next = _spacing
 	_smooth_half = tip.smoothing if tip.smoothing > 0 else SMOOTH_HALF
+	if is_strand and tip.pattern != null:
+		# A pattern's own turns are tight: smooth them less than a hand's path.
+		_smooth_half = 2
 	var sigma: float = float(_smooth_half) * 0.5
 	for i in range(-_smooth_half, _smooth_half + 1):
 		_weights.append(exp(-float(i * i) / (2.0 * sigma * sigma)))
-	if not is_strand and tip.openings.size() > 1 and not is_stamp():
+	if not is_strand and not is_stamp():
+		_strands = _make_strands()
+		_strand_pieces.resize(_strands.size())
+		_strand_faces.resize(_strands.size())
+
+
+## One builder per line: a tip with several openings, or a wandering pattern.
+func _make_strands() -> Array[StrokeBuilder]:
+	var out: Array[StrokeBuilder] = []
+	if tip.pattern != null:
+		for k in range(tip.pattern.lines()):
+			out.append(StrokeBuilder.new(tip, radius * tip.pattern.line_size, color, rng_seed + k, stripe, shine, true, stripe2))
+	elif tip.openings.size() > 1:
+		# A bag with more colours gives each line the next one.
+		var fills: Array[Color] = [color]
+		for extra: Color in [stripe, stripe2]:
+			if extra.a > 0.0:
+				fills.append(extra)
 		for k in range(tip.openings.size()):
-			# A two-tone bag puts the second colour in every other line.
-			var line_color: Color = stripe if stripe.a > 0.0 and k % 2 == 1 else color
-			_strands.append(StrokeBuilder.new(tip, radius * tip.opening_size, Color(line_color, 1.0), new_seed + k, Color(0.0, 0.0, 0.0, 0.0), shine, true))
-			_strand_pieces.append(0)
-			_strand_faces.append(0)
+			out.append(StrokeBuilder.new(tip, radius * tip.opening_size, Color(fills[k % fills.size()], 1.0), rng_seed + k, Color(0.0, 0.0, 0.0, 0.0), shine, true))
+	return out
 
 
 ## Builds the finished geometry for saved stroke data.
@@ -141,7 +164,8 @@ static func build_stroke(stroke: StrokeData, stroke_tip: TipDefinition) -> Strok
 ## An empty builder set up like the one that piped `stroke` (same size,
 ## colour, finish, seed and click direction), ready to be fed its samples.
 static func for_stroke(stroke: StrokeData, stroke_tip: TipDefinition) -> StrokeBuilder:
-	var builder := StrokeBuilder.new(stroke_tip, stroke.radius, stroke.color, stroke.rng_seed, stroke.stripe, stroke.shine)
+	var builder := StrokeBuilder.new(stroke_tip, stroke.radius, stroke.color, stroke.rng_seed, stroke.stripe, stroke.shine, false, stroke.stripe2)
+	builder.spacing_scale = stroke.spacing
 	if stroke.forward != Vector3.ZERO:
 		builder.fallback_forward = stroke.forward
 	return builder
@@ -192,7 +216,8 @@ func add_sample(point: Vector3, normal: Vector3, pressure: float) -> bool:
 func set_open_pressure(pressure: float) -> void:
 	if not _raw_w.is_empty():
 		_raw_w[_raw_w.size() - 1] = pressure
-		if _strands_fed == _raw_p.size():
+		# (A pattern only ever uses pressures that can no longer change.)
+		if _strands_fed == _raw_p.size() and tip.pattern == null:
 			for strand in _strands:
 				strand.set_open_pressure(pressure)
 
@@ -277,6 +302,19 @@ func _feed_strands() -> void:
 ## The sideways direction comes from the latest sample at least a tip radius
 ## back, so hand jitter does not wiggle the lines.
 func _feed_one(i: int, strands: Array[StrokeBuilder], start_direction: Vector3) -> void:
+	if tip.pattern != null:
+		_feed_pattern(i, strands, start_direction)
+		return
+	var p: Vector3 = _raw_p[i]
+	var n: Vector3 = _raw_n[i]
+	var side: Vector3 = n.cross(_direction_at(i, start_direction)).normalized()
+	for k in range(strands.size()):
+		var offset: Vector2 = tip.openings[k] * radius
+		strands[k].add_sample(p + side * offset.x + n * offset.y, n, _raw_w[i])
+
+
+## Which way the bag is moving at sample `i`, flat on the surface.
+func _direction_at(i: int, start_direction: Vector3) -> Vector3:
 	var p: Vector3 = _raw_p[i]
 	var n: Vector3 = _raw_n[i]
 	var along: Vector3 = start_direction
@@ -287,10 +325,47 @@ func _feed_one(i: int, strands: Array[StrokeBuilder], start_direction: Vector3) 
 	along -= n * along.dot(n)
 	if along.length_squared() < 1e-12:
 		along = TubeBuilder.any_perpendicular(n)
-	var side: Vector3 = n.cross(along.normalized()).normalized()
+	return along.normalized()
+
+
+## Walks the pattern along the way from sample `i - 1` to sample `i`. Points
+## fall at fixed distances from the start of the stroke, and use the pressure
+## of the sample before (the newest one can still change), so piping live and
+## rebuilding from saved data give the same line.
+func _feed_pattern(i: int, strands: Array[StrokeBuilder], start_direction: Vector3) -> void:
+	var wave: float = tip.pattern.wave_length * radius * spacing_scale
+	var step: float = wave / float(PathPattern.STEPS)
+	if i == 0:
+		_feed_pattern_point(strands, 0.0, _raw_p[0], _raw_n[0], start_direction, _raw_w[0])
+		return
+	var from: Vector3 = _direction_at(i - 1, start_direction)
+	var to: Vector3 = _direction_at(i, start_direction)
+	var length: float = _raw_arc[i] - _raw_arc[i - 1]
+	for k in range(floori(_raw_arc[i - 1] / step) + 1, floori(_raw_arc[i] / step) + 1):
+		var t: float = clampf((float(k) * step - _raw_arc[i - 1]) / length, 0.0, 1.0)
+		_feed_pattern_point(strands, float(k) / float(PathPattern.STEPS), _raw_p[i - 1].lerp(_raw_p[i], t),
+			_raw_n[i - 1].lerp(_raw_n[i], t).normalized(), from.lerp(to, t).normalized(), _raw_w[i - 1])
+
+
+func _feed_pattern_point(strands: Array[StrokeBuilder], waves: float, p: Vector3, n: Vector3, along: Vector3, pressure: float) -> void:
+	var side: Vector3 = n.cross(along).normalized()
 	for k in range(strands.size()):
-		var offset: Vector2 = tip.openings[k] * radius
-		strands[k].add_sample(p + side * offset.x + n * offset.y, n, _raw_w[i])
+		var offset: Vector3 = tip.pattern.offset(waves, k) * radius
+		strands[k].add_sample(p + along * offset.x + side * offset.y + n * offset.z, n, pressure)
+
+
+## A single click with a pattern: a little piece of it, the way the bag is held.
+func _feed_click(strands: Array[StrokeBuilder]) -> void:
+	var along: Vector3 = _held_direction()
+	var pressure: float = 0.0
+	for w in _raw_w:
+		pressure = maxf(pressure, w)
+	var waves: float = tip.pattern.click_waves
+	var steps: int = ceili(waves * float(PathPattern.STEPS))
+	var wave: float = tip.pattern.wave_length * radius * spacing_scale
+	for k in range(steps + 1):
+		var at: float = float(k) / float(steps) * waves
+		_feed_pattern_point(strands, at, _raw_p[0] + along * (at - waves * 0.5) * wave, _raw_n[0], along, pressure)
 
 
 ## Moves newly finished line pieces (and their collision) into this stroke.
@@ -310,12 +385,13 @@ func _strands_preview() -> MeshArrays:
 	if _direction == Vector3.ZERO:
 		# Direction not known yet (a click so far): show the lines the way the
 		# bag is held, in throwaway builders.
-		strands = [] as Array[StrokeBuilder]
-		for k in range(_strands.size()):
-			strands.append(StrokeBuilder.new(tip, _strands[k].radius, _strands[k].color, rng_seed + k, Color(0.0, 0.0, 0.0, 0.0), shine, true))
-		var held: Vector3 = _held_direction()
-		for i in range(_raw_p.size()):
-			_feed_one(i, strands, held)
+		strands = _make_strands()
+		if tip.pattern != null:
+			_feed_click(strands)
+		else:
+			var held: Vector3 = _held_direction()
+			for i in range(_raw_p.size()):
+				_feed_one(i, strands, held)
 	var out := MeshArrays.new()
 	for strand in strands:
 		out.append(strand.preview())
@@ -323,7 +399,9 @@ func _strands_preview() -> MeshArrays:
 
 
 func _finish_strands() -> void:
-	if _direction == Vector3.ZERO:
+	if _direction == Vector3.ZERO and tip.pattern != null:
+		_feed_click(_strands)
+	elif _direction == Vector3.ZERO:
 		_direction = _held_direction()
 		while _strands_fed < _raw_p.size():
 			_feed_one(_strands_fed, _strands, _direction)
@@ -766,7 +844,7 @@ func _build_tail() -> MeshArrays:
 # --- Stamps ----------------------------------------------------------------------
 
 func _stamp_spacing() -> float:
-	return maxf(tip.stamp_spacing * radius, radius * 0.3)
+	return maxf(tip.stamp_spacing * radius * spacing_scale, radius * 0.3)
 
 
 ## Commits stamps whose position and direction can no longer change.
@@ -817,6 +895,8 @@ func _emit_stamp(out: MeshArrays, index: int, s: float) -> StampContext:
 	context.radius = radius * float(sample[2])
 	context.color = Finish.tone(color, shine)
 	context.stripe = stripe
+	context.stripe2 = stripe2
+	context.index = index
 	context.spacing = spacing
 	context.shape = _shape
 	context.tip = tip

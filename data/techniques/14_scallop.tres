@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/scallop_stamp.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+
+[resource]
+script = ExtResource("1_technique")
+id = &"scallop"
+display_name = "Lace Scallop"
+description = "Half-moon arcs with tiny lace dots. They hang down on the side of a tier."
+sort_order = 46
+tags = PackedStringArray("border", "lace", "scallop", "elegant")
+families = PackedStringArray("round")
+stamp = SubResource("Shape")
+stamp_spacing = 4.2
+overrides = {
+"dwell_growth": 0.2
+}

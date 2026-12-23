@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/path_pattern.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+kind = 2
+amplitude = 3.0
+wave_length = 6.0
+rise = 0.5
+line_size = 0.5
+click_waves = 1.0
+
+[resource]
+script = ExtResource("1_technique")
+id = &"lattice"
+display_name = "Lattice"
+description = "Two fine lines crossing over and under: a band of diamonds."
+sort_order = 50
+tags = PackedStringArray("lattice", "lace", "texture")
+families = PackedStringArray("round", "star")
+pattern = SubResource("Shape")
+overrides = {
+"speed_thinning": 0.0
+}

@@ -33,6 +33,17 @@ static func make(new_tip: TipDefinition, hotkey_hint: String = "") -> TipCard:
 	return card
 
 
+## A card for a technique.
+static func make_technique(technique: TechniqueDefinition, hotkey_hint: String = "") -> TipCard:
+	var card := TipCard.new()
+	card.title = technique.display_name
+	card.toggle_mode = true
+	card.custom_minimum_size = Vector2(84.0, 96.0)
+	card.tooltip_text = "%s\n%s%s" % [technique.display_name, technique.description, hotkey_hint]
+	card.set_meta("technique", technique)
+	return card
+
+
 ## A card for a decoration.
 static func make_for(definition: DecorationDefinition) -> TipCard:
 	var card := TipCard.new()

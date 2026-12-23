@@ -20,10 +20,17 @@ var _queue: Array = []
 var _working: bool = false
 
 
-## Queues a picture of every tip.
-func render_tips(tips: Array[TipDefinition]) -> void:
-	for tip in tips:
-		_queue.append([tip, _sample_mesh(tip)])
+## Queues a picture of each tip (or tip and technique together), ahead of
+## everything still waiting if `first`.
+func render_tips(tips: Array[TipDefinition], first: bool = false) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for i in range(tips.size()):
+		var job: Array = [tips[i], _sample_mesh(tips[i])]
+		if first:
+			_queue.insert(mini(i, _queue.size()), job)
+		else:
+			_queue.append(job)
 	_work()
 
 
@@ -112,9 +119,13 @@ func _sample_mesh(tip: TipDefinition) -> ArrayMesh:
 	if (is_stamp and tip.stamp.shows_alone()) or (not is_stamp and tip.click_length > 0.0 and tip.wave_amplitude == 0.0):
 		builder.add_sample(Vector3.ZERO, Vector3.UP, 1.3)
 	elif is_stamp:
-		var row: float = tip.stamp_spacing * RADIUS * 2.0
+		var row: float = maxf(tip.stamp_spacing * 2.0, 4.0) * RADIUS
 		for i in range(13):
 			builder.add_sample(Vector3((float(i) / 12.0 - 0.5) * row, 0.0, 0.0), Vector3.UP, 1.0)
+	elif tip.pattern != null:
+		var length: float = tip.pattern.wave_length * RADIUS * 2.0
+		for i in range(41):
+			builder.add_sample(Vector3((float(i) / 40.0 - 0.5) * length, 0.0, 0.0), Vector3.UP, 1.0)
 	else:
 		var length: float = RADIUS * 5.0
 		for i in range(25):

@@ -30,9 +30,19 @@ enum EndStyle {
 ## Free-form tags for future scoring and filtering, e.g. "border", "floral".
 @export var tags: PackedStringArray = PackedStringArray()
 
+## Which techniques fit (see TechniqueDefinition.families).
+@export var family: StringName = &"round"
+## The technique picked up with this tip when the current one does not fit.
+@export var default_technique: StringName = &""
+## Kept so older cakes still load, but not on the shelf: what these made is
+## now a technique of its own.
+@export var retired: bool = false
+
 @export_group("Shape")
 @export var profile: TipProfile
 @export var behavior: Behavior = Behavior.CONTINUOUS
+## A wandering line, for a CONTINUOUS tip (set by a technique).
+@export var pattern: PathPattern
 ## Used when behavior is STAMP.
 @export var stamp: StampShape
 ## Distance between stamps, in tip radii.
@@ -104,6 +114,11 @@ func shape() -> ProfileShape:
 	return _shape_cache
 
 
+## Uses another tip's cross-section instead of building the same one again.
+func share_shape(tip: TipDefinition) -> void:
+	_shape_cache = tip.shape()
+
+
 func preset_size(index: int) -> float:
 	if size_presets.is_empty():
 		return 0.07
@@ -131,6 +146,8 @@ func validate() -> PackedStringArray:
 		problems.append("%s: needs exactly 3 size presets" % id)
 	if size_names.size() != size_presets.size():
 		problems.append("%s: size_names and size_presets differ in length" % id)
+	if family == &"" or (default_technique == &"" and not retired):
+		problems.append("%s: needs a family and a default technique" % id)
 	if behavior == Behavior.STAMP and stamp == null:
 		problems.append("%s: stamp tip without a stamp shape" % id)
 	if behavior == Behavior.CONTINUOUS and profile == null:

@@ -15,8 +15,8 @@ branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.e
 | --- | --- | --- |
 | 1 | Stable and smooth, fast long strokes | Done |
 | 2 | Look pass and model overhaul | Done |
-| 3 | Tips and techniques as separate choices | Next |
-| 4 | First decorations: pick up, move, rotate, scale | Placing works, moving does not |
+| 3 | Tips and techniques as separate choices | Done |
+| 4 | First decorations: pick up, move, rotate, scale | **Next.** Placing works, moving does not |
 | 5 | Spatula in three stages | Only smoothing exists |
 | 6 | Sound, animation, interface polish, photo mode, save/load | Sound done; the rest partly or not started. Then **checkpoint A: stop** |
 | 7 | Demo slice | Then **checkpoint B: stop** |
@@ -31,10 +31,38 @@ asking), variants by seed, same ids so saves and undo keep working, 60+ fps.
 the brighter light is the default.
 
 **System verdicts:** keep the cake model, undo, camera, turntable,
-interface and decoration system. Refactor piping (a tip still decides the
-technique; split them into two data types) and materials/lighting (drab
-pastels). Build save/load (only `to_dict` / `from_dict` exist), photo mode,
-gallery, spatula stages, snapping and assists, density, three-colour bag.
+interface and decoration system. Piping is refactored (milestone 3) and the
+look is done (milestone 2). Still to build: save/load (only `to_dict` /
+`from_dict` exist), photo mode, gallery, spatula stages.
+
+## Tips and techniques (milestone 3)
+
+![Rings, one click each](models/techniques.jpg)
+
+- **Tip** (`data/tips/`, `TipDefinition`): the opening. It has a `family`
+  and a `default_technique`. **Technique** (`data/techniques/`,
+  `TechniqueDefinition`): what the hand does. It lists the `families` it
+  suits, and is either `native` (the tip as it is), a `stamp`, or a
+  `pattern` (`PathPattern`: zigzag, loops, lattice), plus `overrides` of tip
+  settings. Adding a technique is adding a file.
+- `Content.recipe(tip, technique)` joins the two into an ordinary
+  `TipDefinition`. `StrokeBuilder` sees nothing else.
+- **Old cakes:** a stroke without a technique uses its tip unchanged. Shell,
+  Bead, Rosette Swirl, Twisted Rope and Lace Scallop tips are `retired`:
+  not on the shelf, still in the data because older strokes name them.
+- New per stroke: `technique_id`, `spacing` (1 = normal) and `stripe2` (third
+  colour). They are only written when used.
+- A pattern only uses pressures that can no longer change, so holding still
+  does not swell a zigzag. That is what keeps live piping equal to a rebuild.
+- **Help** (`PipingGuides`, key G): Free; Guided (pulled to the base, under
+  the edge and round the top; a guided ring ends itself when it meets its
+  start); Full ring (one click, animated, spacing nudged so a whole number
+  of shapes fits). Mirrored stamps report `repeats_every() = 2`.
+- Keys: Q / Shift+Q technique, G help, `,` and `.` spacing.
+- Samplers: `--scenario=techniques --tip=open_star,petal [--colours=3]`,
+  `--scenario=rings`, and `--scenario=ring_bench`.
+- Known limits: patterns and wide stamps are laid flat from the drag line, so
+  a wide lattice on a very small tier stands off a little at its ends.
 
 The sections below describe the older milestones A to F, all finished.
 
@@ -479,7 +507,7 @@ How it works:
 
 - Headless tests:
   `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_runner.gd`
-  (about 50 s; start four at once with `-- --share=1/4` to `--share=4/4` and it takes about 13 s)
+  (about 50 s; start several at once, `-- --share=1/6` to `--share=6/6`; every share runs different tests)
 - End-to-end input test (injects real mouse/keyboard events):
   `Godot_v4.7.2-stable_win64_console.exe --path . -- --scenario=input_test`
 - Fast and very long strokes, measured: `... --path . -- --scenario=fast_strokes` (`--part=fast` for the short part)
@@ -531,6 +559,23 @@ Old and new models, both under the new light, alternated, two runs each:
 
 One "after" run had a single 176 ms stall on the empty cake; the other did
 not. Watch for it, but nothing in this batch runs on an empty cake.
+
+### Milestones 2 and 3 (December 2026): measure again
+
+Another copy of the game was running and using most of the graphics card, so
+only the comparison means anything, not the frame rates themselves. Same
+load, one run at a time, old = `63af4ba` (before batch 2):
+
+| Decorated cake, spinning | Old | New |
+| --- | --- | --- |
+| Milestone 2, avg fps | 64.1 / 58.8 | 63.4 / 62.5 |
+| Milestone 3, avg fps | 58.3 / 60.2 | 55.7 |
+| GPU time (milestone 3) | 14.1 / 13.2 ms | 14.2 ms |
+| Triangles | 522,000 | 852,000 |
+
+The ring cake (eight full rings, 1.9 million triangles) ran at 51.5 fps
+under that load. The old build once ran with the card free: 134.9 fps. **To
+do: run `deco_bench`, `ring_bench` and `bench` with nothing else open.**
 
 ### Milestone 1 and the three proof models (December 2026)
 
@@ -701,6 +746,10 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **3. Techniques.** 23 techniques, 18 tips on the shelf (two new: Jumbo Star
+  and Jumbo Round), adjustable spacing, guided piping and one-click full
+  rings, up to three colours in the bag, a technique row on the shelf.
 
 - **2 (batch 2). Every remaining model, and the room.** Fruit with cut
   faces drawn per pixel (`fruit.gdshader`), roses, peonies and tulips built

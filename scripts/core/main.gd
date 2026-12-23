@@ -54,6 +54,7 @@ func _ready() -> void:
 	context.turntable = turntable
 	context.picker = CakePicker.new(camera, turntable.spin_root, collision_root, model)
 	context.tip = Content.tips()[0]
+	context.technique = Content.technique(context.tip.default_technique)
 	context.set_size_index(1)
 
 	tools = ToolController.new()

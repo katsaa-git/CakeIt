@@ -160,6 +160,9 @@ func _build_shelf() -> void:
 	_shelf_panel.anchor_top = 1.0
 	_shelf_panel.anchor_bottom = 1.0
 	_shelf_panel.offset_bottom = -22.0
+	# A little left of the middle, so the turntable ring keeps its corner.
+	_shelf_panel.offset_left = -64.0
+	_shelf_panel.offset_right = -64.0
 	_shelf_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_shelf_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_root.add_child(_shelf_panel)
@@ -172,7 +175,8 @@ func _build_shelf() -> void:
 	thumbnails.name = "Thumbnails"
 	add_child(thumbnails)
 	thumbnails.rendered.connect(pipe.set_thumbnail)
-	thumbnails.render_tips.call_deferred(Content.tips())
+	thumbnails.render_tips.call_deferred(Content.shelf_tips())
+	pipe.thumbnails = thumbnails
 	if tools.tools.has(&"decorate"):
 		var decorate := Shelves.DecorationShelf.new()
 		decorate.setup(context)
@@ -339,7 +343,8 @@ func _build_help() -> void:
 		["A / D  ·  R", "Spin smoothly  ·  auto-spin"],
 		["B  C  F  V  L  T", "Piping, coat, scraper, decorations, lustre dust, tiers"],
 		["1 2 3  ·  [ ]  ·  Ctrl + wheel", "Size presets  ·  fine-tune size"],
-		["Tab", "Next tip"],
+		["Tab  ·  Q", "Next tip  ·  next technique"],
+		["G  ·  ,  .", "Free, guided or full-ring piping  ·  closer or further apart"],
 		["Ctrl+Z  ·  Ctrl+Y", "Undo  ·  redo"],
 		["P  ·  H", "Photo mode  ·  this card"],
 	]
@@ -413,6 +418,9 @@ func _on_tool_changed(tool_id: StringName) -> void:
 	_shelf_panel.offset_right = 0.0
 	_shelf_panel.offset_top = -22.0
 	_shelf_panel.offset_bottom = -22.0
+	# A little left of the middle, so the turntable ring keeps its corner.
+	_shelf_panel.offset_left = -64.0
+	_shelf_panel.offset_right = -64.0
 
 
 func _refresh_undo() -> void:

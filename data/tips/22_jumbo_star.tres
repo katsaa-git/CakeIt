@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="TipDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/tip_definition.gd" id="1_tip"]
+[ext_resource type="Script" path="res://scripts/piping/profiles/star_profile.gd" id="2_profile"]
+
+[sub_resource type="Resource" id="Profile_open_star"]
+script = ExtResource("2_profile")
+points = 8
+depth = 0.3
+ridge_fullness = 2.0
+squash = 0.95
+sides = 48
+
+[resource]
+script = ExtResource("1_tip")
+id = &"jumbo_star"
+display_name = "Jumbo Star"
+description = "A big, wide-open star (like a 1M) for generous swirls, rosettes and fat borders."
+sort_order = 26
+family = &"star"
+default_technique = &"swirl"
+tags = PackedStringArray("border", "rosette", "star")
+profile = SubResource("Profile_open_star")
+lift = 0.55
+end_style = 1
+end_length = 1.45
+dollop_height = 1.4
+dollop_twist = 0.9
+ring_spacing = 0.28
+speed_thinning = 0.12
+dwell_growth = 0.7
+size_names = PackedStringArray("Small", "Medium", "Large")
+size_presets = PackedFloat32Array(0.12, 0.155, 0.19)
+min_size = 0.08
+max_size = 0.24
+wobble = 0.025

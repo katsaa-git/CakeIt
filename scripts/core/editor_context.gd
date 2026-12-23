@@ -7,6 +7,10 @@ extends RefCounted
 
 signal tool_changed(tool_id: StringName)
 signal tip_changed(tip: TipDefinition)
+signal technique_changed(technique: TechniqueDefinition)
+signal spacing_changed(spacing: float)
+## Free, guided or full ring (PipingGuides.Mode).
+signal guide_changed(mode: int)
 signal size_changed(size: float, preset_index: int)
 signal color_changed(color: Color)
 signal decoration_changed(definition: Resource)
@@ -32,6 +36,11 @@ var turntable: Turntable
 
 var tool_id: StringName = &"pipe"
 var tip: TipDefinition
+## What is done with the tip (null for retired tips: just the tip itself).
+var technique: TechniqueDefinition
+## How far apart shells, dots and waves fall: 1 = normal.
+var spacing: float = 1.0
+var guide: int = PipingGuides.Mode.GUIDED
 ## Current tip radius in game units.
 var size: float = 0.06
 ## 0..2 for a named preset, -1 after fine-tuning.
@@ -52,10 +61,14 @@ var shine: float = 0.0
 ## A colour mix picked for decorations (empty = just the one colour).
 var mix := PackedColorArray()
 var mix_name: String = ""
-## Two-tone piping bag and its second colour.
-var two_tone: bool = false
+## Colours in the piping bag (1 to 3), and the second and third.
+var bag_colors: int = 1
+var two_tone: bool:
+	get:
+		return bag_colors >= 2
+var stripe_color_2: Color = Color(0.72, 0.86, 0.78)
 var stripe_color: Color = Color(1.0, 0.97, 0.93)
-## 0: the palette sets the main colour; 1: it sets the stripe.
+## 0: the palette sets the main colour; 1 or 2: the second or third.
 var color_slot: int = 0
 ## Dust brush: size and strength presets (0..2) and whether it brushes off.
 var dust_size_index: int = 1
@@ -74,17 +87,60 @@ func set_tip(new_tip: TipDefinition) -> void:
 	if new_tip == null:
 		return
 	tip = new_tip
+	# Keep the technique if this tip can do it too.
+	var fits: bool = technique != null and technique.suits(tip) and not tip.retired
+	if not fits:
+		technique = Content.technique(tip.default_technique) if not tip.retired else null
 	tip_changed.emit(tip)
+	if not fits:
+		technique_changed.emit(technique)
 	# Keep the same named size (Small/Medium/Large) on the new tip.
 	set_size_index(size_index if size_index >= 0 else 1)
 
 
 func cycle_tip(step: int) -> void:
-	var tips: Array[TipDefinition] = Content.tips()
+	var tips: Array[TipDefinition] = Content.shelf_tips()
 	if tips.is_empty():
 		return
 	var index: int = tips.find(tip)
 	set_tip(tips[posmod(index + step, tips.size())])
+
+
+func set_technique(new_technique: TechniqueDefinition) -> void:
+	if new_technique == null or not new_technique.suits(tip) or tip.retired:
+		return
+	technique = new_technique
+	technique_changed.emit(technique)
+
+
+func cycle_technique(step: int) -> void:
+	var fitting: Array[TechniqueDefinition] = Content.techniques_for(tip)
+	if not fitting.is_empty() and not tip.retired:
+		set_technique(fitting[posmod(fitting.find(technique) + step, fitting.size())])
+
+
+func technique_id() -> StringName:
+	return technique.id if technique != null else &""
+
+
+## The tip and technique put together: what the bag actually pipes.
+func recipe() -> TipDefinition:
+	return Content.recipe(tip.id, technique_id()) if tip != null else null
+
+
+## True if spacing means anything for the current choice.
+func has_spacing() -> bool:
+	return technique.has_spacing(tip) if technique != null else tip != null and tip.stamp != null
+
+
+func set_spacing(value: float) -> void:
+	spacing = snappedf(clampf(value, 0.6, 2.0), 0.01)
+	spacing_changed.emit(spacing)
+
+
+func set_guide(mode: int) -> void:
+	guide = posmod(mode, PipingGuides.MODE_NAMES.size())
+	guide_changed.emit(guide)
 
 
 func set_size_index(index: int) -> void:
@@ -114,6 +170,10 @@ func set_color(new_color: Color, new_shine: float = 0.0) -> void:
 		stripe_color = Color(new_color, 1.0)
 		stripe_changed.emit(two_tone, stripe_color)
 		return
+	if color_slot == 2 and tool_id == &"pipe":
+		stripe_color_2 = Color(new_color, 1.0)
+		stripe_changed.emit(two_tone, stripe_color)
+		return
 	color = Color(new_color, 1.0)
 	shine = clampf(new_shine, 0.0, 1.0)
 	if not mix.is_empty():
@@ -135,15 +195,24 @@ func stripe() -> Color:
 	return stripe_color if two_tone else Color(0.0, 0.0, 0.0, 0.0)
 
 
+## The third colour, the same way.
+func stripe2() -> Color:
+	return stripe_color_2 if bag_colors >= 3 else Color(0.0, 0.0, 0.0, 0.0)
+
+
 func set_two_tone(on: bool) -> void:
-	two_tone = on
-	if not on and color_slot == 1:
+	set_bag_colors(2 if on else 1)
+
+
+func set_bag_colors(count: int) -> void:
+	bag_colors = clampi(count, 1, 3)
+	if color_slot >= bag_colors:
 		set_color_slot(0)
 	stripe_changed.emit(two_tone, stripe_color)
 
 
 func set_color_slot(slot: int) -> void:
-	color_slot = clampi(slot, 0, 1)
+	color_slot = clampi(slot, 0, 2)
 	color_slot_changed.emit(color_slot)
 
 

@@ -72,6 +72,18 @@ func _run() -> void:
 			_build_weave(context)
 		"tips":
 			_build_tip_sampler(context)
+		"rings":
+			_build_ring_cake(context)
+		"ring_bench":
+			_build_ring_cake(context)
+			await _wait_for_cake(context)
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			Engine.max_fps = 0
+			context.turntable.auto_spin = true
+			await _measure(context, 1.0, func(_t: float) -> void: pass)
+			print("BENCH ring cake, spinning: %s" % _describe(await _measure(context, 5.0, func(_t: float) -> void: pass)))
+		"techniques":
+			_build_technique_sampler(context)
 		"decorations":
 			_build_decorated(context)
 		"deco_bench":
@@ -567,6 +579,7 @@ func _input_test(context: EditorContext) -> void:
 	await _input_test_tools(context)
 	await _input_test_decorations(context)
 	await _input_test_e2(context)
+	await _input_test_techniques(context)
 	await _input_test_sound(context)
 	print("INPUT_TEST %s (%d failures)" % ["PASSED" if _input_failures == 0 else "FAILED", _input_failures])
 
@@ -1068,6 +1081,103 @@ func _build_tip_sampler(context: EditorContext) -> void:
 		_add(context, DemoCake.top_ring(model, tier, tier.radius - 0.07, &"rope", 0, Color(0.74, 0.8, 0.95), 1.03))
 
 
+## Two tiers dressed only with full rings, as one click each would make them.
+func _build_ring_cake(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	context.commands.run(TierCommands.ResizeTier.new(model, model.tiers[0].id, 1.5, 1.15))
+	var upper := TierData.new()
+	upper.id = model.new_id()
+	upper.radius = 0.95
+	upper.height = 1.0
+	context.commands.run(TierCommands.AddTier.new(upper, 1))
+	var cream := Color(1.0, 0.97, 0.92)
+	var pink := Color(0.96, 0.7, 0.77)
+	var sage := Color(0.75, 0.86, 0.76)
+	context.commands.run(TierCommands.CoatTier.new(model, model.tiers[0].id, Color(0.99, 0.9, 0.9), true, 0.9, false))
+	context.commands.run(TierCommands.CoatTier.new(model, model.tiers[1].id, Color(1.0, 0.96, 0.9), true, 0.9, false))
+	# Tier, tip, technique, size, which line (or a height), colours.
+	var plan: Array = [
+		[0, &"open_star", &"shell", 2, 0, [cream]],
+		[0, &"round", &"scallop", 1, 1, [cream]],
+		[0, &"open_star", &"reverse_shell", 1, 2, [pink, cream]],
+		[0, &"writing", &"lattice", 2, 0.5, [pink]],
+		[1, &"round", &"pearl_border", 1, 0, [cream]],
+		[1, &"open_star", &"rope", 0, 1, [pink, cream, sage]],
+		[1, &"petal", &"petal_flower", 1, 0.45, [pink, cream]],
+		[1, &"jumbo_star", &"swirl", 0, 2, [cream, pink]],
+	]
+	for entry: Array in plan:
+		var tier: TierData = model.tiers[entry[0]]
+		var tip: TipDefinition = Content.tip(entry[1])
+		var recipe: TipDefinition = Content.recipe(entry[1], entry[2])
+		var size: float = tip.preset_size(entry[3])
+		var line: PipingGuides.Line
+		if entry[4] is int:
+			line = PipingGuides.lines_for(tier, recipe, size, 1.0)[entry[4]]
+		else:
+			line = PipingGuides.lines_for(tier, recipe, size, 1.0)[0]
+			line.height = tier.height * float(entry[4])
+		var ring: Dictionary = PipingGuides.ring(line, -PI * 0.5, 1.0, recipe, size, 1.0)
+		var stroke := StrokeData.new()
+		stroke.id = model.new_id()
+		stroke.tier_id = tier.id
+		stroke.tip_id = tip.id
+		stroke.technique_id = entry[2]
+		stroke.spacing = ring["spacing"]
+		stroke.radius = size
+		stroke.rng_seed = stroke.id * 7919
+		var colors: Array = entry[5]
+		stroke.color = colors[0]
+		if colors.size() > 1:
+			stroke.stripe = colors[1]
+		if colors.size() > 2:
+			stroke.stripe2 = colors[2]
+		for i in range(ring["points"].size()):
+			stroke.add_sample(ring["points"][i], ring["normals"][i], 1.0)
+		_add(context, stroke)
+
+
+## Every technique one tip can do (`--tip=open_star`), in rows on a big flat
+## tier: a line of it, and a single click beside it.
+func _build_technique_sampler(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tier: TierData = model.tiers[0]
+	context.commands.run(TierCommands.ResizeTier.new(model, tier.id, 2.0, 0.5))
+	tier = model.tiers[0]
+	var pairs: Array = []
+	for name in String(args.get("tip", "open_star")).split(","):
+		for technique in Content.techniques_for(Content.tip(StringName(name))):
+			pairs.append([Content.tip(StringName(name)), technique])
+	var colors: Array[Color] = [Color(0.97, 0.72, 0.78), Color(0.72, 0.86, 0.78), Color(0.99, 0.84, 0.62), Color(0.74, 0.8, 0.95), Color(0.85, 0.74, 0.93)]
+	var rows: int = ceili(float(pairs.size()) / 2.0)
+	for i in range(pairs.size()):
+		var tip: TipDefinition = pairs[i][0]
+		var technique: TechniqueDefinition = pairs[i][1]
+		var column: float = -1.0 if i < rows else 1.0
+		var z: float = -1.3 + float(i % rows) * 2.6 / float(maxi(rows - 1, 1))
+		print("TECHNIQUE row %d %s: %s" % [i % rows + 1, "left" if column < 0.0 else "right", technique.id])
+		for click: bool in [false, true]:
+			var stroke := StrokeData.new()
+			stroke.id = model.new_id()
+			stroke.tier_id = tier.id
+			stroke.tip_id = tip.id
+			stroke.technique_id = technique.id
+			stroke.radius = tip.preset_size(1) * float(args.get("scale", "1.0"))
+			stroke.color = colors[i % colors.size()]
+			stroke.rng_seed = stroke.id * 7919
+			if args.get("colours", "1") == "3":
+				stroke.stripe = Color(1.0, 0.97, 0.93)
+				stroke.stripe2 = colors[(i + 2) % colors.size()]
+			if click:
+				stroke.forward = Vector3.RIGHT
+				stroke.add_sample(Vector3(0.0 + column * 0.17, tier.height, z), Vector3.UP, 1.1)
+			else:
+				for k in range(61):
+					var x: float = lerpf(0.42, 1.35, float(k) / 60.0) * column
+					stroke.add_sample(Vector3(x if column > 0.0 else -1.77 - x, tier.height, z), Vector3.UP, 1.0)
+			_add(context, stroke)
+
+
 ## A two-tier cake wearing every kind of decoration: a chocolate drip, candles
 ## and a sign on top, roses, daisies and berries between the tiers, a pearl
 ## string, fondant shapes and dragees on the sides, sprinkles and curls.
@@ -1256,6 +1366,89 @@ func _input_test_e2(context: EditorContext) -> void:
 	await _drag(line)
 	_expect(model.strokes.size() == strokes + 1 and model.strokes[model.strokes.size() - 1].stripe.a > 0.0, "a two-tone bag pipes a striped line")
 	context.set_two_tone(false)
+
+
+## Techniques: choosing one, guided piping, a full ring from one click.
+func _input_test_techniques(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tier: TierData = model.tiers[model.tiers.size() - 1]
+	var to_window: Transform2D = get_viewport().get_final_transform()
+	context.turntable.stop()
+	_send_key(KEY_B, false)
+	await get_tree().process_frame
+	context.set_tip(Content.tip(&"open_star"))
+	context.set_technique(Content.technique(&"line"))
+	_send_key(KEY_Q, false)
+	await get_tree().process_frame
+	_expect(context.technique.id == &"bead", "Q goes to the next technique (%s)" % context.technique_id())
+	var hud: Hud = main.get("hud")
+	var shelf: Shelves.PipeShelf = (hud.get("_shelves") as Dictionary)[&"pipe"]
+	var card: TipCard = (shelf.get("_technique_cards") as Dictionary)[&"shell"]
+	_expect(card.is_visible_in_tree(), "the shell technique is on the shelf")
+	await _click(to_window * card.get_global_rect().get_center())
+	_expect(context.technique.id == &"shell", "clicking its card picks it")
+	var dial: Control = hud.get_node("Root/TurntableDial")
+	_expect(not (hud.get("_shelf_panel") as Control).get_global_rect().intersects(dial.get_global_rect()), "the shelf leaves room for the turntable ring")
+	context.set_tip(Content.tip(&"round"))
+	_expect(context.technique.id == &"shell", "a tip that can do it keeps the technique")
+	context.set_tip(Content.tip(&"leaf"))
+	_expect(context.technique.id == &"leaf", "a tip that cannot brings its own")
+	context.set_tip(Content.tip(&"open_star"))
+	context.set_technique(Content.technique(&"shell"))
+	context.set_size_index(0)
+	# Guided: a wobbly line near the top edge comes out level.
+	context.set_guide(PipingGuides.Mode.GUIDED)
+	var goal: PipingGuides.Line = PipingGuides.lines_for(tier, context.recipe(), context.size, context.spacing)[1]
+	var path: Array[Vector2] = []
+	for i in range(30):
+		path.append(_front_of(context, tier, (goal.height + sin(float(i) * 0.7) * 0.02) / tier.height, -0.3 + float(i) * 0.02))
+	var before: int = model.strokes.size()
+	await _drag(path)
+	_expect(model.strokes.size() == before + 1, "a guided line is one stroke")
+	if model.strokes.size() > before:
+		var stroke: StrokeData = model.strokes[model.strokes.size() - 1]
+		var low: float = INF
+		var high: float = -INF
+		for p in stroke.points:
+			low = minf(low, p.y)
+			high = maxf(high, p.y)
+		_expect(high - low < 0.002, "guided piping holds the edge (height varies %.4f)" % (high - low))
+		_expect(stroke.technique_id == &"shell" and stroke.tip_id == &"open_star", "the stroke remembers tip and technique")
+	# Full ring: one click, the whole circle, one undo.
+	context.set_guide(PipingGuides.Mode.RING)
+	before = model.strokes.size()
+	var undo_before: int = context.commands.undo_count()
+	await _click(_front_of(context, tier, 0.45))
+	_expect(model.strokes.size() == before, "the ring is piped, not just dropped in")
+	for i in range(600):
+		await get_tree().process_frame
+		if model.strokes.size() > before:
+			break
+	_expect(model.strokes.size() == before + 1 and context.commands.undo_count() == undo_before + 1, "one click makes one ring")
+	if model.strokes.size() > before:
+		var ring: StrokeData = model.strokes[model.strokes.size() - 1]
+		_expect(ring.length() > TAU * tier.radius * 0.93, "it goes all the way round (%.1f of %.1f)" % [ring.length(), TAU * tier.radius])
+	_send_key(KEY_Z, true)
+	await get_tree().process_frame
+	_expect(model.strokes.size() == before, "undo takes the whole ring off")
+	# Undo half way through a ring takes off that ring, nothing else.
+	await _click(_front_of(context, tier, 0.45))
+	for i in range(8):
+		await get_tree().process_frame
+	_send_key(KEY_Z, true)
+	for i in range(4):
+		await get_tree().process_frame
+	_expect(model.strokes.size() == before, "undo during a ring takes off just that ring")
+	# Three colours in the bag.
+	context.set_bag_colors(3)
+	await _click(_front_of(context, tier, 0.45))
+	for i in range(600):
+		await get_tree().process_frame
+		if model.strokes.size() > before:
+			break
+	_expect(model.strokes[model.strokes.size() - 1].stripe2.a > 0.0, "a three-colour bag pipes three colours")
+	context.set_bag_colors(1)
+	context.set_guide(PipingGuides.Mode.GUIDED)
 
 
 ## Juice caught mid-air: a sugar puff where a coat lands, the sparkle of a

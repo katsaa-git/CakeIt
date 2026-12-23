@@ -17,6 +17,10 @@ var spacing: float = 0.1
 var color := Color.WHITE
 ## Second colour of a two-tone bag (alpha 0 = none).
 var stripe := Color(0.0, 0.0, 0.0, 0.0)
+## Third colour of a three-colour bag (alpha 0 = none).
+var stripe2 := Color(0.0, 0.0, 0.0, 0.0)
+## Which stamp of the stroke this is, from 0.
+var index: int = 0
 var shape: ProfileShape
 var tip: TipDefinition
 var rng: RandomNumberGenerator
@@ -29,4 +33,4 @@ func side() -> Vector3:
 ## Vertex colours for `profile` in this stamp's colour (and stripe, if the
 ## bag is two-tone).
 func colors_for(profile: ProfileShape, groove_darkening: float = 0.22) -> PackedColorArray:
-	return TubeBuilder.bag_colors(profile, color, stripe, groove_darkening)
+	return TubeBuilder.bag_colors(profile, color, stripe, groove_darkening, stripe2)

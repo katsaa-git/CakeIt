@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/shell_stamp.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+length = 2.1
+height = 0.95
+head_at = 0.42
+twist = 0.0
+
+[resource]
+script = ExtResource("1_technique")
+id = &"bead"
+display_name = "Bead"
+description = "Squeeze, then pull: a string of beads, each tucking its tail under the next."
+sort_order = 20
+tags = PackedStringArray("border", "bead")
+families = PackedStringArray("round", "star")
+stamp = SubResource("Shape")
+stamp_spacing = 1.45
+overrides = {
+"dwell_growth": 0.5
+}

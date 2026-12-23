@@ -11,6 +11,9 @@ extends DecoratingTool
 ##    slow frame) still pipes one smooth, unbroken line round the curve;
 ##  - sliding off the cake or jumping to another tier ends the stroke and
 ##    starts a new one, so nothing ever stretches across thin air.
+##  - with guided piping the bag is gently pulled onto a tier's natural border
+##    lines and a ring closes itself when it meets its start; with full rings
+##    one click pipes the whole circle (see PipingGuides).
 ## Works while the turntable spins: hold the mouse still on the side and the
 ## line wraps around the cake.
 
@@ -43,6 +46,9 @@ const MAX_JUMP: float = 3.0
 const MIN_JUMP: float = 0.2
 const MAX_SPLITS: int = 5
 
+## A full ring is piped in about this many seconds, a little longer for big ones.
+const RING_TIME: float = 1.1
+
 var bag: PipingBag
 var preview: CursorPreview
 
@@ -66,6 +72,21 @@ var _button_held: bool = false
 var _flow: float = 0.0
 var _lean := Vector3.ZERO
 var _last_hit_world := Vector3.ZERO
+## The border line being piped along (guided), or null.
+var _line: PipingGuides.Line
+var _guide_ring: GuideRing
+## How far round the cake this stroke has gone along its line (radians).
+var _swept: float = 0.0
+## A ring just closed: wait for the button to be let go.
+var _closed: bool = false
+## A full ring being piped by itself: its samples, and how far along it is.
+var _ring: Dictionary = {}
+var _ring_time: float = 0.0
+var _ring_fed: int = 0
+## What the stroke was started with, whatever is picked meanwhile.
+var _stroke_tip: StringName = &""
+var _stroke_technique: StringName = &""
+var _stroke_size_index: int = 1
 
 
 func _init() -> void:
@@ -78,6 +99,10 @@ func setup(new_context: EditorContext) -> void:
 	add_child(bag)
 	preview = CursorPreview.new()
 	add_child(preview)
+	_guide_ring = GuideRing.new()
+	add_child(_guide_ring)
+	context.technique_changed.connect(func(_technique: TechniqueDefinition) -> void: _refresh_looks())
+	context.spacing_changed.connect(func(_spacing: float) -> void: _refresh_looks())
 	context.tip_changed.connect(func(_tip: TipDefinition) -> void: _refresh_looks())
 	context.size_changed.connect(func(_size: float, _index: int) -> void: _refresh_looks())
 	context.color_changed.connect(func(_color: Color) -> void: _refresh_looks())
@@ -89,7 +114,8 @@ func activate() -> void:
 
 
 func deactivate() -> void:
-	release()
+	finish_now()
+	_guide_ring.visible = false
 	bag.set_shown(false)
 	preview.visible = false
 
@@ -103,16 +129,25 @@ func hides_cursor() -> bool:
 
 
 func press(hit: CakePicker.Hit, screen_position: Vector2) -> bool:
+	if not _ring.is_empty():
+		return true
 	_button_held = true
+	_closed = false
 	_jump_pointer(screen_position)
 	if hit == null:
 		return false
-	_begin(hit)
+	if context.guide == PipingGuides.Mode.RING and _begin_ring(hit):
+		return true
+	_begin(_guided(hit))
 	return true
 
 
 func release() -> void:
 	_button_held = false
+	_closed = false
+	if not _ring.is_empty():
+		# A ring finishes by itself.
+		return
 	if _builder != null:
 		# Pipe the last little way to where the button was let go.
 		_follow(0.0, _screen_goal, true)
@@ -120,13 +155,25 @@ func release() -> void:
 	_finish()
 
 
+func finish_now() -> void:
+	if not _ring.is_empty():
+		_feed_ring(1.0)
+		_ring = {}
+		_finish()
+	release()
+
+
 func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void:
+	if not _ring.is_empty():
+		_update_ring(delta)
+		return
 	if _builder != null:
 		_follow(delta, screen_position)
-	elif _button_held and hit != null:
+	elif _button_held and hit != null and not _closed and context.guide != PipingGuides.Mode.RING:
 		# Came back onto the cake with the button still down.
 		_jump_pointer(screen_position)
-		_begin(hit)
+		_begin(_guided(hit))
+	hit = _show_guide(hit)
 
 	if hit != null:
 		# Lean the bag back against the direction of travel, like a real hand.
@@ -152,21 +199,109 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 	flow_changed.emit(_flow)
 
 
+## `hit` pulled onto a border line, if guided piping is on and one is near.
+func _guided(hit: CakePicker.Hit) -> CakePicker.Hit:
+	if hit == null or context.guide != PipingGuides.Mode.GUIDED:
+		_line = null
+		return hit
+	_line = PipingGuides.find(hit, context.model, context.recipe(), context.size, context.spacing, _line if _builder != null else null)
+	return PipingGuides.moved_to(hit, _line, context.model, context.turntable.spin_root) if _line != null else hit
+
+
+## The line a full ring from `hit` would follow (null: too near the middle).
+func _ring_line(hit: CakePicker.Hit) -> PipingGuides.Line:
+	var recipe: TipDefinition = context.recipe()
+	var line: PipingGuides.Line = PipingGuides.find(hit, context.model, recipe, context.size, context.spacing)
+	if line == null:
+		line = PipingGuides.line_through(hit, context.model, PipingGuides.half_width(recipe, context.size, context.spacing))
+	return line
+
+
+## Shows the line the bag is drawn to, and returns where the bag really is.
+func _show_guide(hit: CakePicker.Hit) -> CakePicker.Hit:
+	var line: PipingGuides.Line = null
+	if hit != null and context.guide == PipingGuides.Mode.RING and _builder == null:
+		line = _ring_line(hit)
+		if line != null:
+			hit = PipingGuides.moved_to(hit, line, context.model, context.turntable.spin_root)
+	elif hit != null:
+		hit = _guided(hit)
+		line = _line
+	_guide_ring.show_line(line, context.model.tier_base_y(line.tier_id) if line != null else 0.0, context.turntable.spin_root)
+	return hit
+
+
+## Starts piping a whole ring. False if there is no ring to be made here.
+func _begin_ring(hit: CakePicker.Hit) -> bool:
+	var line: PipingGuides.Line = _ring_line(hit)
+	if line == null:
+		return false
+	var start: CakePicker.Hit = PipingGuides.moved_to(hit, line, context.model, context.turntable.spin_root)
+	var angle: float = atan2(hit.cake_position.z, hit.cake_position.x)
+	# Set off toward the right of the screen.
+	var right: Vector3 = context.turntable.spin_root.global_basis.inverse() * context.camera.global_basis.x
+	var way: float = 1.0 if right.dot(Vector3(-sin(angle), 0.0, cos(angle))) >= 0.0 else -1.0
+	var ring: Dictionary = PipingGuides.ring(line, angle, way, context.recipe(), context.size, context.spacing)
+	_begin(start, ring["spacing"], 1.0)
+	if _builder == null:
+		return false
+	_ring = ring
+	_ring_time = 0.0
+	_ring_fed = 1
+	return true
+
+
+func _update_ring(delta: float) -> void:
+	var length: float = float((_ring["points"] as PackedVector3Array).size()) * context.size * 0.25
+	_ring_time += delta / (RING_TIME * clampf(length / 9.0, 0.7, 1.4))
+	# Ease in and out, like a practised hand.
+	_feed_ring(smoothstep(-0.12, 1.05, _ring_time))
+	_live.refresh()
+	var at: int = _ring_fed - 1
+	var root: Transform3D = context.turntable.spin_root.global_transform
+	var point: Vector3 = root * ((_ring["points"] as PackedVector3Array)[at] + Vector3(0.0, _tier_base, 0.0))
+	var normal: Vector3 = root.basis * (_ring["normals"] as PackedVector3Array)[at]
+	bag.aim(point, normal, context.camera, context.size, Vector3.ZERO)
+	bag.set_shown(true)
+	bag.set_flow(1.0)
+	flow_changed.emit(0.8)
+	preview.visible = false
+	if _ring_time >= 1.0:
+		finish_now()
+		_guide_ring.visible = false
+
+
+## Pipes the ring up to `amount` of the way (0..1).
+func _feed_ring(amount: float) -> void:
+	var points: PackedVector3Array = _ring["points"]
+	var normals: PackedVector3Array = _ring["normals"]
+	var until: int = clampi(ceili(amount * float(points.size())), _ring_fed, points.size())
+	while _ring_fed < until:
+		_builder.add_sample(points[_ring_fed], normals[_ring_fed], 1.0)
+		_ring_fed += 1
+
+
 func _refresh_looks() -> void:
 	if context.tip == null:
 		return
 	bag.set_tip(context.tip, context.size)
 	bag.set_color(context.color, context.stripe())
-	preview.configure(context.tip, context.size, context.color, context.stripe())
+	preview.configure(context.recipe(), context.size, context.color, context.stripe(), context.stripe2(), context.spacing)
 
 
-func _begin(hit: CakePicker.Hit) -> void:
+## `spacing` and `pressure` are given for full rings, which are perfectly even.
+func _begin(hit: CakePicker.Hit, spacing: float = -1.0, pressure: float = -1.0) -> void:
 	_tier_id = hit.tier_id
 	_tier_base = context.model.tier_base_y(_tier_id)
 	var view: TierView = context.view.view_for(_tier_id)
 	if view == null:
 		return
-	_builder = StrokeBuilder.new(context.tip, context.size, context.color, randi(), context.stripe(), context.shine)
+	_builder = StrokeBuilder.new(context.recipe(), context.size, context.color, randi(), context.stripe(), context.shine, false, context.stripe2())
+	_builder.spacing_scale = spacing if spacing > 0.0 else context.spacing
+	_stroke_tip = context.tip.id
+	_stroke_technique = context.technique_id()
+	_stroke_size_index = context.size_index
+	_swept = 0.0
 	# For a single-click stamp, face the shell or leaf toward the camera's right.
 	var right: Vector3 = context.camera.global_basis.x
 	_builder.fallback_forward = context.picker.spin_root.global_basis.inverse() * right
@@ -180,7 +315,7 @@ func _begin(hit: CakePicker.Hit) -> void:
 	_path_point = hit.local_position
 	_last_sample = _path_point
 	_last_normal = hit.cake_normal
-	_builder.add_sample(_path_point, hit.cake_normal, _pressure())
+	_builder.add_sample(_path_point, hit.cake_normal, pressure if pressure > 0.0 else _pressure())
 	_live.refresh()
 	bag.set_squeeze(1.0)
 	bag.pulse(1.0)
@@ -239,12 +374,16 @@ func _follow(delta: float, screen_position: Vector2, catch_up: bool = false) -> 
 ## last step and this one (a steep view, an edge), the way is halved until it
 ## is either close enough or clearly a gap.
 func _step_to(dt: float, screen_point: Vector2, spin: float, splits: int) -> void:
-	var hit: CakePicker.Hit = context.picker.pick(screen_point, [], spin)
+	if _closed:
+		return
+	var held: PipingGuides.Line = _line
+	var hit: CakePicker.Hit = _guided(context.picker.pick(screen_point, [], spin))
 	if hit != null and _builder != null:
 		var limit: float = maxf(context.size * MAX_JUMP, MIN_JUMP)
 		var point: Vector3 = hit.cake_position - Vector3(0.0, _tier_base, 0.0)
 		if point.distance_to(_path_point) > limit:
 			if splits < MAX_SPLITS:
+				_line = held
 				var half: Vector2 = (_screen + screen_point) * 0.5
 				var half_spin: float = (_spin + spin) * 0.5
 				_step_to(dt * 0.5, half, half_spin, splits + 1)
@@ -273,6 +412,8 @@ func _continue(delta: float, hit: CakePicker.Hit) -> void:
 		return
 	var point: Vector3 = hit.cake_position - Vector3(0.0, _tier_base, 0.0)
 	var moved: float = point.distance_to(_path_point)
+	if _line != null and _close_ring(_path_point, point):
+		return
 	_path_point = point
 	if delta > 0.0:
 		_speed = lerpf(_speed, moved / delta, 1.0 - exp(-delta / 0.08))
@@ -289,10 +430,26 @@ func _continue(delta: float, hit: CakePicker.Hit) -> void:
 		_builder.set_open_pressure(_pressure())
 
 
+## Keeps count of how far round a guided line has gone. Once it is back where
+## it began it ends there by itself, so nothing is piped over the start.
+func _close_ring(from: Vector3, to: Vector3) -> bool:
+	_swept += wrapf(atan2(to.z, to.x) - atan2(from.z, from.x), -PI, PI)
+	var recipe: TipDefinition = _builder.tip
+	var gap: float = context.size * 0.2
+	if recipe.behavior == TipDefinition.Behavior.STAMP:
+		gap = recipe.stamp_spacing * _builder.radius * _builder.spacing_scale * 0.6
+	if absf(_swept) < TAU - gap / _line.radius:
+		return false
+	_closed = true
+	_finish()
+	context.toast("Full circle!")
+	return true
+
+
 func _update_dwell(delta: float, still: bool) -> void:
 	if still:
 		_dwell_time += delta
-		var growth: float = context.tip.dwell_growth if context.tip != null else 0.0
+		var growth: float = _builder.tip.dwell_growth if _builder != null else 0.0
 		_dwell_extra = maxf(_dwell_extra, growth * (1.0 - exp(-maxf(_dwell_time - 0.12, 0.0) / 0.9)))
 	else:
 		_dwell_time = 0.0
@@ -303,9 +460,9 @@ func _update_dwell(delta: float, still: bool) -> void:
 func _pressure() -> float:
 	var pop: float = 1.0 + (POP_START - 1.0) * exp(-_press_time * POP_DECAY) * cos(_press_time * POP_FREQUENCY)
 	var thinning: float = 0.0
-	if context.tip != null:
+	if _builder != null:
 		var relative_speed: float = _speed / maxf(context.size * 25.0, 0.001)
-		thinning = context.tip.speed_thinning * smoothstep(0.3, 2.0, relative_speed)
+		thinning = _builder.tip.speed_thinning * smoothstep(0.3, 2.0, relative_speed)
 	return pop * (1.0 - thinning) * (1.0 + _dwell_extra)
 
 
@@ -325,11 +482,14 @@ func _finish() -> void:
 	var stroke := StrokeData.new()
 	stroke.id = context.model.new_id()
 	stroke.tier_id = _tier_id
-	stroke.tip_id = context.tip.id
-	stroke.size_index = context.size_index
+	stroke.tip_id = _stroke_tip
+	stroke.technique_id = _stroke_technique
+	stroke.spacing = builder.spacing_scale
+	stroke.size_index = _stroke_size_index
 	stroke.radius = builder.radius
 	stroke.color = builder.color
 	stroke.stripe = builder.stripe
+	stroke.stripe2 = builder.stripe2
 	stroke.shine = builder.shine
 	stroke.rng_seed = builder.rng_seed
 	stroke.forward = builder.fallback_forward

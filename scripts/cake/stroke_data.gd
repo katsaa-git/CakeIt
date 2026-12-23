@@ -10,12 +10,18 @@ extends RefCounted
 var id: int = 0
 var tier_id: int = 0
 var tip_id: StringName = &"round"
+## What was done with the tip (empty in older cakes: just the tip itself).
+var technique_id: StringName = &""
+## How far apart the shapes are: 1 = normal, less is tighter.
+var spacing: float = 1.0
 ## Which named size preset was used (0, 1, 2), or -1 for a fine-tuned size.
 var size_index: int = 1
 var radius: float = 0.07
 var color: Color = Color(1.0, 0.96, 0.92)
 ## Second colour of a two-tone bag (alpha 0 = a plain bag).
 var stripe := Color(0.0, 0.0, 0.0, 0.0)
+## Third colour of a three-colour bag (alpha 0 = none).
+var stripe2 := Color(0.0, 0.0, 0.0, 0.0)
 ## 0 = plain buttercream, 1 = metallic paint (see Finish).
 var shine: float = 0.0
 var rng_seed: int = 0
@@ -42,6 +48,9 @@ func duplicate_data() -> StrokeData:
 	copy.id = id
 	copy.tier_id = tier_id
 	copy.tip_id = tip_id
+	copy.technique_id = technique_id
+	copy.spacing = spacing
+	copy.stripe2 = stripe2
 	copy.size_index = size_index
 	copy.radius = radius
 	copy.color = color
@@ -80,6 +89,12 @@ func to_dict() -> Dictionary:
 		data["forward"] = SaveMath.pack_vec3(PackedVector3Array([forward]), 0.001)
 	if stripe.a > 0.0:
 		data["stripe"] = stripe.to_html(false)
+	if stripe2.a > 0.0:
+		data["stripe2"] = stripe2.to_html(false)
+	if technique_id != &"":
+		data["technique"] = String(technique_id)
+	if spacing != 1.0:
+		data["spacing"] = snappedf(spacing, 0.00001)
 	if shine > 0.0:
 		data["shine"] = snappedf(shine, 0.01)
 	return data
@@ -102,6 +117,10 @@ static func from_dict(data: Dictionary) -> StrokeData:
 		stroke.forward = forward[0]
 	if data.has("stripe"):
 		stroke.stripe = Color.from_string(String(data["stripe"]), Color.WHITE)
+	if data.has("stripe2"):
+		stroke.stripe2 = Color.from_string(String(data["stripe2"]), Color.WHITE)
+	stroke.technique_id = StringName(data.get("technique", ""))
+	stroke.spacing = clampf(float(data.get("spacing", 1.0)), 0.3, 4.0)
 	stroke.shine = clampf(float(data.get("shine", 0.0)), 0.0, 1.0)
 	# Repair mismatched arrays from a hand-edited or damaged file.
 	var count: int = mini(stroke.points.size(), stroke.normals.size())

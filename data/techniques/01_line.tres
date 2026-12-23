@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+
+[resource]
+script = ExtResource("1_technique")
+id = &"line"
+display_name = "Line"
+description = "A smooth line that follows your hand. Hold still and it swells; click for a single dot or kiss."
+sort_order = 10
+tags = PackedStringArray("line", "border")
+families = PackedStringArray("round", "star", "multi")
+native = true

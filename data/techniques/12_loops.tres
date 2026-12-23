@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/path_pattern.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+kind = 1
+amplitude = 1.5
+wave_length = 2.5
+swing = 1.5
+rise = 0.5
+line_size = 0.75
+click_waves = 1.6
+
+[resource]
+script = ExtResource("1_technique")
+id = &"loops"
+display_name = "Loops"
+description = "Round and round as you go: a row of overlapping loops."
+sort_order = 42
+tags = PackedStringArray("border", "loop", "lace")
+families = PackedStringArray("round", "star")
+pattern = SubResource("Shape")
+overrides = {
+"speed_thinning": 0.0
+}

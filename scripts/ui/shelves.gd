@@ -40,7 +40,7 @@ static func hint(text: String) -> Label:
 	return label
 
 
-## Piping: tips, size presets and fine size.
+## Piping: the tip, the technique, the bag's colours, size, spacing and help.
 class PipeShelf extends HBoxContainer:
 	var context: EditorContext
 	var _cards: Dictionary = {}
@@ -49,24 +49,39 @@ class PipeShelf extends HBoxContainer:
 	var _size_label: Label
 	var _updating: bool = false
 	var _strip: CardStrip
-	var _two_tone: Button
-	var _main_slot: SwatchButton
-	var _stripe_slot: SwatchButton
+	var _bag_buttons: Array[Button] = []
+	var _slots: Array[SwatchButton] = []
+	## The technique cards, and pictures of them by tip and technique.
+	var thumbnails: ThumbnailRenderer:
+		set(value):
+			thumbnails = value
+			_refresh_techniques()
+	var _technique_strip: CardStrip
+	var _technique_cards: Dictionary = {}
+	var _pictures: Dictionary = {}
+	var _asked: Dictionary = {}
+	var _spacing: HSlider
+	var _spacing_label: Label
+	var _guide_buttons: Array[Button] = []
 
 	func setup(new_context: EditorContext) -> void:
 		context = new_context
 		add_theme_constant_override("separation", 14)
 		# The tips, a page at a time (arrows, the wheel, or Tab for the next tip).
-		_strip = CardStrip.new(10)
-		add_child(_strip)
+		_strip = CardStrip.new(4)
+		var tip_box := Shelves.section("Tip")
+		tip_box.add_child(_strip)
+		add_child(tip_box)
 		var group := ButtonGroup.new()
-		for tip in Content.tips():
+		for tip in Content.shelf_tips():
 			var card := TipCard.make(tip, "\nTab: next tip")
 			card.button_group = group
 			card.color = context.color
 			card.pressed.connect(func() -> void: context.set_tip(tip))
 			_strip.add_card(card)
 			_cards[tip.id] = card
+		add_child(Shelves.divider())
+		_add_techniques()
 		add_child(Shelves.divider())
 		_add_bag_section()
 		add_child(Shelves.divider())
@@ -94,55 +109,152 @@ class PipeShelf extends HBoxContainer:
 		_size_label = UiTheme.caption("", false, 15)
 		_size_label.custom_minimum_size = Vector2(58.0, 0.0)
 		fine.add_child(_size_label)
-		context.tip_changed.connect(func(_tip: TipDefinition) -> void: _refresh())
+		add_child(Shelves.divider())
+		_add_help_section()
+		context.tip_changed.connect(func(_tip: TipDefinition) -> void:
+			_refresh()
+			_refresh_techniques())
+		context.technique_changed.connect(func(_technique: TechniqueDefinition) -> void: _refresh_techniques())
+		_refresh_techniques()
 		context.size_changed.connect(func(_size: float, _index: int) -> void: _refresh())
 		context.color_changed.connect(_on_color)
 		_refresh()
 
-	## The bag: plain or two-tone, and which colour the palette is setting.
+	## What to do with the tip. Only what suits the chosen tip is shown.
+	func _add_techniques() -> void:
+		_technique_strip = CardStrip.new(5)
+		var box := Shelves.section("Technique")
+		box.add_child(_technique_strip)
+		add_child(box)
+		var group := ButtonGroup.new()
+		for technique in Content.techniques():
+			var card := TipCard.make_technique(technique, "\nQ: next technique")
+			card.button_group = group
+			card.color = context.color
+			card.pressed.connect(func() -> void: context.set_technique(technique))
+			_technique_strip.add_card(card)
+			_technique_cards[technique.id] = card
+
+	func _refresh_techniques() -> void:
+		var fitting: Array[TechniqueDefinition] = Content.techniques_for(context.tip)
+		if context.tip.retired:
+			fitting = []
+		var wanted: Array[TipDefinition] = []
+		for technique in fitting:
+			var recipe: TipDefinition = Content.recipe(context.tip.id, technique.id)
+			var card: TipCard = _technique_cards[technique.id]
+			card.tip = context.tip
+			card.thumbnail = _pictures.get(recipe.id)
+			if thumbnails != null and not _asked.has(recipe.id):
+				_asked[recipe.id] = true
+				wanted.append(recipe)
+		if not wanted.is_empty():
+			thumbnails.render_tips(wanted, true)
+		_technique_strip.set_filter(func(card: Control) -> bool: return fitting.has(card.get_meta("technique")))
+		if context.technique != null:
+			(_technique_cards[context.technique.id] as TipCard).button_pressed = true
+			_technique_strip.reveal(_technique_cards[context.technique.id])
+		_refresh_help()
+
+	## How much help the hand gets, and how far apart things fall.
+	func _add_help_section() -> void:
+		var box := Shelves.section("Help")
+		add_child(box)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		box.add_child(row)
+		var group := ButtonGroup.new()
+		var hints: Array[String] = ["Pipe exactly where you point", "The bag is gently drawn to a tier's edge and base, and a ring closes itself", "One click pipes the whole way round, evenly spaced"]
+		for i in range(PipingGuides.MODE_NAMES.size()):
+			var button := Shelves.pill(PipingGuides.MODE_NAMES[i], hints[i] + "  (G)", group)
+			button.pressed.connect(func() -> void: context.set_guide(i))
+			row.add_child(button)
+			_guide_buttons.append(button)
+		var spread := HBoxContainer.new()
+		spread.add_theme_constant_override("separation", 8)
+		box.add_child(spread)
+		spread.add_child(UiTheme.caption("Spacing", true, 15))
+		_spacing = HSlider.new()
+		_spacing.custom_minimum_size = Vector2(110.0, 24.0)
+		_spacing.min_value = 0.6
+		_spacing.max_value = 2.0
+		_spacing.step = 0.05
+		_spacing.focus_mode = Control.FOCUS_NONE
+		_spacing.tooltip_text = "How far apart shells, dots and waves fall  ( ,  and  . )"
+		_spacing.value_changed.connect(func(value: float) -> void:
+			if not is_equal_approx(value, context.spacing):
+				context.set_spacing(value))
+		spread.add_child(_spacing)
+		_spacing_label = UiTheme.caption("", false, 15)
+		_spacing_label.custom_minimum_size = Vector2(44.0, 0.0)
+		spread.add_child(_spacing_label)
+		context.guide_changed.connect(func(_mode: int) -> void: _refresh_help())
+		context.spacing_changed.connect(func(_value: float) -> void: _refresh_help())
+
+	func _refresh_help() -> void:
+		if _spacing == null:
+			return
+		for i in range(_guide_buttons.size()):
+			_guide_buttons[i].button_pressed = i == context.guide
+		_spacing.set_value_no_signal(context.spacing)
+		_spacing.editable = context.has_spacing()
+		(_spacing.get_parent() as Control).modulate.a = 1.0 if context.has_spacing() else 0.4
+		_spacing_label.text = "%d%%" % roundi(context.spacing * 100.0)
+
+	## The bag: one to three colours, and which one the palette is setting.
 	func _add_bag_section() -> void:
 		var bag := Shelves.section("Bag")
 		add_child(bag)
-		_two_tone = Shelves.pill("Two-tone", "Fill the bag with two colours side by side: stripes, swirls and petals that blush into the second colour")
-		_two_tone.toggle_mode = true
-		_two_tone.toggled.connect(func(on: bool) -> void:
-			if on != context.two_tone:
-				context.set_two_tone(on)
-				context.set_color_slot(1 if on else 0))
-		bag.add_child(_two_tone)
+		var counts := HBoxContainer.new()
+		counts.add_theme_constant_override("separation", 2)
+		bag.add_child(counts)
+		var count_group := ButtonGroup.new()
+		var hints: Array[String] = ["One colour in the bag", "Two colours side by side: stripes, swirls and petals that blush into the second", "Three colours side by side"]
+		for i in range(3):
+			var button := Shelves.pill(str(i + 1), hints[i], count_group)
+			button.custom_minimum_size = Vector2(34.0, 40.0)
+			button.pressed.connect(func() -> void:
+				context.set_bag_colors(i + 1)
+				context.set_color_slot(i))
+			counts.add_child(button)
+			_bag_buttons.append(button)
 		var slots := HBoxContainer.new()
 		slots.add_theme_constant_override("separation", 6)
 		bag.add_child(slots)
-		_main_slot = SwatchButton.make(context.color, "Main colour: click, then pick from the palette", 30.0)
-		_main_slot.pressed.connect(func() -> void: context.set_color_slot(0))
-		slots.add_child(_main_slot)
-		_stripe_slot = SwatchButton.make(context.stripe_color, "Stripe colour: click, then pick from the palette", 30.0)
-		_stripe_slot.pressed.connect(func() -> void:
-			if not context.two_tone:
-				context.set_two_tone(true)
-			context.set_color_slot(1))
-		slots.add_child(_stripe_slot)
+		for i in range(3):
+			var slot := SwatchButton.make(Color.WHITE, "%s colour: click, then pick from the palette" % ["Main", "Second", "Third"][i], 30.0)
+			slot.pressed.connect(func() -> void:
+				if context.bag_colors <= i:
+					context.set_bag_colors(i + 1)
+				context.set_color_slot(i))
+			slots.add_child(slot)
+			_slots.append(slot)
 		context.stripe_changed.connect(func(_on: bool, _c: Color) -> void: _refresh_bag())
 		context.color_slot_changed.connect(func(_s: int) -> void: _refresh_bag())
 		_refresh_bag()
 
 	func _refresh_bag() -> void:
-		_two_tone.set_pressed_no_signal(context.two_tone)
-		_main_slot.color = context.color
-		_stripe_slot.color = context.stripe_color
-		_stripe_slot.modulate.a = 1.0 if context.two_tone else 0.45
-		_main_slot.selected = context.two_tone and context.color_slot == 0
-		_stripe_slot.selected = context.two_tone and context.color_slot == 1
-		_main_slot.queue_redraw()
-		_stripe_slot.queue_redraw()
+		var colors: Array[Color] = [context.color, context.stripe_color, context.stripe_color_2]
+		for i in range(3):
+			_bag_buttons[i].button_pressed = context.bag_colors == i + 1
+			_slots[i].color = colors[i]
+			_slots[i].modulate.a = 1.0 if i < context.bag_colors else 0.35
+			_slots[i].selected = context.bag_colors > 1 and context.color_slot == i
+			_slots[i].queue_redraw()
 
 	func set_thumbnail(key: Resource, texture: Texture2D) -> void:
 		var tip := key as TipDefinition
-		if tip != null and _cards.has(tip.id):
+		if tip == null:
+			return
+		_pictures[tip.id] = texture
+		if _cards.has(tip.id):
 			(_cards[tip.id] as TipCard).thumbnail = texture
+		for technique in Content.techniques_for(context.tip):
+			if Content.recipe(context.tip.id, technique.id) == tip:
+				(_technique_cards[technique.id] as TipCard).thumbnail = texture
 
 	func _on_color(color: Color) -> void:
-		for card: TipCard in _cards.values():
+		for card: TipCard in _cards.values() + _technique_cards.values():
 			card.color = color
 		_refresh_bag()
 

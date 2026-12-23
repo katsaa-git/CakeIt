@@ -34,6 +34,11 @@ func release() -> void:
 	pass
 
 
+## Completes whatever is going on right away (before an undo).
+func finish_now() -> void:
+	release()
+
+
 ## Called every frame while the tool is active.
 func update(_delta: float, _hit: CakePicker.Hit, _screen_position: Vector2) -> void:
 	pass

@@ -93,14 +93,25 @@ static func shaded_colors(shape: ProfileShape, color: Color, groove_darkening: f
 ## so lines get a stripe down one side and twisted shapes swirl. Without a
 ## stripe (alpha 0) this is plain `shaded_colors`. Alpha carries the finish
 ## (see Finish): 1 for plain buttercream, lower for metallic.
-static func bag_colors(shape: ProfileShape, color: Color, stripe: Color, groove_darkening: float = 0.22) -> PackedColorArray:
+static func bag_colors(shape: ProfileShape, color: Color, stripe: Color, groove_darkening: float = 0.22,
+		stripe2: Color = Color(0.0, 0.0, 0.0, 0.0)) -> PackedColorArray:
 	var out: PackedColorArray = shaded_colors(shape, color, groove_darkening)
 	if stripe.a <= 0.0:
 		return out
 	for j in range(shape.points.size()):
-		if shape.points[j].x < 0.0:
-			var k: float = 1.0 - shape.shade[j] * groove_darkening
-			out[j] = Color(stripe.r * k, stripe.g * k, stripe.b * k, color.a)
+		var x: float = shape.points[j].x
+		var fill: Color
+		if stripe2.a > 0.0:
+			# Three colours: one down each side, the main one in the middle.
+			if absf(x) < 0.36:
+				continue
+			fill = stripe if x < 0.0 else stripe2
+		elif x < 0.0:
+			fill = stripe
+		else:
+			continue
+		var k: float = 1.0 - shape.shade[j] * groove_darkening
+		out[j] = Color(fill.r * k, fill.g * k, fill.b * k, color.a)
 	return out
 
 
