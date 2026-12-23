@@ -31,6 +31,9 @@ class Chunk:
 	var uvs := PackedVector2Array()
 	## stroke id -> PackedInt32Array of indices already offset into this chunk.
 	var strokes: Dictionary = {}
+	## stroke id -> the pieces of that stroke that live in this chunk (a long
+	## stroke can be spread over several chunks).
+	var parts: Dictionary = {}
 	var garbage_verts: int = 0
 	var dirty: bool = false
 
@@ -44,7 +47,9 @@ class Entry:
 	var faces_done: int = 0
 	var pending_node: Node3D
 	var body: StaticBody3D
-	var chunk: Chunk
+	## The chunks this stroke is in, and how many of its pieces are merged.
+	var chunks: Array[Chunk] = []
+	var pieces_done: int = 0
 
 
 var tier_id: int = 0
@@ -120,10 +125,12 @@ func remove(id: int) -> Array:
 	if entry == null:
 		return []
 	_entries.erase(id)
-	if entry.chunk != null:
-		entry.chunk.strokes.erase(id)
-		entry.chunk.garbage_verts += entry.vertex_count
-		entry.chunk.dirty = true
+	for chunk in entry.chunks:
+		for piece: MeshArrays in chunk.parts[id]:
+			chunk.garbage_verts += piece.vertex_count()
+		chunk.strokes.erase(id)
+		chunk.parts.erase(id)
+		chunk.dirty = true
 	if entry.pending_node != null:
 		entry.pending_node.queue_free()
 		_queue.erase(id)
@@ -155,17 +162,25 @@ func _process(_delta: float) -> void:
 func _merge(budget_usec: int) -> void:
 	var started: int = Time.get_ticks_usec()
 	var merged: Array[Entry] = []
+	# A chunk is only sent to the GPU when it is full or nothing is left to
+	# add, so filling it over several frames costs one upload, not many.
+	var filling: Chunk = null
 	while not _queue.is_empty() and Time.get_ticks_usec() - started < budget_usec:
-		var entry: Entry = _entries.get(_queue.pop_front())
+		var entry: Entry = _entries.get(_queue[0])
 		if entry == null:
+			_queue.pop_front()
 			continue
-		var chunk: Chunk = _chunk_with_room(entry.vertex_count)
-		chunk.strokes[entry.id] = _append_pieces(chunk, entry.pieces)
-		chunk.dirty = true
-		entry.chunk = chunk
-		merged.append(entry)
+		if entry.pieces_done < entry.pieces.size():
+			var piece: MeshArrays = entry.pieces[entry.pieces_done]
+			filling = _chunk_with_room(piece.vertex_count())
+			_append_piece(filling, entry, piece)
+			entry.pieces_done += 1
+		if entry.pieces_done >= entry.pieces.size():
+			_queue.pop_front()
+			merged.append(entry)
+	var unfinished: bool = not _queue.is_empty() and merged.is_empty()
 	for chunk in _chunks:
-		if chunk.dirty:
+		if chunk.dirty and not (unfinished and chunk == filling):
 			_compact_if_wasteful(chunk)
 			_rebuild_chunk(chunk)
 	# The chunk meshes now include these strokes, so drop their temporary meshes
@@ -176,18 +191,28 @@ func _merge(budget_usec: int) -> void:
 			entry.pending_node = null
 
 
-func _append_pieces(chunk: Chunk, pieces: Array[MeshArrays]) -> PackedInt32Array:
-	var indices := PackedInt32Array()
-	for piece in pieces:
-		var offset: int = chunk.verts.size()
-		chunk.verts.append_array(piece.verts)
-		chunk.normals.append_array(piece.normals)
-		chunk.colors.append_array(piece.colors)
-		chunk.uvs.append_array(piece.uvs)
-		var start: int = indices.size()
-		indices.append_array(piece.indices)
-		for i in range(start, indices.size()):
-			indices[i] += offset
+func _append_piece(chunk: Chunk, entry: Entry, piece: MeshArrays) -> void:
+	if not chunk.parts.has(entry.id):
+		chunk.parts[entry.id] = [] as Array[MeshArrays]
+		chunk.strokes[entry.id] = PackedInt32Array()
+		entry.chunks.append(chunk)
+	(chunk.parts[entry.id] as Array[MeshArrays]).append(piece)
+	var indices: PackedInt32Array = chunk.strokes[entry.id]
+	indices.append_array(_append_geometry(chunk, piece))
+	chunk.strokes[entry.id] = indices
+	chunk.dirty = true
+
+
+## Adds a piece's vertices to the chunk; returns its indices, moved to match.
+func _append_geometry(chunk: Chunk, piece: MeshArrays) -> PackedInt32Array:
+	var offset: int = chunk.verts.size()
+	chunk.verts.append_array(piece.verts)
+	chunk.normals.append_array(piece.normals)
+	chunk.colors.append_array(piece.colors)
+	chunk.uvs.append_array(piece.uvs)
+	var indices: PackedInt32Array = piece.indices.duplicate()
+	for i in range(indices.size()):
+		indices[i] += offset
 	return indices
 
 
@@ -254,17 +279,16 @@ func _rebuild_chunk(chunk: Chunk) -> void:
 func _compact_if_wasteful(chunk: Chunk) -> void:
 	if chunk.verts.size() < 8000 or float(chunk.garbage_verts) < float(chunk.verts.size()) * COMPACT_RATIO:
 		return
-	var ids: Array = chunk.strokes.keys()
 	chunk.verts = PackedVector3Array()
 	chunk.normals = PackedVector3Array()
 	chunk.colors = PackedColorArray()
 	chunk.uvs = PackedVector2Array()
-	chunk.strokes.clear()
 	chunk.garbage_verts = 0
-	for id: int in ids:
-		var entry: Entry = _entries.get(id)
-		if entry != null:
-			chunk.strokes[id] = _append_pieces(chunk, entry.pieces)
+	for id: int in chunk.parts:
+		var indices := PackedInt32Array()
+		for piece: MeshArrays in chunk.parts[id]:
+			indices.append_array(_append_geometry(chunk, piece))
+		chunk.strokes[id] = indices
 
 
 func _make_body(id: int) -> StaticBody3D:

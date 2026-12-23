@@ -6,6 +6,10 @@ extends Node
 
 var context: EditorContext
 var tool_id: StringName = &""
+## Every pointer position since the last update, oldest first, while the left
+## button is held. A quick hand moves far between two frames; tools that draw
+## follow this instead of jumping straight to where the pointer ended up.
+var trail := PackedVector2Array()
 
 
 func setup(new_context: EditorContext) -> void:

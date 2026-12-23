@@ -10,6 +10,7 @@ extends Node
 ##   1 2 3              size presets          [ ]          fine-tune size
 ##   Tab / Shift+Tab    next / previous tip   Ctrl+Z, Ctrl+Y  undo, redo
 ##   B C F V L T        pipe, coat, scraper, decorate, lustre dust, tiers
+##   E                  straight-down view on / off
 ##   H  P               help, photo
 
 signal undo_performed(command: CakeCommand)
@@ -35,6 +36,8 @@ var _enabled: bool = true
 var _cursor_shape: Input.CursorShape = Input.CURSOR_ARROW
 ## Last known pointer position, from mouse events (so injected test input works too).
 var _pointer := Vector2(-1.0, -1.0)
+## Pointer positions since the last frame while the left button is held.
+var _trail := PackedVector2Array()
 
 
 func setup(new_context: EditorContext) -> void:
@@ -149,7 +152,9 @@ func _update_pointer(delta: float) -> void:
 	context.turntable.set_rim_hover(over_rim)
 
 	if active != null:
+		active.trail = _trail
 		active.update(delta, null if over_rim else _hit, mouse)
+	_trail = PackedVector2Array()
 
 	var hide: bool = active != null and active.hides_cursor() and not blocked and not over_rim
 	if hide != _cursor_hidden:
@@ -165,6 +170,8 @@ func _input(event: InputEvent) -> void:
 	var mouse_event := event as InputEventMouse
 	if mouse_event != null:
 		_pointer = mouse_event.position
+		if _left_down and mouse_event is InputEventMouseMotion:
+			_trail.append(_pointer)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -203,6 +210,9 @@ func _handle_button(button: InputEventMouseButton) -> void:
 				return
 			if button.pressed:
 				_left_down = true
+				_trail = PackedVector2Array()
+				# Every single mouse event while drawing, not one per frame.
+				Input.use_accumulated_input = false
 				var mouse: Vector2 = button.position
 				# Back to the cake: typing in a text box is over.
 				get_viewport().gui_release_focus()
@@ -217,11 +227,15 @@ func _handle_button(button: InputEventMouseButton) -> void:
 					active.press(_hit, mouse)
 			else:
 				_left_down = false
+				Input.use_accumulated_input = true
 				if _spinning:
 					_spinning = false
 					context.turntable.end_grab()
 				elif active != null:
+					_trail.append(button.position)
+					active.trail = _trail
 					active.release()
+				_trail = PackedVector2Array()
 	get_viewport().set_input_as_handled()
 
 
@@ -269,6 +283,9 @@ func _handle_key(key: InputEventKey) -> void:
 		KEY_R:
 			if not key.echo and not ctrl:
 				toggle_auto_spin()
+		KEY_E:
+			if not key.echo and not ctrl:
+				context.camera.toggle_top_view()
 		KEY_H:
 			if not key.echo:
 				help_requested.emit()

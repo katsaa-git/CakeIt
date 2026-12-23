@@ -78,6 +78,9 @@ func _run() -> void:
 		"input_test":
 			await _wait_for_cake(context)
 			await _input_test(context)
+		"fast_strokes":
+			await _wait_for_cake(context)
+			await _fast_strokes(context)
 		"sweep":
 			await _wait_for_cake(context)
 			await _settings_sweep(context)
@@ -103,7 +106,7 @@ func _run() -> void:
 		(main.get("tools") as ToolController).select_tool(StringName(args["tool"]))
 	if args.has("shots"):
 		await _take_shots(context)
-	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "input_test":
+	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "input_test" or scenario == "fast_strokes":
 		get_tree().quit()
 
 
@@ -1306,3 +1309,95 @@ func _input_test_sound(_context: EditorContext) -> void:
 	slider.value = before
 	await _click(to_window * sound_button.get_global_rect().get_center())
 	_expect(not panel.visible, "clicking again closes it")
+
+
+## Very fast hand movements, with several mouse events per frame like a real
+## mouse. Prints how closely the piping follows the hand, how many pieces the
+## line broke into and what it cost per frame.
+func _fast_strokes(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tier: TierData = model.tiers[0]
+	var front: float = _front_angle(context)
+	for frames: int in [24, 10, 5, 3]:
+		var wanted := PackedVector3Array()
+		var screen: Array[Vector2] = []
+		var events: int = frames * 16
+		for i in range(events + 1):
+			var t: float = float(i) / float(events)
+			var a: float = front - 0.95 + 1.9 * t
+			var p := Vector3(cos(a) * tier.radius, tier.height * (0.5 + 0.22 * sin(t * TAU * 2.0)), sin(a) * tier.radius)
+			wanted.append(p)
+			screen.append(_screen_of(context, p))
+		var before: int = model.strokes.size()
+		_send_motion(screen[0], Vector2.ZERO, 0)
+		await get_tree().process_frame
+		_send_button(screen[0], true)
+		await get_tree().process_frame
+		for f in range(frames):
+			for k in range(16):
+				var i: int = f * 16 + k + 1
+				_send_motion(screen[i], screen[i] - screen[i - 1], MOUSE_BUTTON_MASK_LEFT)
+			await get_tree().process_frame
+		_send_button(screen[events], false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var pieces: int = model.strokes.size() - before
+		var worst: float = 0.0
+		var total: float = 0.0
+		var sunk: float = 0.0
+		for p in wanted:
+			var best: float = 1e9
+			for s in range(before, model.strokes.size()):
+				var points: PackedVector3Array = model.strokes[s].points
+				for j in range(points.size() - 1):
+					best = minf(best, p.distance_to(Geometry3D.get_closest_point_to_segment(p, points[j], points[j + 1])))
+			worst = maxf(worst, best)
+			total += best
+		for s in range(before, model.strokes.size()):
+			var points: PackedVector3Array = model.strokes[s].points
+			for j in range(points.size() - 1):
+				var mid: Vector3 = (points[j] + points[j + 1]) * 0.5
+				sunk = maxf(sunk, tier.radius - Vector2(mid.x, mid.z).length())
+		print("FAST %2d frames: %d stroke(s), off the path avg %.1f mm, worst %.1f mm; sunk into the cake %.1f mm" % [frames, pieces, total / float(wanted.size()) * 100.0, worst * 100.0, sunk * 100.0])
+		if frames == 5 and args.has("shots"):
+			DirAccess.make_dir_recursive_absolute(args["shots"])
+			await get_tree().create_timer(0.4).timeout
+			get_viewport().get_texture().get_image().save_png(String(args["shots"]).path_join("fast_stroke.png"))
+		while model.strokes.size() > before:
+			context.commands.undo()
+	if args.get("part", "all") == "fast":
+		return
+	# One very long line: the cake spins fast under a hand that waves up and
+	# down, for each kind of tip. Then the button is let go.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 120
+	for tip_id: StringName in [&"open_star", &"shell", &"triple_line"]:
+		context.set_tip(Content.tip(tip_id))
+		var centre: Vector2 = _front_of(context, tier, 0.5)
+		_send_motion(centre, Vector2.ZERO, 0)
+		await get_tree().process_frame
+		_send_button(centre, true)
+		var last: Vector2 = centre
+		var frame: Array[int] = [0]
+		var result: Dictionary = await _measure(context, 9.0, func(t: float) -> void:
+			context.turntable.velocity = 5.0
+			frame[0] += 1
+			var at: Vector2 = centre + Vector2(sin(t * 7.0) * 190.0, cos(t * 9.0) * 45.0)
+			_send_motion(at, at - last, MOUSE_BUTTON_MASK_LEFT))
+		_send_button(_front_of(context, tier, 0.5), false)
+		var after: Dictionary = await _measure(context, 1.5, func(_t: float) -> void: pass)
+		context.turntable.stop()
+		var length: float = 0.0
+		var stroke: StrokeData = model.strokes[model.strokes.size() - 1]
+		for j in range(1, stroke.points.size()):
+			length += stroke.points[j].distance_to(stroke.points[j - 1])
+		print("LONG %-12s %d stroke(s), last %.1f m, %d samples" % [tip_id, model.strokes.size(), length * 0.1, stroke.points.size()])
+		print("LONG   piping:    %s" % _describe(result))
+		print("LONG   let go:    %s" % _describe(after))
+		context.commands.undo()
+		var undone: Dictionary = await _measure(context, 0.5, func(_t: float) -> void: pass)
+		context.commands.redo()
+		var redone: Dictionary = await _measure(context, 1.0, func(_t: float) -> void: pass)
+		print("LONG   undo: worst frame %.1f ms, redo: worst frame %.1f ms" % [undone["worst_ms"], redone["worst_ms"]])
+		while not model.strokes.is_empty():
+			context.commands.undo()

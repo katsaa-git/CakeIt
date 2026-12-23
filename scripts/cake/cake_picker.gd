@@ -43,18 +43,22 @@ func _init(new_camera: Camera3D, new_spin_root: Node3D, new_collision_root: Node
 	model = new_model
 
 
-## The mouse ray in the cake frame: [origin, direction].
-func ray_in_cake_frame(screen_position: Vector2) -> Array:
+## The mouse ray in the cake frame: [origin, direction]. `spin` picks as if
+## the turntable stood at that angle (for the moments between two frames).
+func ray_in_cake_frame(screen_position: Vector2, spin: float = NAN) -> Array:
 	var origin: Vector3 = camera.project_ray_origin(screen_position)
 	var direction: Vector3 = camera.project_ray_normal(screen_position)
-	var inverse: Transform3D = spin_root.global_transform.affine_inverse()
+	var frame: Transform3D = spin_root.global_transform
+	if not is_nan(spin):
+		frame = spin_root.get_parent_node_3d().global_transform * Transform3D(Basis(Vector3.UP, spin), spin_root.position)
+	var inverse: Transform3D = frame.affine_inverse()
 	return [inverse * origin, (inverse.basis * direction).normalized()]
 
 
-func pick(screen_position: Vector2, exclude: Array[RID] = []) -> Hit:
+func pick(screen_position: Vector2, exclude: Array[RID] = [], spin: float = NAN) -> Hit:
 	if camera == null or not camera.is_inside_tree():
 		return null
-	var ray: Array = ray_in_cake_frame(screen_position)
+	var ray: Array = ray_in_cake_frame(screen_position, spin)
 	return pick_ray(ray[0], ray[1], exclude)
 
 

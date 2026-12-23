@@ -6,6 +6,9 @@ extends DecoratingTool
 ##  - each stroke starts with a soft "pop" of pressure (a little overshoot);
 ##  - moving fast thins the line slightly, holding still grows a blob;
 ##  - the path is lightly filtered so hand jitter never shows;
+##  - every mouse event between two frames is followed in small steps, each
+##    one placed on the cake's surface, so a quick flick of the hand (or a
+##    slow frame) still pipes one smooth, unbroken line round the curve;
 ##  - sliding off the cake or jumping to another tier ends the stroke and
 ##    starts a new one, so nothing ever stretches across thin air.
 ## Works while the turntable spins: hold the mouse still on the side and the
@@ -22,10 +25,23 @@ const POP_FREQUENCY: float = 15.0
 const POP_START: float = 0.6
 ## Cursor filtering time constant (seconds).
 const FILTER_TIME: float = 0.018
-## Minimum distance between samples, in tip radii.
+## ...but the filter never trails further behind than this many pixels, so a
+## quick hand's curves are not rounded off.
+const MAX_LAG: float = 4.0
+## Minimum distance between samples, in tip radii: close together for slow,
+## careful work, further apart when the hand is quick (keeps saves small).
 const MIN_STEP: float = 0.15
-## Jumps bigger than this (in tip radii, or 0.4 units) start a new stroke.
-const MAX_JUMP: float = 6.0
+const MIN_STEP_FAST: float = 0.5
+## The pointer's way since the last frame is followed in steps of about this
+## many pixels (and the turntable's in steps of this many units).
+const STEP_PIXELS: float = 6.0
+const STEP_SPIN: float = 0.03
+const MAX_STEPS: int = 64
+## Two steps further apart than this on the cake (in tip radii, or 0.2
+## units) are looked at more closely; a real gap starts a new stroke.
+const MAX_JUMP: float = 3.0
+const MIN_JUMP: float = 0.2
+const MAX_SPLITS: int = 5
 
 var bag: PipingBag
 var preview: CursorPreview
@@ -35,7 +51,12 @@ var _live: LiveStroke
 var _tier_id: int = 0
 var _tier_base: float = 0.0
 var _press_time: float = 0.0
-var _filtered := Vector3.ZERO
+## The lightly filtered pointer (screen), and where it was heading.
+var _screen := Vector2.ZERO
+var _screen_goal := Vector2.ZERO
+var _spin: float = 0.0
+## The last point followed (tier-local), whether or not it became a sample.
+var _path_point := Vector3.ZERO
 var _last_sample := Vector3.ZERO
 var _last_normal := Vector3.UP
 var _speed: float = 0.0
@@ -81,8 +102,9 @@ func hides_cursor() -> bool:
 	return preview.visible
 
 
-func press(hit: CakePicker.Hit, _screen_position: Vector2) -> bool:
+func press(hit: CakePicker.Hit, screen_position: Vector2) -> bool:
 	_button_held = true
+	_jump_pointer(screen_position)
 	if hit == null:
 		return false
 	_begin(hit)
@@ -91,15 +113,20 @@ func press(hit: CakePicker.Hit, _screen_position: Vector2) -> bool:
 
 func release() -> void:
 	_button_held = false
+	if _builder != null:
+		# Pipe the last little way to where the button was let go.
+		_follow(0.0, _screen_goal, true)
+	trail = PackedVector2Array()
 	_finish()
 
 
-func update(delta: float, hit: CakePicker.Hit, _screen_position: Vector2) -> void:
+func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void:
 	var camera_position: Vector3 = context.camera.global_position
 	if _builder != null:
-		_continue(delta, hit)
+		_follow(delta, screen_position)
 	elif _button_held and hit != null:
 		# Came back onto the cake with the button still down.
+		_jump_pointer(screen_position)
 		_begin(hit)
 
 	if hit != null:
@@ -151,42 +178,116 @@ func _begin(hit: CakePicker.Hit) -> void:
 	_speed = 0.0
 	_dwell_time = 0.0
 	_dwell_extra = 0.0
-	_filtered = hit.local_position
-	_last_sample = _filtered
+	_path_point = hit.local_position
+	_last_sample = _path_point
 	_last_normal = hit.cake_normal
-	_builder.add_sample(_filtered, hit.cake_normal, _pressure())
+	_builder.add_sample(_path_point, hit.cake_normal, _pressure())
 	_live.refresh()
 	bag.set_squeeze(1.0)
 	bag.pulse(1.0)
 	stroke_started.emit(hit.world_position, hit.world_normal, context.color)
 
 
+func _jump_pointer(screen_position: Vector2) -> void:
+	_screen = screen_position
+	_screen_goal = screen_position
+	_spin = context.turntable.angle
+
+
+## Pipes along everything the pointer (and the turntable) did since the last
+## frame. `catch_up` goes all the way to the last position, unfiltered.
+func _follow(delta: float, screen_position: Vector2, catch_up: bool = false) -> void:
+	var way: PackedVector2Array = trail
+	trail = PackedVector2Array()
+	if way.is_empty() or (not catch_up and way[way.size() - 1] != screen_position):
+		way.append(screen_position)
+	var length: float = 0.0
+	var from: Vector2 = _screen if catch_up else _screen_goal
+	var previous: Vector2 = from
+	for point in way:
+		length += previous.distance_to(point)
+		previous = point
+	var spin_goal: float = context.turntable.angle
+	var spin_from: float = _spin
+	var reach: float = Vector2(_path_point.x, _path_point.z).length()
+	var steps: int = ceili(maxf(length / STEP_PIXELS, absf(spin_goal - spin_from) * reach / STEP_SPIN))
+	steps = clampi(steps, 0 if catch_up else 1, MAX_STEPS)
+	var dt: float = delta / float(maxi(steps, 1))
+	var segment: int = 0
+	var segment_start: Vector2 = from
+	var walked: float = 0.0
+	for k in range(1, steps + 1):
+		# The point this far along the pointer's way.
+		var goal_length: float = length * float(k) / float(steps)
+		while segment < way.size() - 1 and walked + segment_start.distance_to(way[segment]) < goal_length:
+			walked += segment_start.distance_to(way[segment])
+			segment_start = way[segment]
+			segment += 1
+		var raw: Vector2 = segment_start.move_toward(way[segment], goal_length - walked)
+		if k == steps:
+			raw = way[way.size() - 1]
+		var next: Vector2 = raw
+		if not catch_up:
+			next += ((_screen - raw) * exp(-dt / FILTER_TIME)).limit_length(MAX_LAG)
+		var next_spin: float = lerpf(spin_from, spin_goal, float(k) / float(steps))
+		_step_to(dt, next, next_spin, 0)
+	_screen_goal = way[way.size() - 1]
+	if _live != null:
+		_live.refresh()
+
+
+## One small step of the pointer. If the cake's surface runs away between the
+## last step and this one (a steep view, an edge), the way is halved until it
+## is either close enough or clearly a gap.
+func _step_to(dt: float, screen_point: Vector2, spin: float, splits: int) -> void:
+	var hit: CakePicker.Hit = context.picker.pick(screen_point, [], spin)
+	if hit != null and _builder != null:
+		var limit: float = maxf(context.size * MAX_JUMP, MIN_JUMP)
+		var point: Vector3 = hit.cake_position - Vector3(0.0, _tier_base, 0.0)
+		if point.distance_to(_path_point) > limit:
+			if splits < MAX_SPLITS:
+				var half: Vector2 = (_screen + screen_point) * 0.5
+				var half_spin: float = (_spin + spin) * 0.5
+				_step_to(dt * 0.5, half, half_spin, splits + 1)
+				_step_to(dt * 0.5, screen_point, spin, splits + 1)
+				return
+			_screen = screen_point
+			_spin = spin
+			_finish()
+			_begin(hit)
+			return
+	_screen = screen_point
+	_spin = spin
+	_continue(dt, hit)
+
+
 func _continue(delta: float, hit: CakePicker.Hit) -> void:
+	if _builder == null:
+		if hit != null:
+			_begin(hit)
+		return
 	_press_time += delta
 	if hit == null:
 		# Off the cake: keep the blob growing in place but add no path.
 		_update_dwell(delta, true)
 		_builder.set_open_pressure(_pressure())
-		_live.refresh()
 		return
 	var point: Vector3 = hit.cake_position - Vector3(0.0, _tier_base, 0.0)
-	var jump_limit: float = maxf(context.size * MAX_JUMP, 0.4)
-	if point.distance_to(_last_sample) > jump_limit:
-		_finish()
-		_begin(hit)
-		return
-	var previous: Vector3 = _filtered
-	_filtered = _filtered.lerp(point, 1.0 - exp(-delta / FILTER_TIME))
-	var moved: float = _filtered.distance_to(previous)
-	_speed = lerpf(_speed, moved / maxf(delta, 0.0001), 1.0 - exp(-delta / 0.08))
-	_update_dwell(delta, moved / maxf(delta, 0.0001) < context.size * 1.5)
-	_last_normal = _last_normal.slerp(hit.cake_normal, 1.0 - exp(-delta / 0.03)).normalized()
-	if _filtered.distance_to(_last_sample) >= context.size * MIN_STEP:
-		_builder.add_sample(_filtered, _last_normal, _pressure())
-		_last_sample = _filtered
+	var moved: float = point.distance_to(_path_point)
+	_path_point = point
+	if delta > 0.0:
+		_speed = lerpf(_speed, moved / delta, 1.0 - exp(-delta / 0.08))
+		_update_dwell(delta, moved / delta < context.size * 1.5)
+	# Normals settle with time or distance, whichever is quicker, so a fast
+	# line stays upright on the surface as it goes round the curve.
+	var settle: float = maxf(delta / 0.03, moved / context.size)
+	_last_normal = _last_normal.slerp(hit.cake_normal, 1.0 - exp(-settle)).normalized()
+	var quick: float = smoothstep(15.0, 60.0, _speed / context.size)
+	if point.distance_to(_last_sample) >= context.size * lerpf(MIN_STEP, MIN_STEP_FAST, quick):
+		_builder.add_sample(point, _last_normal, _pressure())
+		_last_sample = point
 	else:
 		_builder.set_open_pressure(_pressure())
-	_live.refresh()
 
 
 func _update_dwell(delta: float, still: bool) -> void:

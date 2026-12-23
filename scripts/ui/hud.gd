@@ -334,6 +334,7 @@ func _build_help() -> void:
 		["Left mouse", "Use the tool (hold and drag to pipe)"],
 		["Right-drag  ·  wheel", "Look around  ·  zoom"],
 		["Middle-drag", "Look higher or lower"],
+		["E", "Look straight down on the cake, and back"],
 		["Turntable ring, stand rim, Space + drag", "Spin the cake (flick it to let it coast)"],
 		["A / D  ·  R", "Spin smoothly  ·  auto-spin"],
 		["B  C  F  V  L  T", "Piping, coat, scraper, decorations, lustre dust, tiers"],

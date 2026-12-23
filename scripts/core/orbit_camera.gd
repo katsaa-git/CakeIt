@@ -10,7 +10,8 @@ extends Camera3D
 const MIN_DISTANCE: float = 3.0
 const MAX_DISTANCE: float = 13.0
 const MIN_PITCH: float = 0.05
-const MAX_PITCH: float = 1.45
+## Straight down: a flat, true view of the top for careful decorating.
+const MAX_PITCH: float = PI * 0.5
 ## Photo mode allows getting closer and looking from lower.
 const PHOTO_MIN_DISTANCE: float = 1.2
 const PHOTO_MIN_PITCH: float = -0.15
@@ -34,6 +35,8 @@ var distance_goal: float = 7.0
 var pan_goal: float = 0.0
 var pan: float = 0.0
 var photo_mode: bool = false
+## The tilt to go back to when the top view is switched off again.
+var _pitch_before_top: float = 0.42
 ## Where depth of field focuses (world space). Set by whoever knows best.
 var focus_point := Vector3(0.0, 1.5, 0.0)
 
@@ -61,6 +64,20 @@ func orbit(relative: Vector2) -> void:
 	yaw_goal = clampf(yaw_goal - relative.x * ORBIT_SPEED, -yaw_limit, yaw_limit)
 	var min_pitch: float = PHOTO_MIN_PITCH if photo_mode else MIN_PITCH
 	pitch_goal = clampf(pitch_goal + relative.y * ORBIT_SPEED, min_pitch, MAX_PITCH)
+
+
+## True when looking (or gliding to look) straight down on the cake.
+func is_top_view() -> bool:
+	return pitch_goal > MAX_PITCH - 0.02
+
+
+## Glides to a view straight down on the cake, and back again.
+func toggle_top_view() -> void:
+	if is_top_view():
+		pitch_goal = _pitch_before_top
+	else:
+		_pitch_before_top = pitch_goal
+		pitch_goal = MAX_PITCH
 
 
 func zoom(steps: float) -> void:
@@ -105,7 +122,12 @@ func _apply() -> void:
 	var look_at_point: Vector3 = target + Vector3(0.0, pan, 0.0)
 	var offset := Vector3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)) * distance
 	position = look_at_point + offset + _nudge
-	look_at(look_at_point + _nudge * 0.5, Vector3.UP)
+	# Straight down has no "up" for look_at, so the turn comes from the angles;
+	# the nudge only tips the view a little.
+	basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch)
+	if _nudge.length_squared() > 1e-10:
+		var toward: Vector3 = (look_at_point + _nudge * 0.5 - position).normalized()
+		basis = Basis(Quaternion(-basis.z, toward)) * basis
 
 
 func _update_focus() -> void:

@@ -828,9 +828,10 @@ func _raw_at(s: float) -> Array:
 	var count: int = _raw_p.size()
 	if count == 1 or s <= 0.0:
 		return [_raw_p[0], _raw_n[0], _raw_w[0]]
-	for i in range(1, count):
-		if _raw_arc[i] >= s:
-			var seg: float = _raw_arc[i] - _raw_arc[i - 1]
-			var t: float = (s - _raw_arc[i - 1]) / seg if seg > 0.0 else 0.0
-			return [_raw_p[i - 1].lerp(_raw_p[i], t), _raw_n[i - 1].lerp(_raw_n[i], t).normalized(), lerpf(_raw_w[i - 1], _raw_w[i], t)]
+	# Binary search: a long line has thousands of samples.
+	var i: int = maxi(_raw_arc.bsearch(s), 1)
+	if i < count:
+		var seg: float = _raw_arc[i] - _raw_arc[i - 1]
+		var t: float = clampf((s - _raw_arc[i - 1]) / seg, 0.0, 1.0) if seg > 0.0 else 0.0
+		return [_raw_p[i - 1].lerp(_raw_p[i], t), _raw_n[i - 1].lerp(_raw_n[i], t).normalized(), lerpf(_raw_w[i - 1], _raw_w[i], t)]
 	return [_raw_p[count - 1], _raw_n[count - 1], _raw_w[count - 1]]
