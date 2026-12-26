@@ -54,6 +54,10 @@ func build() -> MeshArrays:
 	return build_unique(decoration, tier)
 
 
+func shape_key(decoration: DecorationData, tier: TierData) -> Array:
+	return [decoration.color, decoration.path.duplicate(), decoration.transform.origin.y, decoration.transform.basis.get_scale().y, tier.id if tier != null else 0]
+
+
 func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
 	var out := MeshArrays.new()
 	if tier == null:

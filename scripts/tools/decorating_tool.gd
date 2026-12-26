@@ -49,6 +49,26 @@ func is_busy() -> bool:
 	return false
 
 
+## The mouse cursor over the cake.
+func cursor_shape() -> Input.CursorShape:
+	return Input.CURSOR_ARROW
+
+
+## True if a press here is for the tool even on the rim of the stand.
+func claims_pointer(_hit: CakePicker.Hit, _screen_position: Vector2) -> bool:
+	return false
+
+
+## A key press (or repeat) offered to the tool first. True: it was used.
+func handle_key(_key: InputEventKey) -> bool:
+	return false
+
+
+## A wheel step with Ctrl or Shift held, offered to the tool first.
+func handle_wheel(_direction: float, _ctrl: bool, _shift: bool) -> bool:
+	return false
+
+
 ## True when the tool draws its own cursor in 3D (the OS cursor is hidden).
 func hides_cursor() -> bool:
 	return false

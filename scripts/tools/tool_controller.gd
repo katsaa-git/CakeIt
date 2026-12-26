@@ -11,7 +11,9 @@ extends Node
 ##   Tab / Shift+Tab    next / previous tip   Ctrl+Z, Ctrl+Y  undo, redo
 ##   Q / Shift+Q        next / previous technique
 ##   G                  free, guided, full ring   , .   closer, further apart
-##   B C F V L T        pipe, coat, scraper, decorate, lustre dust, tiers
+##   B C F V M L T      pipe, coat, scraper, decorate, arrange, dust, tiers
+##   (decorations)      , .  turn   [ ]  size   Shift+wheel  turn
+##   (arrange)          the same, arrows, Delete, Ctrl+D, Ctrl+A, Esc
 ##   E                  straight-down view on / off
 ##   H  P               help, photo
 
@@ -21,7 +23,7 @@ signal spin_toggled(enabled: bool)
 signal help_requested
 signal photo_requested
 
-const TOOL_KEYS: Dictionary = {KEY_B: &"pipe", KEY_C: &"coat", KEY_F: &"spatula", KEY_V: &"decorate", KEY_L: &"dust", KEY_T: &"tiers"}
+const TOOL_KEYS: Dictionary = {KEY_B: &"pipe", KEY_C: &"coat", KEY_F: &"spatula", KEY_V: &"decorate", KEY_M: &"arrange", KEY_L: &"dust", KEY_T: &"tiers"}
 
 var context: EditorContext
 var tools: Dictionary = {}
@@ -45,6 +47,7 @@ var _trail := PackedVector2Array()
 func setup(new_context: EditorContext) -> void:
 	context = new_context
 	name = "Tools"
+	context.tool_requested.connect(select_tool)
 
 
 func add_tool(tool: DecoratingTool) -> void:
@@ -105,6 +108,8 @@ func undo() -> void:
 
 
 func redo() -> void:
+	if active != null and active.is_busy():
+		active.finish_now()
 	var command: CakeCommand = context.commands.redo()
 	if command != null:
 		redo_performed.emit(command)
@@ -131,7 +136,8 @@ func _process(delta: float) -> void:
 	# Keep the camera aimed at the middle of the cake.
 	var cake_height: float = context.model.total_height()
 	var spin_root: Node3D = context.turntable.spin_root
-	context.camera.target_goal = spin_root.global_position + Vector3(0.0, cake_height * 0.5, 0.0)
+	# Aimed a little low, so the cake sits above the shelf rather than behind it.
+	context.camera.target_goal = spin_root.global_position + Vector3(0.0, cake_height * 0.5 - context.camera.distance_goal * 0.03, 0.0)
 	context.camera.focus_point = spin_root.global_position + Vector3(0.0, cake_height * 0.55, 0.0)
 
 
@@ -150,7 +156,7 @@ func _update_pointer(delta: float) -> void:
 	# Rim hover feedback (only when not over the cake itself).
 	var over_rim: bool = false
 	if not blocked and not _spinning and (_hit == null or _hit.kind == &"board") and not (active != null and active.is_busy()):
-		over_rim = _over_rim(mouse)
+		over_rim = _over_rim(mouse) and not (active != null and active.claims_pointer(_hit, mouse))
 	context.turntable.set_rim_hover(over_rim)
 
 	if active != null:
@@ -162,7 +168,7 @@ func _update_pointer(delta: float) -> void:
 	if hide != _cursor_hidden:
 		_cursor_hidden = hide
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if hide else Input.MOUSE_MODE_VISIBLE
-	var shape: Input.CursorShape = Input.CURSOR_DRAG if (over_rim or _spinning) else Input.CURSOR_ARROW
+	var shape: Input.CursorShape = Input.CURSOR_DRAG if (over_rim or _spinning) else (active.cursor_shape() if active != null and not blocked else Input.CURSOR_ARROW)
 	if shape != _cursor_shape:
 		_cursor_shape = shape
 		Input.set_default_cursor_shape(shape)
@@ -203,7 +209,9 @@ func _handle_button(button: InputEventMouseButton) -> void:
 			if not button.pressed:
 				return
 			var direction: float = 1.0 if button.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
-			if button.ctrl_pressed:
+			if active != null and _enabled and (button.ctrl_pressed or button.shift_pressed) and active.handle_wheel(direction, button.ctrl_pressed, button.shift_pressed):
+				pass
+			elif button.ctrl_pressed:
 				context.adjust_size(1.06 if direction > 0.0 else 1.0 / 1.06)
 			else:
 				context.camera.zoom(direction * button.factor if button.factor > 0.0 else direction)
@@ -223,7 +231,7 @@ func _handle_button(button: InputEventMouseButton) -> void:
 				_hit = null if context.pointer_over_ui else context.picker.pick(mouse)
 				if Input.is_key_pressed(KEY_SPACE):
 					_start_spin(null, mouse)
-				elif (_hit == null or _hit.kind == &"board") and _over_rim(mouse):
+				elif (_hit == null or _hit.kind == &"board") and _over_rim(mouse) and not (active != null and active.claims_pointer(_hit, mouse)):
 					_start_spin(_plate_world_point(mouse), mouse)
 				elif active != null:
 					active.press(_hit, mouse)
@@ -247,8 +255,11 @@ func _start_spin(world_point: Variant, mouse: Vector2) -> void:
 
 
 func _handle_key(key: InputEventKey) -> void:
+	if key.pressed and _enabled and active != null and active.handle_key(key):
+		get_viewport().set_input_as_handled()
+		return
 	if key.keycode == KEY_A or key.keycode == KEY_D:
-		if not key.ctrl_pressed:
+		if not key.ctrl_pressed or not key.pressed:
 			_keys_spin[key.keycode] = key.pressed
 		return
 	if not key.pressed:
@@ -305,7 +316,7 @@ func _handle_key(key: InputEventKey) -> void:
 		KEY_P:
 			if not key.echo and not ctrl:
 				photo_requested.emit()
-		KEY_B, KEY_C, KEY_F, KEY_V, KEY_L, KEY_T:
+		KEY_B, KEY_C, KEY_F, KEY_V, KEY_M, KEY_L, KEY_T:
 			if key.echo or ctrl:
 				return
 			if tools.has(TOOL_KEYS[key.keycode]):

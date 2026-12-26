@@ -221,6 +221,13 @@ func attach(main: Node) -> void:
 	var decorate := tools.tools.get(&"decorate") as DecorationTool
 	if decorate != null:
 		decorate.piece_placed.connect(_on_piece_placed)
+	var arrange := tools.tools.get(&"arrange") as ArrangeTool
+	if arrange != null:
+		arrange.picked_up.connect(func(_p: Vector3) -> void: play(&"plip", -9.0, 1.2))
+		arrange.set_down.connect(func(_p: Vector3) -> void: play(&"pat", -5.0))
+		arrange.clicked_round.connect(func() -> void: play_limited(&"tick", 0.03, -14.0, 1.1))
+		arrange.copied.connect(func() -> void: play(&"pat", -5.0, 1.15))
+		arrange.removed.connect(func(_p: PackedVector3Array, _c: PackedColorArray) -> void: play(&"plip", -6.0, 0.75))
 	var coat := tools.tools.get(&"coat") as CoatTool
 	if coat != null:
 		coat.coat_applied.connect(func(_p: Vector3, _c: Color) -> void: play(&"coat", -3.0))

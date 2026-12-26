@@ -84,6 +84,24 @@ func _run() -> void:
 			print("BENCH ring cake, spinning: %s" % _describe(await _measure(context, 5.0, func(_t: float) -> void: pass)))
 		"techniques":
 			_build_technique_sampler(context)
+		"arrange":
+			_build_decorated(context)
+			await _wait_for_cake(context)
+			await _arrange_shots(context)
+			get_tree().quit()
+			return
+		"steady":
+			_build_decorated(context)
+			await _wait_for_cake(context)
+			await _steady_check(context)
+			get_tree().quit()
+			return
+		"arrange_bench":
+			_build_decorated(context)
+			await _wait_for_cake(context)
+			await _arrange_bench(context)
+			get_tree().quit()
+			return
 		"decorations":
 			_build_decorated(context)
 		"deco_bench":
@@ -580,6 +598,7 @@ func _input_test(context: EditorContext) -> void:
 	await _input_test_decorations(context)
 	await _input_test_e2(context)
 	await _input_test_techniques(context)
+	await _input_test_arrange(context)
 	await _input_test_sound(context)
 	print("INPUT_TEST %s (%d failures)" % ["PASSED" if _input_failures == 0 else "FAILED", _input_failures])
 
@@ -1244,6 +1263,327 @@ func _build_decorated(context: EditorContext) -> void:
 	print("DECORATED: %d decorations" % model.decorations.size())
 
 
+## Watches the picture while nothing should be happening and reports any frame
+## that suddenly looks different (saved as steady_N.png), with the camera and
+## mouse at that moment.
+func _steady_check(context: EditorContext) -> void:
+	var tools: ToolController = main.get("tools")
+	tools.select_tool(&"decorate")
+	context.set_decoration(Content.decoration(&"rose"))
+	await _point_at(_front_of(context, context.model.tiers[0], 0.72, 0.12))
+	var folder: String = args.get("shots", "user://")
+	var before := PackedByteArray()
+	var jumps: int = 0
+	var started: int = Time.get_ticks_msec()
+	var watched: int = 0
+	for i in range(300):
+		if Time.get_ticks_msec() - started > 12000:
+			break
+		watched += 1
+		await RenderingServer.frame_post_draw
+		var image: Image = get_viewport().get_texture().get_image()
+		image.resize(64, 36, Image.INTERPOLATE_NEAREST)
+		image.convert(Image.FORMAT_L8)
+		var now: PackedByteArray = image.get_data()
+		var change: float = 0.0
+		for k in range(before.size()):
+			change += absf(float(now[k]) - float(before[k]))
+		change /= float(now.size())
+		if change > 4.0:
+			jumps += 1
+			var camera: Camera3D = get_viewport().get_camera_3d()
+			print("STEADY frame %d jumped by %.1f, camera %s, mouse %s, buttons %d" % [i, change, camera.global_position, get_viewport().get_mouse_position(), Input.get_mouse_button_mask()])
+			get_viewport().get_texture().get_image().save_png(folder.path_join("steady_%d.png" % i))
+		before = now
+	print("STEADY %d jumps in %d frames" % [jumps, watched])
+
+
+## What arranging costs in script time on a cake with thousands of pieces.
+func _arrange_bench(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tools: ToolController = main.get("tools")
+	var tool: ArrangeTool = tools.tools[&"arrange"]
+	var definition := Content.decoration(&"rainbow_sprinkles") as DecorationDefinition
+	var spray: Array[DecorationData] = []
+	var rng := RandomNumberGenerator.new()
+	var bottom: TierData = model.tiers[0]
+	for i in range(2000):
+		var a: float = rng.randf() * TAU
+		var normal := Vector3(cos(a), 0.0, sin(a))
+		var piece := DecorationData.new()
+		piece.id = model.new_id()
+		piece.def_id = definition.id
+		piece.tier_id = bottom.id
+		piece.rng_seed = i
+		piece.set_id = i / 50 + 1
+		piece.transform = Transform3D(Basis(Vector3.UP.cross(normal), normal, Vector3.UP).orthonormalized(), normal * bottom.radius + Vector3(0.0, rng.randf_range(0.2, bottom.height - 0.2), 0.0))
+		spray.append(piece)
+	context.commands.run(AddDecorationsCommand.new(spray))
+	tools.select_tool(&"arrange")
+	await get_tree().process_frame
+	var to_canvas: Transform2D = get_viewport().get_final_transform().affine_inverse()
+	var spots: Array[Vector2] = []
+	for i in range(60):
+		spots.append(to_canvas * _front_of(context, bottom, 0.3 + 0.4 * float(i % 7) / 6.0, -0.5 + float(i) / 60.0))
+	tool.picker.pick(spots[0], context.picker.pick(spots[0]))
+	var times: Array[float] = []
+	for spot in spots:
+		var hit: CakePicker.Hit = context.picker.pick(spot)
+		var started: int = Time.get_ticks_usec()
+		tool.picker.pick(spot, hit)
+		times.append(float(Time.get_ticks_usec() - started) / 1000.0)
+	_print_times("finding the piece under the pointer, %d pieces" % model.decorations.size(), times)
+	var rose: DecorationData = _nearest_piece(model, &"rose", _front_angle(context))
+	var ribbon_like: DecorationData = _nearest_piece(model, &"topper_sign", _front_angle(context))
+	var groups: Array = [["one rose", [rose.id]], ["the sign", [ribbon_like.id]], ["a spray of 50", spray.slice(0, 50).map(func(p: DecorationData) -> int: return p.id)], ["2000 at once", spray.map(func(p: DecorationData) -> int: return p.id)]]
+	for group: Array in groups:
+		tool.select(group[1])
+		tool.set("_press_piece", model.decoration_by_id(group[1][0]))
+		tool.set("_press_at", spots[0])
+		tool.call("_begin_drag")
+		times.clear()
+		for i in range(30):
+			var started: int = Time.get_ticks_usec()
+			tool.update(0.016, null, spots[0] + Vector2(float(i), -float(i)))
+			times.append(float(Time.get_ticks_usec() - started) / 1000.0)
+			await get_tree().process_frame
+		_print_times("moving %s, each frame" % group[0], times)
+		var started: int = Time.get_ticks_usec()
+		tool.finish_now()
+		print("BENCH putting it down: %.1f ms" % (float(Time.get_ticks_usec() - started) / 1000.0))
+
+
+func _print_times(title: String, times: Array[float]) -> void:
+	times.sort()
+	print("BENCH %s: typical %.2f ms, slowest %.2f ms" % [title, times[times.size() / 2], times[times.size() - 1]])
+
+
+## Pictures of the Arrange tool at work: hovering, one piece chosen, a group,
+## a ribbon, and a piece in the hand.
+func _arrange_shots(context: EditorContext) -> void:
+	var tools: ToolController = main.get("tools")
+	var tool: ArrangeTool = tools.tools[&"arrange"]
+	var placing: DecorationTool = tools.tools[&"decorate"]
+	var folder: String = args.get("shots", "user://")
+	var model: CakeModel = context.model
+	var bottom: TierData = model.tiers[0]
+	context.set_color(Color(0.95, 0.7, 0.76))
+	placing.wrap_ribbon(Content.decoration(&"satin_ribbon_bow"), model.tiers[1].id, 0.1, _front_angle(context), _front_angle(context) + TAU)
+	tools.select_tool(&"decorate")
+	context.set_decoration(Content.decoration(&"rose"))
+	# The shelf pictures are drawn a couple of frames each.
+	for i in range(260):
+		await get_tree().process_frame
+	await _point_at(_front_of(context, bottom, 0.72, 0.2))
+	_save_shot(folder, "arrange_0_placing")
+	main.get("hud").call("toggle_help")
+	await _point_at(Vector2(960.0, 80.0))
+	_save_shot(folder, "arrange_9_help")
+	main.get("hud").call("toggle_help")
+	tools.select_tool(&"arrange")
+	await _point_at(Vector2(960.0, 80.0))
+	_save_shot(folder, "arrange_1_empty")
+	var front: float = _front_angle(context)
+	var rose: DecorationData = _nearest_piece(model, &"rose", front)
+	await _point_at(_piece_on_screen(context, rose))
+	_save_shot(folder, "arrange_2_hover")
+	tool.select([rose.id])
+	await _point_at(Vector2(960.0, 80.0))
+	_save_shot(folder, "arrange_3_chosen")
+	var heart: DecorationData = _nearest_piece(model, &"fondant_heart", front)
+	tool.select([heart.id, _nearest_piece(model, &"fondant_star", front).id])
+	await _point_at(Vector2(960.0, 80.0))
+	_save_shot(folder, "arrange_4_two")
+	tool.select([_nearest_piece(model, &"satin_ribbon_bow", front).id])
+	await _point_at(Vector2(960.0, 80.0))
+	_save_shot(folder, "arrange_5_ribbon")
+	tool.select([_nearest_piece(model, &"topper_sign", front).id])
+	await _point_at(Vector2(960.0, 80.0))
+	_save_shot(folder, "arrange_6_sign")
+	tool.select([])
+	var from: Vector2 = _piece_on_screen(context, rose)
+	_send_motion(from, Vector2.ZERO, 0)
+	await get_tree().process_frame
+	_send_button(from, true)
+	var to: Vector2 = _front_of(context, bottom, 0.45, -0.1)
+	for i in range(12):
+		_send_motion(from.lerp(to, float(i) / 11.0), Vector2.ONE, MOUSE_BUTTON_MASK_LEFT)
+		await get_tree().process_frame
+	for i in range(14):
+		await get_tree().process_frame
+	_save_shot(folder, "arrange_7_carried")
+	_send_button(to, false)
+	for i in range(40):
+		await get_tree().process_frame
+	_save_shot(folder, "arrange_8_landed")
+
+
+func _point_at(position: Vector2) -> void:
+	_send_motion(position, Vector2.ONE, 0)
+	for i in range(24):
+		await get_tree().process_frame
+
+
+## The piece of one kind nearest to an angle round the cake.
+func _nearest_piece(model: CakeModel, def_id: StringName, angle: float) -> DecorationData:
+	var best: DecorationData = null
+	var least: float = INF
+	for piece in model.decorations:
+		var at: Vector3 = piece.transform.origin
+		var away: float = absf(wrapf(atan2(at.z, at.x) - angle, -PI, PI))
+		if piece.def_id == def_id and away < least:
+			least = away
+			best = piece
+	return best
+
+
+func _piece_on_screen(context: EditorContext, piece: DecorationData) -> Vector2:
+	var ball: Array = PiecePicker.bounds(piece, context.model)
+	return _screen_of(context, (ball[0] as Vector3) + Vector3(0.0, context.model.tier_base_y(piece.tier_id), 0.0))
+
+
+## Arrange with the real mouse and keys: choose, drag from the top down onto
+## the side, turn and resize with the knobs, recolour, copy, remove, sets, and
+## one undo for each.
+func _input_test_arrange(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tools: ToolController = main.get("tools")
+	var tool: ArrangeTool = tools.tools[&"arrange"]
+	var placing: DecorationTool = tools.tools[&"decorate"]
+	context.turntable.stop()
+	context.commands.run(TierCommands.ClearAll.new(model))
+	var tier: TierData = model.tiers[model.tiers.size() - 1]
+	var front: float = _front_angle(context)
+	var top := Vector3(cos(front), 0.0, sin(front)) * tier.radius * 0.45 + Vector3(0.0, tier.height, 0.0)
+	context.set_color(Color(0.95, 0.6, 0.7))
+	placing.place_one(Content.decoration(&"fondant_heart"), tier.id, top, Vector3.UP)
+	var id: int = model.decorations[0].id
+	_send_key(KEY_M, false)
+	await get_tree().process_frame
+	_expect(context.tool_id == &"arrange", "M selects the arrange tool")
+	var start: Vector2 = _piece_on_screen(context, model.decorations[0])
+	await _click(start)
+	_expect(tool.selection().size() == 1, "a click chooses the heart")
+	_expect(model.decorations[0].transform.origin.distance_to(top) < 0.05, "choosing does not move it")
+	var steps: int = context.commands.undo_count()
+	var path: Array[Vector2] = []
+	var goal: Vector2 = _front_of(context, tier, 0.5, 0.15)
+	for i in range(20):
+		path.append(start.lerp(goal, float(i) / 19.0))
+	await _drag(path)
+	var moved: DecorationData = model.decoration_by_id(id)
+	_expect(context.commands.undo_count() == steps + 1, "one drag is one undo step")
+	_expect(absf(moved.transform.origin.y - tier.height * 0.5) < 0.12 and absf(Vector2(moved.transform.origin.x, moved.transform.origin.z).length() - tier.radius) < 0.03, "it slid over the edge onto the side (%s)" % moved.transform.origin)
+	_expect(moved.transform.basis.z.normalized().y > 0.9 or moved.transform.basis.orthonormalized().y.y < 0.1, "it lies flat against the side")
+	_expect(moved.transform.basis.z.normalized().y > 0.9, "with its lobes up (%.2f)" % moved.transform.basis.z.normalized().y)
+	for i in range(16):
+		await get_tree().process_frame
+	# The knobs.
+	var handles: PieceHandles = (main.get("hud") as Hud).get_node("Root/PieceHandles")
+	var to_window: Transform2D = get_viewport().get_final_transform()
+	_expect(handles.visible and handles.turn_knob.visible, "the ring shows round the chosen piece")
+	var middle: Vector2 = to_window * (tool.screen_bounds()["center"] as Vector2)
+	var knob: Vector2 = to_window * (handles.turn_knob.get_global_rect().get_center())
+	path.clear()
+	for i in range(16):
+		path.append(middle + (knob - middle).rotated(PI * 0.5 * float(i) / 15.0))
+	var up_before: Vector3 = moved.transform.basis.z.normalized()
+	await _drag(path)
+	moved = model.decoration_by_id(id)
+	var turned: float = up_before.angle_to(moved.transform.basis.z.normalized())
+	_expect(absf(turned - PI * 0.5) < 0.15, "the turn knob turns it a quarter (%.0f degrees)" % rad_to_deg(turned))
+	_expect(context.commands.undo_count() == steps + 2, "as one undo step")
+	for i in range(3):
+		await get_tree().process_frame
+	knob = to_window * (handles.size_knob.get_global_rect().get_center())
+	var size: float = PieceMoves.size_of(moved)
+	path.clear()
+	for i in range(12):
+		path.append(middle + (knob - middle) * (1.0 + 0.5 * float(i) / 11.0))
+	await _drag(path)
+	moved = model.decoration_by_id(id)
+	_expect(absf(PieceMoves.size_of(moved) / size - 1.5) < 0.1, "the size knob makes it half as big again (%.2f)" % (PieceMoves.size_of(moved) / size))
+	# Colour, then keys gathered into one step.
+	context.set_color(Color(0.5, 0.7, 0.95))
+	_send_key(KEY_COMMA, false)
+	_send_key(KEY_COMMA, false)
+	await get_tree().process_frame
+	_expect(context.commands.undo_count() == steps + 3, "small changes wait to be one step")
+	tool.finish_now()
+	_expect(context.commands.undo_count() == steps + 4 and model.decoration_by_id(id).color.is_equal_approx(Color(0.5, 0.7, 0.95)), "then the colour is kept")
+	for i in range(4):
+		_send_key(KEY_Z, true)
+	await get_tree().process_frame
+	_expect(model.decoration_by_id(id).transform.origin.distance_to(top) < 0.05, "undo goes all the way back")
+	for i in range(4):
+		_send_key(KEY_Y, true)
+	await get_tree().process_frame
+	_expect(absf(model.decoration_by_id(id).transform.origin.y - moved.transform.origin.y) < 0.001, "and redo forward again")
+	# Copy and remove.
+	tool.select([id])
+	_send_key(KEY_D, true)
+	await get_tree().process_frame
+	_expect(model.decorations.size() == 2, "Ctrl+D makes a copy")
+	if model.decorations.size() == 2:
+		var apart: float = model.decorations[0].transform.origin.distance_to(model.decorations[1].transform.origin)
+		_expect(apart > 0.08 and apart < 0.8 and tool.selection()[0].id == model.decorations[1].id, "beside the first, and chosen (%.2f apart)" % apart)
+	_send_key(KEY_DELETE, false)
+	await get_tree().process_frame
+	_expect(model.decorations.size() == 1 and not tool.has_selection(), "Delete takes the copy off")
+	# A string of pearls is one set.
+	tools.select_tool(&"decorate")
+	context.set_decoration(Content.decoration(&"sugar_pearls"))
+	path.clear()
+	for i in range(30):
+		var a: float = front - 0.4 + float(i) * 0.02
+		path.append(_screen_of(context, Vector3(cos(a) * tier.radius * 0.7, model.tier_base_y(tier.id) + tier.height, sin(a) * tier.radius * 0.7)))
+	await _drag(path)
+	var pearls: int = model.decorations.size() - 1
+	_expect(pearls > 3, "a string of pearls (%d)" % pearls)
+	tools.select_tool(&"arrange")
+	await get_tree().process_frame
+	var pearl: Vector2 = _piece_on_screen(context, model.decorations[2])
+	await _click(pearl)
+	_expect(tool.selection().size() == 1, "a click takes one pearl")
+	await _click(pearl)
+	_expect(tool.selection().size() == pearls, "a double click takes the string (%d)" % tool.selection().size())
+	var heights: float = 0.0
+	path.clear()
+	for i in range(12):
+		path.append(pearl + Vector2(0.0, -4.0 * float(i)))
+	await _drag(path)
+	for piece in tool.selection():
+		heights = maxf(heights, absf(piece.transform.origin.y - tier.height))
+	_expect(heights < 0.05, "the string moved together and still lies on the top (%.3f)" % heights)
+	# A group too big to follow piece by piece still ends up on the surface.
+	var spray: Array[DecorationData] = []
+	for i in range(90):
+		var piece := DecorationData.new()
+		piece.id = model.new_id()
+		piece.def_id = &"rainbow_sprinkles"
+		piece.tier_id = tier.id
+		piece.transform.origin = Vector3(cos(front), 0.0, sin(front)) * tier.radius * 0.5 + Vector3(float(i % 10) * 0.02 - 0.1, tier.height, float(i / 10) * 0.02 - 0.1)
+		spray.append(piece)
+	context.commands.run(AddDecorationsCommand.new(spray, "Sprinkles"))
+	var ids: Array = spray.map(func(piece: DecorationData) -> int: return piece.id)
+	tool.select(ids)
+	var at: Vector2 = _piece_on_screen(context, spray[45])
+	var was: Vector3 = spray[45].transform.origin
+	await get_tree().process_frame
+	path.clear()
+	for i in range(14):
+		path.append(at + Vector2(6.0 * float(i), 0.0))
+	await _drag(path)
+	heights = 0.0
+	for id_now: int in ids:
+		heights = maxf(heights, absf(model.decoration_by_id(id_now).transform.origin.y - tier.height))
+	_expect(model.decoration_by_id(ids[45]).transform.origin.distance_to(was) > 0.1 and heights < 0.06, "ninety sprinkles move together and land on the top (%.3f off)" % heights)
+	await _drag([pearl + Vector2(0.0, -300.0)] as Array[Vector2])
+	_send_key(KEY_B, false)
+	await get_tree().process_frame
+	_expect(not tool.has_selection(), "leaving the tool lets go")
+
+
 ## Decorations through real mouse and keyboard input: a click places a
 ## cherry, a sprinkle drag is one undo step, a drag along the rim pours a
 ## drip, and a candle is refused on the side of a tier.
@@ -1494,7 +1834,8 @@ func _fx_shots(context: EditorContext) -> void:
 func _save_shot(folder: String, shot_name: String) -> void:
 	var path: String = folder.path_join(shot_name + ".png")
 	get_viewport().get_texture().get_image().save_png(path)
-	print("SHOT ", path)
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	print("SHOT ", path, "  camera ", camera.global_position.snappedf(0.01) if camera != null else Vector3.ZERO)
 
 
 ## The sound panel: the speaker button opens it, a slider changes the

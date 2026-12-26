@@ -59,6 +59,18 @@ static func get_theme() -> Theme:
 	theme.set_font("font", "Button", font(true))
 	theme.set_font_size("font_size", "Button", 17)
 
+	var text_box := button_style(Color(1.0, 1.0, 1.0, 0.9), PANEL_BORDER, 12)
+	theme.set_stylebox("normal", "LineEdit", text_box)
+	var text_box_active: StyleBoxFlat = text_box.duplicate()
+	text_box_active.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	text_box_active.border_color = ACCENT
+	theme.set_stylebox("focus", "LineEdit", text_box_active)
+	theme.set_color("font_color", "LineEdit", TEXT)
+	theme.set_color("font_placeholder_color", "LineEdit", Color(TEXT_MUTED, 0.6))
+	theme.set_color("caret_color", "LineEdit", ACCENT)
+	theme.set_color("selection_color", "LineEdit", Color(ACCENT, 0.35))
+	theme.set_color("font_selected_color", "LineEdit", TEXT)
+
 	var slider_track := StyleBoxFlat.new()
 	slider_track.bg_color = Color(0.93, 0.86, 0.81)
 	slider_track.set_corner_radius_all(4)

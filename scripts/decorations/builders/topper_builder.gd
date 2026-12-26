@@ -19,6 +19,17 @@ func uses_text() -> bool:
 	return true
 
 
+## Every sign has the same board; only the words and colour differ. It is
+## built once and copied, so picking a sign up never makes the game wait.
+var _board: MeshArrays
+
+
+func board() -> MeshArrays:
+	if _board == null or Engine.is_editor_hint():
+		_board = build()
+	return _board
+
+
 func is_unique() -> bool:
 	return true
 
@@ -60,7 +71,7 @@ func build() -> MeshArrays:
 
 
 func build_unique(decoration: DecorationData, _tier: TierData) -> MeshArrays:
-	return baked(build(), Transform3D.IDENTITY, decoration.color)
+	return baked(board(), Transform3D.IDENTITY, decoration.color)
 
 
 func add_extras(node: Node3D, decoration: DecorationData) -> void:

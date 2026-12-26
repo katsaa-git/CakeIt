@@ -5,6 +5,8 @@ extends RefCounted
 ## size, colour, active tool). Tools and UI talk through this instead of
 ## holding references to each other.
 
+## Something on screen (a shelf button) asks for another tool.
+signal tool_requested(tool_id: StringName)
 signal tool_changed(tool_id: StringName)
 signal tip_changed(tip: TipDefinition)
 signal technique_changed(technique: TechniqueDefinition)
@@ -55,6 +57,10 @@ var selected_tier_id: int = 0
 var coat_naked: bool = false
 ## Decorations: the chosen size preset (0..2) and the words for topper signs.
 var decoration_size_index: int = 1
+## Fine-tuning on top of the preset (1 = exactly the preset).
+var decoration_fine_size: float = 1.0
+## Extra turn for the next pieces, chosen by the player (radians).
+var decoration_turn: float = 0.0
 var decoration_text: String = "Happy Birthday!"
 ## Finish of the picked colour: 0 plain, 1 metallic (metallic swatches).
 var shine: float = 0.0
@@ -244,6 +250,17 @@ func set_coat_naked(naked: bool) -> void:
 	coat_style_changed.emit(naked)
 
 
+## Size of the next `definition` placed (1 = its built size).
+func decoration_size(definition: DecorationDefinition) -> float:
+	return definition.preset_size(decoration_size_index) * decoration_fine_size
+
+
+func set_decoration_size(definition: DecorationDefinition, value: float) -> void:
+	decoration_fine_size = clampf(value, PieceMoves.MIN_SIZE, PieceMoves.MAX_SIZE) / definition.preset_size(decoration_size_index)
+	decoration_size_changed.emit(decoration_size_index)
+
+
 func set_decoration_size_index(index: int) -> void:
 	decoration_size_index = clampi(index, 0, 2)
+	decoration_fine_size = 1.0
 	decoration_size_changed.emit(decoration_size_index)

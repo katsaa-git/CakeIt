@@ -74,8 +74,11 @@ func _draw() -> void:
 	UiIcons.draw(self, icon_id, Rect2(center - Vector2(icon_extent, icon_extent) * 0.5, Vector2(icon_extent, icon_extent)), color)
 	var font: Font = UiTheme.font(true)
 	if not caption_text.is_empty():
-		var text_width: float = font.get_string_size(caption_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		draw_string(font, Vector2((size.x - text_width) * 0.5, size.y - 6.0), caption_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiTheme.TEXT if button_pressed else UiTheme.TEXT_MUTED)
+		var text_size: int = 13
+		while text_size > 9 and font.get_string_size(caption_text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x > size.x - 9.0:
+			text_size -= 1
+		var text_width: float = font.get_string_size(caption_text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
+		draw_string(font, Vector2((size.x - text_width) * 0.5, size.y - 6.0), caption_text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, UiTheme.TEXT if button_pressed else UiTheme.TEXT_MUTED)
 	if not hotkey.is_empty():
 		var key_width: float = font.get_string_size(hotkey, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0
 		var key_rect := Rect2(Vector2(size.x - key_width - 4.0, 4.0), Vector2(key_width, 15.0))

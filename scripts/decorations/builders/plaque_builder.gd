@@ -12,6 +12,17 @@ extends DecorationBuilder
 @export var default_text: String = "Congratulations"
 
 
+## Every sign has the same board; only the words and colour differ. It is
+## built once and copied, so picking a sign up never makes the game wait.
+var _board: MeshArrays
+
+
+func board() -> MeshArrays:
+	if _board == null or Engine.is_editor_hint():
+		_board = build()
+	return _board
+
+
 func is_unique() -> bool:
 	return true
 
@@ -43,8 +54,12 @@ static func _rim(p: Vector2, wide: float, tall: float, thick: float) -> float:
 	return thick * (0.55 * smoothstep(0.8, 0.86, away) - 0.12 * smoothstep(0.8, 0.5, away))
 
 
+func shape_key(decoration: DecorationData, tier: TierData) -> Array:
+	return [decoration.color, decoration.text, snappedf(side_curve(decoration, tier), 0.001)]
+
+
 func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
-	var piece: MeshArrays = build()
+	var piece: MeshArrays = baked(board(), Transform3D.IDENTITY, Color.WHITE)
 	wrap_round(piece, side_curve(decoration, tier))
 	return baked(piece, Transform3D.IDENTITY, decoration.color)
 

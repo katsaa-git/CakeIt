@@ -16,8 +16,8 @@ branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.e
 | 1 | Stable and smooth, fast long strokes | Done |
 | 2 | Look pass and model overhaul | Done |
 | 3 | Tips and techniques as separate choices | Done |
-| 4 | First decorations: pick up, move, rotate, scale | **Next.** Placing works, moving does not |
-| 5 | Spatula in three stages | Only smoothing exists |
+| 4 | First decorations: pick up, move, rotate, scale | Done |
+| 5 | Spatula in three stages | **Next.** Only smoothing exists |
 | 6 | Sound, animation, interface polish, photo mode, save/load | Sound done; the rest partly or not started. Then **checkpoint A: stop** |
 | 7 | Demo slice | Then **checkpoint B: stop** |
 | 8 | Full town, Steam, release | |
@@ -177,6 +177,12 @@ autosave. Every data class already has `to_dict` / `from_dict`.
 | Left-drag on the cake | Pipe |
 | Left-click on the cake | A dot / kiss / single stamp (hold still to make it bigger) |
 | Decorations: click / drag / hold | Place one, a string (pearls), a spray (sprinkles), drag along the rim (drips) or round the side (ribbons; a click wraps all the way) |
+| Decorations: hold and drag a single piece | Slide it before letting go |
+| Arrange: click / Shift + click / double-click | Choose a piece / add or take away / choose everything placed in the same press |
+| Arrange: drag | Slide the chosen pieces over the top, sides, tiers and plate |
+| Arrange: the two knobs on the ring | Turn and resize |
+| , and . or Shift + wheel | Turn the decoration (placing or arranging) |
+| Arrange: Ctrl + D, Delete, Esc | Copy, remove, let go (Esc during a drag puts it back) |
 | Lustre dust: hold and brush | Dust shimmer where you brush; the longer, the richer |
 | Right-drag | Orbit the camera |
 | Mouse wheel | Zoom (over a shelf: next / previous page) |
@@ -185,10 +191,10 @@ autosave. Every data class already has `to_dict` / `from_dict`.
 | Drag the stand's rim, or Space + left-drag | Spin the turntable (flick it to let it coast) |
 | A / D (hold) | Spin the turntable smoothly |
 | R | Auto-spin on / off |
-| 1, 2, 3 | Tip size presets (with the dust brush: brush size) |
-| Ctrl + wheel, or [ and ] | Fine-tune tip size |
+| 1, 2, 3 | Size presets of whatever is in hand: tip, decoration or dust brush |
+| Ctrl + wheel, or [ and ] | Fine-tune that size |
 | Tab / Shift + Tab | Next / previous tip |
-| B, C, F, V, L, T | Tools: piping bag, frosting coat, smoothing scraper, decorations, lustre dust, tiers |
+| B, C, F, V, M, L, T | Tools: piping bag, frosting coat, smoothing scraper, decorations, arrange, lustre dust, tiers |
 | Turntable ring (bottom right) | Drag round to spin; click the middle for auto-spin |
 | H | Controls card |
 | Speaker button (top right) | Volume, effects and seaside sliders |
@@ -245,6 +251,8 @@ Everything is created from code; there are no hand-made models.
   drag or hold on the cake (see "The decorations" below). Colours come from
   the palette (a metallic swatch makes them shine; a Mix gives each piece
   a colour from it) unless the item has its own (cherries, gold dragées).
+- **Arrange (M)**: pick up anything already placed and move, turn, resize,
+  recolour, copy or remove it (see "Arranging placed pieces").
 - **Lustre dust (L)**: a soft dusting brush. Pick a colour (the palette
   opens on Metallic), a brush size and how rich the shimmer gets
   (Whisper / Shimmer / Gold paint), then brush over the cake: coat, piping
@@ -405,6 +413,33 @@ How it works:
   decorations out on a plain cake, ribbons round the side and word pieces
   on the side too; `--scenario=decorations` is the original showcase.
 
+## Arranging placed pieces (milestone 4)
+
+Arrange is a tool of its own so that placing pieces close together never
+grabs one by accident.
+
+![Placing a rose, and a rose chosen with Arrange](arrange_tool.jpg)
+
+- `PiecePicker` finds the piece under the pointer (rough balls first, then
+  the exact mesh; tiny pieces get 13 pixels of grace). Decorations still
+  have no physics shapes.
+- `PieceMoves` is the sums: carrying a piece round an edge without it
+  spinning, keeping its foot on the surface when resized (35% to 260%).
+- `ArrangeTool` takes the chosen pieces out of their tier's layer into a
+  "hand" layer (`PieceLayers`) while they change, and writes to the cake
+  only at the end, as one `EditDecorationsCommand`. Key and wheel changes
+  close together become one undo step (0.45 s).
+- Up to 60 pieces follow the surface piece by piece. Bigger groups move as
+  one stiff piece and settle on the surface when released.
+- Pieces that only make sense on top (candles, signs) refuse the sides.
+  Ribbons slide up, down and round; drips slide round.
+- Pieces placed in one press share `DecorationData.set_id` (saved as
+  `"set"`, left out when there is none, so old saves are unchanged).
+- The glow is drawn with the stencil buffer (`piece_mask`, `piece_glow`):
+  a pale line with a rose one outside it, so it shows on any colour.
+- `PieceHandles` is the ring, knobs and small bar on the cake. The size knob
+  moves to the top left when the shelf would cover it.
+
 ## Adding a new decoration
 
 1. Copy a file in `data/decorations/` and change `id`, `display_name`,
@@ -522,6 +557,9 @@ How it works:
 - Tier demo: `... --path . -- --scenario=tiers --shots=C:/some/folder`
 - Ten tips on one cake: `... --path . -- --scenario=tips --shots=C:/some/folder --angles=overhead,close` (`--page=2` for the E2 tips)
 - Every decoration on a two-tier cake: `... --path . -- --scenario=decorations --shots=C:/some/folder --angles=front,close,high`
+- Arrange tool pictures: `... --path . -- --scenario=arrange --shots=C:/some/folder` (the folder must exist)
+- Arrange tool cost with 2,400 pieces: `... --path . -- --scenario=arrange_bench`
+- Broken frames: `... --path . -- --scenario=steady --shots=C:/some/folder` watches a still picture and saves any frame that jumps
 - Decorated cake benchmark: `... --path . -- --scenario=deco_bench`
 - One tab of decorations up close: `... --path . -- --scenario=gallery --tab=fruit --shots=C:/some/folder --angles=overhead,front`
 - Lustre dust and metallic colours: `... --path . -- --scenario=shimmer --shots=C:/some/folder --angles=close,front`
@@ -545,6 +583,18 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### Arranging (milestone 4, December 2026)
+
+Script time on a cake with 2,425 pieces, another game running:
+
+| | Typical | Slowest |
+| --- | --- | --- |
+| Finding the piece under the pointer | 0.5 ms | 7.8 ms |
+| Moving one rose, each frame | 0.5 ms | 0.7 ms |
+| Moving a spray of 50, each frame | 4.0 ms | 6.6 ms |
+| Moving 2,000 at once, each frame | 0.2 ms | 57 ms (picking up) |
+| Putting down 1 / 50 / 2,000 | 1 / 9 / 457 ms | |
 
 ### Model overhaul, batch 1 (December 2026)
 
@@ -721,8 +771,10 @@ a long stroke cost ~39 ms. What changed then:
   borders) and only wrap round tiers, not the stand.
 - Decorations are not pickable (you cannot pipe on top of a fondant heart;
   the piping lands on the cake underneath).
-- A single decoration can only be removed with undo or Clear all; a "pick
-  up" or eraser is planned for G.
+- Putting down about 2,000 pieces at once pauses for half a second.
+- One screenshot, once, showed the wrong view with the cake missing. It did
+  not come back in 400 watched frames. Screenshots now print the camera
+  position; `--scenario=steady` looks for it.
 - Start-up: the fade-in covers shader warm-up for the main materials; a
   material seen for the first time later can still hitch once.
 - Clicks with the petal and ruffle tips lean one way or the other depending
@@ -732,6 +784,9 @@ a long stroke cost ~39 ms. What changed then:
   cosy font would look better (G).
 - The interface still needs its polish pass (bigger icons, nicer tooltips,
   checks at other window sizes).
+- On battery the speed checks in `stroke_builder_tests` and `technique_tests`
+  can fail although nothing changed (1 ms becomes 5 ms after a second of
+  work, on old versions too). Run them on mains power.
 - On battery the laptop throttles to about half speed (heavy cake ~90 fps
   instead of ~150). Compare benchmark numbers only side by side.
 - The end-to-end input test failed once, on its first run right after a fresh
@@ -746,6 +801,13 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **4. Arranging decorations.** Pick up, move, turn, resize, recolour, copy
+  and remove placed pieces, alone or in groups, each one undo step. Placing:
+  the waiting piece is lit and shows the exact turn and size that will land,
+  single pieces can slide before release, decorations have a size slider,
+  and size keys no longer change the piping tip by mistake. The camera aims
+  a little lower so the shelf hides less of the cake.
 
 - **3. Techniques.** 23 techniques, 18 tips on the shelf (two new: Jumbo Star
   and Jumbo Round), adjustable spacing, guided piping and one-click full

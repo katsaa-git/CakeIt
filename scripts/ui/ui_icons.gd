@@ -127,6 +127,62 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, color: Color, acce
 				var dir: Vector2 = (end - arc2[arc2.size() - 2]).normalized()
 				var n := Vector2(-dir.y, dir.x)
 				ci.draw_colored_polygon(PackedVector2Array([end + dir * s * 0.09, end + n * s * 0.08, end - n * s * 0.08]), color)
+		&"arrange":
+			# A little flower with arrows all round: move it anywhere.
+			for k in range(4):
+				var way := Vector2.from_angle(PI * 0.5 * float(k))
+				var side := Vector2(-way.y, way.x)
+				var middle: Vector2 = pt(o, s, 0.5, 0.5)
+				ci.draw_line(middle + way * s * 0.22, middle + way * s * 0.36, color, w, true)
+				ci.draw_colored_polygon(PackedVector2Array([middle + way * s * 0.47, middle + way * s * 0.33 + side * s * 0.09, middle + way * s * 0.33 - side * s * 0.09]), color)
+			for k in range(5):
+				ci.draw_circle(pt(o, s, 0.5, 0.5) + Vector2.from_angle(TAU * float(k) / 5.0 - PI * 0.5) * s * 0.085, s * 0.07, accent)
+			ci.draw_circle(pt(o, s, 0.5, 0.5), s * 0.05, UiTheme.PANEL_SOLID)
+		&"copy":
+			for k in range(2):
+				var corner: Vector2 = pt(o, s, 0.2 + 0.22 * float(k), 0.2 + 0.22 * float(k))
+				var sheet := StyleBoxFlat.new()
+				sheet.bg_color = UiTheme.PANEL_SOLID if k == 1 else Color(accent, 0.35)
+				sheet.border_color = color
+				sheet.set_border_width_all(roundi(maxf(w, 1.5)))
+				sheet.set_corner_radius_all(roundi(s * 0.1))
+				ci.draw_style_box(sheet, Rect2(corner, Vector2(s, s) * 0.38))
+		&"set":
+			# A string of three pearls.
+			ci.draw_arc(pt(o, s, 0.5, 0.18), s * 0.42, 0.45, PI - 0.45, 20, color, w * 0.8, true)
+			for p: Vector2 in [Vector2(0.2, 0.46), Vector2(0.5, 0.6), Vector2(0.8, 0.46)]:
+				ci.draw_circle(pt(o, s, p.x, p.y), s * 0.13, UiTheme.PANEL_SOLID)
+				ci.draw_circle(pt(o, s, p.x, p.y), s * 0.13, Color(accent, 0.45))
+				ci.draw_arc(pt(o, s, p.x, p.y), s * 0.13, 0.0, TAU, 20, color, w * 0.8, true)
+		&"upright":
+			# Standing straight on a level line.
+			ci.draw_line(pt(o, s, 0.18, 0.84), pt(o, s, 0.82, 0.84), color, w, true)
+			ci.draw_line(pt(o, s, 0.5, 0.76), pt(o, s, 0.5, 0.3), accent, w * 1.3, true)
+			ci.draw_colored_polygon(PackedVector2Array([pt(o, s, 0.5, 0.12), pt(o, s, 0.36, 0.36), pt(o, s, 0.64, 0.36)]), color)
+		&"trash":
+			var bin := PackedVector2Array([pt(o, s, 0.26, 0.34), pt(o, s, 0.74, 0.34), pt(o, s, 0.68, 0.86), pt(o, s, 0.32, 0.86)])
+			ci.draw_colored_polygon(bin, Color(accent, 0.35))
+			ci.draw_polyline(_closed(bin), color, w, true)
+			ci.draw_line(pt(o, s, 0.18, 0.26), pt(o, s, 0.82, 0.26), color, w * 1.2, true)
+			ci.draw_line(pt(o, s, 0.42, 0.16), pt(o, s, 0.58, 0.16), color, w * 1.2, true)
+			for x: float in [0.43, 0.57]:
+				ci.draw_line(pt(o, s, x, 0.46), pt(o, s, x, 0.74), color, w * 0.8, true)
+		&"turn":
+			var sweep := PackedVector2Array()
+			for i in range(15):
+				var a: float = lerpf(-PI * 1.15, PI * 0.3, float(i) / 14.0)
+				sweep.append(pt(o, s, 0.5 + cos(a) * 0.32, 0.52 + sin(a) * 0.32))
+			ci.draw_polyline(sweep, color, w * 1.3, true)
+			var tail: Vector2 = sweep[14]
+			var along: Vector2 = (tail - sweep[13]).normalized()
+			var across := Vector2(-along.y, along.x)
+			ci.draw_colored_polygon(PackedVector2Array([tail + along * s * 0.2, tail + across * s * 0.14, tail - across * s * 0.14]), color)
+		&"resize":
+			for way: float in [1.0, -1.0]:
+				var end: Vector2 = pt(o, s, 0.5 + way * 0.34, 0.5 + way * 0.34)
+				ci.draw_line(pt(o, s, 0.5, 0.5), end, color, w * 1.3, true)
+				ci.draw_line(end, end - Vector2(way * s * 0.24, 0.0), color, w * 1.3, true)
+				ci.draw_line(end, end - Vector2(0.0, way * s * 0.24), color, w * 1.3, true)
 		&"plus":
 			ci.draw_line(pt(o, s, 0.5, 0.22), pt(o, s, 0.5, 0.78), color, w * 1.3, true)
 			ci.draw_line(pt(o, s, 0.22, 0.5), pt(o, s, 0.78, 0.5), color, w * 1.3, true)

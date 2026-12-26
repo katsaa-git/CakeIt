@@ -36,6 +36,8 @@ var tier_id: int = 0
 var model: CakeModel
 ## The tier's own materials (they carry its lustre dust).
 var materials: TierMaterials
+## Drawn instead of the pieces' own material: the glow round chosen pieces.
+var look: Material
 
 var _groups: Dictionary = {}
 var _unique: Dictionary = {}
@@ -82,11 +84,41 @@ func add(decoration: DecorationData) -> void:
 		_flames_dirty = true
 
 
+## Shows a piece as it is now, whether or not it was here before. A piece
+## built on its own is only rebuilt when its shape really changes.
+func update(decoration: DecorationData) -> void:
+	var definition := Content.decoration(decoration.def_id) as DecorationDefinition
+	var node: Node3D = _unique.get(decoration.id)
+	if definition == null or not definition.is_unique() or node == null or definition.builder == null:
+		add(decoration)
+		return
+	if node.get_meta("shape_key") != definition.builder.shape_key(decoration, _tier()):
+		add(decoration)
+		return
+	node.transform = definition.builder.piece_transform(decoration)
+	node.set_meta("decoration", decoration)
+
+
+## The built geometry of a piece that has its own (null for shared shapes).
+func mesh_of(decoration: DecorationData) -> Mesh:
+	var node: Node3D = _unique.get(decoration.id)
+	if node == null:
+		return null
+	for child in node.find_children("*", "MeshInstance3D", true, false):
+		return (child as MeshInstance3D).mesh
+	return null
+
+
+func _tier() -> TierData:
+	return model.tier_by_id(tier_id) if model != null else null
+
+
 func remove(decoration: DecorationData) -> void:
 	_pops.erase(decoration.id)
 	var node: Node3D = _unique.get(decoration.id)
 	if node != null:
 		_unique.erase(decoration.id)
+		node.visible = false
 		node.queue_free()
 	var definition := Content.decoration(decoration.def_id) as DecorationDefinition
 	if definition == null or definition.is_unique():
@@ -121,7 +153,7 @@ func flush() -> void:
 	for group: Group in _groups.values():
 		if group.dirty:
 			_rebuild(group)
-	if _flames_dirty:
+	if _flames_dirty and look == null:
 		_rebuild_flames()
 
 
@@ -200,6 +232,8 @@ static func _group_key(id: StringName, variant: int) -> String:
 
 
 func _material_for(definition: DecorationDefinition) -> Material:
+	if look != null:
+		return look
 	return materials.decoration(definition) if materials != null else definition.material()
 
 
@@ -218,7 +252,7 @@ func _group(definition: DecorationDefinition, variant: int) -> Group:
 		multimesh.mesh = definition.mesh(variant)
 		group.node.multimesh = multimesh
 		group.node.material_override = _material_for(definition)
-		group.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if definition.casts_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		group.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if definition.casts_shadow and look == null else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(group.node)
 		_groups[key] = group
 	return group
@@ -247,6 +281,7 @@ func _add_unique(definition: DecorationDefinition, decoration: DecorationData) -
 	var old: Node3D = _unique.get(decoration.id)
 	if old != null:
 		_unique.erase(decoration.id)
+		old.visible = false
 		old.queue_free()
 	var node: Node3D
 	if definition.scene_override != null:
@@ -257,14 +292,17 @@ func _add_unique(definition: DecorationDefinition, decoration: DecorationData) -
 		var tier: TierData = model.tier_by_id(tier_id) if model != null else null
 		var mesh_instance := MeshInstance3D.new()
 		mesh_instance.mesh = definition.builder.build_unique(decoration, tier).to_mesh(_material_for(definition))
-		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if definition.casts_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if definition.casts_shadow and look == null else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if decoration.shine > 0.0:
 			mesh_instance.set_instance_shader_parameter("piece_shine", decoration.shine)
 		node.add_child(mesh_instance)
 		node.transform = definition.builder.piece_transform(decoration)
-		definition.builder.add_extras(node, decoration)
+		if look == null:
+			definition.builder.add_extras(node, decoration)
 	node.name = "%s%d" % [definition.id, decoration.id]
 	node.set_meta("decoration", decoration)
+	if definition.builder != null:
+		node.set_meta("shape_key", definition.builder.shape_key(decoration, _tier()))
 	add_child(node)
 	_unique[decoration.id] = node
 

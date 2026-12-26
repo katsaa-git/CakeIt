@@ -160,6 +160,19 @@ func remove_decoration(decoration_id: int) -> DecorationData:
 	return null
 
 
+func decoration_by_id(decoration_id: int) -> DecorationData:
+	var index: int = _insert_index(decorations, decoration_id)
+	if index < decorations.size() and decorations[index].id == decoration_id:
+		return decorations[index]
+	return null
+
+
+## Swaps in changed data for a decoration (same id), in the same place.
+func replace_decoration(decoration: DecorationData) -> void:
+	if remove_decoration(decoration.id) != null:
+		add_decoration(decoration)
+
+
 func strokes_on(tier_id: int) -> Array[StrokeData]:
 	var out: Array[StrokeData] = []
 	for stroke in strokes:

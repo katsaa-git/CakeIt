@@ -443,6 +443,8 @@ class DecorationShelf extends HBoxContainer:
 	var _hint: Label
 	var _words: VBoxContainer
 	var _text: LineEdit
+	var _size_slider: HSlider
+	var _size_label: Label
 
 	func setup(new_context: EditorContext) -> void:
 		context = new_context
@@ -462,6 +464,15 @@ class DecorationShelf extends HBoxContainer:
 			tab.pressed.connect(func() -> void: _show_category(category))
 			tabs.add_child(tab)
 			_tabs[category] = tab
+		var space := Control.new()
+		space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(space)
+		var arrange := Shelves.pill("Move placed ones", "Pick up, turn, resize or remove what is already on the cake  (M)")
+		arrange.custom_minimum_size = Vector2(0.0, 34.0)
+		arrange.add_theme_font_size_override("font_size", 15)
+		arrange.add_theme_stylebox_override("normal", UiTheme.button_style(UiTheme.PANEL_SOLID, UiTheme.PANEL_BORDER))
+		arrange.pressed.connect(func() -> void: context.tool_requested.emit(&"arrange"))
+		tabs.add_child(arrange)
 		_items = CardStrip.new(8)
 
 		left.add_child(_items)
@@ -487,6 +498,21 @@ class DecorationShelf extends HBoxContainer:
 			button.pressed.connect(func() -> void: context.set_decoration_size_index(i))
 			row.add_child(button)
 			_size_buttons.append(button)
+		var fine := HBoxContainer.new()
+		fine.add_theme_constant_override("separation", 8)
+		sizes.add_child(fine)
+		_size_slider = HSlider.new()
+		_size_slider.custom_minimum_size = Vector2(150.0, 22.0)
+		_size_slider.min_value = PieceMoves.MIN_SIZE
+		_size_slider.max_value = PieceMoves.MAX_SIZE
+		_size_slider.step = 0.01
+		_size_slider.focus_mode = Control.FOCUS_NONE
+		_size_slider.tooltip_text = "Any size in between  ( [  ]  or Ctrl + wheel)"
+		_size_slider.value_changed.connect(func(value: float) -> void: context.set_decoration_size(context.decoration as DecorationDefinition, value))
+		fine.add_child(_size_slider)
+		_size_label = UiTheme.caption("", false, 15)
+		_size_label.custom_minimum_size = Vector2(48.0, 0.0)
+		fine.add_child(_size_label)
 		_hint = UiTheme.caption("", true, 14)
 		_hint.custom_minimum_size = Vector2(230.0, 0.0)
 		_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -540,7 +566,9 @@ class DecorationShelf extends HBoxContainer:
 		_items.reveal(_cards[definition.id])
 		for i in range(_size_buttons.size()):
 			_size_buttons[i].text = definition.preset_name(i)
-			_size_buttons[i].button_pressed = i == context.decoration_size_index
+			_size_buttons[i].button_pressed = i == context.decoration_size_index and is_equal_approx(context.decoration_fine_size, 1.0)
+		_size_slider.set_value_no_signal(context.decoration_size(definition))
+		_size_label.text = "%d%%" % roundi(context.decoration_size(definition) * 100.0)
 		match definition.placement:
 			DecorationDefinition.Placement.SCATTER:
 				_hint.text = "Hold and move to sprinkle."
@@ -551,9 +579,194 @@ class DecorationShelf extends HBoxContainer:
 			DecorationDefinition.Placement.BAND:
 				_hint.text = "Drag round the side of a tier, or click to wrap it all the way round."
 			_:
-				_hint.text = "Click to place." + (" Goes on top of a tier." if definition.top_only else "")
+				_hint.text = "Click to place; turn it with Shift + wheel." + (" Goes on top of a tier." if definition.top_only else "")
 		if definition.color_mode == DecorationDefinition.ColorMode.FIXED:
 			_hint.text += " Comes in its own colours."
 		elif definition.color_mode == DecorationDefinition.ColorMode.MIX:
 			_hint.text += " Comes mixed; pick a Mix to change it."
 		_words.visible = definition.uses_text()
+
+
+## Arrange: what is chosen, and everything that can be done with it. With
+## nothing chosen it says how to start.
+class ArrangeShelf extends HBoxContainer:
+	var context: EditorContext
+	var tool: ArrangeTool
+	var _empty: HBoxContainer
+	var _full: HBoxContainer
+	var _card: TipCard
+	var _count: Label
+	var _size_label: Label
+	var _size_box: VBoxContainer
+	var _straighten: Button
+	var _set: Button
+	var _words: VBoxContainer
+	var _text: LineEdit
+	var _pictures: Dictionary = {}
+
+	func setup(new_context: EditorContext, new_tool: ArrangeTool) -> void:
+		context = new_context
+		tool = new_tool
+		custom_minimum_size = Vector2(0.0, 112.0)
+		_build_empty()
+		_build_full()
+		tool.selection_changed.connect(_refresh)
+		tool.edited.connect(_refresh_numbers)
+		context.model.decoration_added.connect(func(_d: DecorationData) -> void: _refresh_empty.call_deferred())
+		context.model.reset.connect(func() -> void: _refresh_empty.call_deferred())
+		_refresh()
+
+	func set_thumbnail(key: Resource, texture: Texture2D) -> void:
+		if key is DecorationDefinition:
+			_pictures[(key as DecorationDefinition).id] = texture
+
+	var _empty_title: Label
+	var _empty_text: Label
+	var _all: Button
+
+	func _build_empty() -> void:
+		_empty = HBoxContainer.new()
+		_empty.add_theme_constant_override("separation", 22)
+		add_child(_empty)
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 2)
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_empty.add_child(words)
+		_empty_title = UiTheme.caption("", false, 20)
+		_empty_title.add_theme_font_override("font", UiTheme.font(true))
+		words.add_child(_empty_title)
+		_empty_text = UiTheme.caption("", true, 16)
+		words.add_child(_empty_text)
+		_all = _pill("Choose everything", "Every decoration on the cake  (Ctrl+A)")
+		_all.pressed.connect(tool.select_all)
+		_all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_empty.add_child(_all)
+		var add := _pill("Add decorations", "Back to placing new ones  (V)")
+		add.pressed.connect(func() -> void: context.tool_requested.emit(&"decorate"))
+		add.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_empty.add_child(add)
+
+	func _build_full() -> void:
+		_full = HBoxContainer.new()
+		_full.add_theme_constant_override("separation", 16)
+		add_child(_full)
+		var who := VBoxContainer.new()
+		who.add_theme_constant_override("separation", 0)
+		who.alignment = BoxContainer.ALIGNMENT_CENTER
+		_full.add_child(who)
+		_card = TipCard.new()
+		_card.custom_minimum_size = Vector2(120.0, 92.0)
+		_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		who.add_child(_card)
+		_count = UiTheme.caption("", true, 13)
+		_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		who.add_child(_count)
+		_full.add_child(Shelves.divider())
+		var turn := Shelves.section("Turn")
+		turn.alignment = BoxContainer.ALIGNMENT_CENTER
+		_full.add_child(turn)
+		var turns := HBoxContainer.new()
+		turns.add_theme_constant_override("separation", 4)
+		turn.add_child(turns)
+		var left := IconButton.make(&"undo", "Turn left  ( , )", "", "", 42.0)
+		left.pressed.connect(func() -> void: tool.turn_by(ArrangeTool.TURN_STEP))
+		turns.add_child(left)
+		var right := IconButton.make(&"redo", "Turn right  ( . )", "", "", 42.0)
+		right.pressed.connect(func() -> void: tool.turn_by(-ArrangeTool.TURN_STEP))
+		turns.add_child(right)
+		_straighten = _pill("Straighten", "Level and facing you")
+		_straighten.pressed.connect(tool.straighten)
+		turns.add_child(_straighten)
+		_size_box = Shelves.section("Size")
+		_size_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		_full.add_child(_size_box)
+		var sizes := HBoxContainer.new()
+		sizes.add_theme_constant_override("separation", 2)
+		_size_box.add_child(sizes)
+		var smaller := IconButton.make(&"minus", "Smaller  ( [ )", "", "", 42.0)
+		smaller.pressed.connect(func() -> void: tool.resize_by(1.0 / ArrangeTool.SIZE_STEP))
+		sizes.add_child(smaller)
+		_size_label = UiTheme.caption("", false, 17)
+		_size_label.custom_minimum_size = Vector2(56.0, 0.0)
+		_size_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sizes.add_child(_size_label)
+		var bigger := IconButton.make(&"plus", "Bigger  ( ] )", "", "", 42.0)
+		bigger.pressed.connect(func() -> void: tool.resize_by(ArrangeTool.SIZE_STEP))
+		sizes.add_child(bigger)
+		_full.add_child(Shelves.divider())
+		var actions := Shelves.section("Piece")
+		actions.alignment = BoxContainer.ALIGNMENT_CENTER
+		_full.add_child(actions)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		actions.add_child(row)
+		var copy := _pill("Copy", "Put another one beside it  (Ctrl+D)")
+		copy.pressed.connect(tool.duplicate_selected)
+		row.add_child(copy)
+		_set = _pill("Whole set", "Take everything placed along with it  (or double-click it)")
+		_set.pressed.connect(tool.select_set)
+		row.add_child(_set)
+		var remove := _pill("Remove", "Take it off the cake  (Delete)")
+		remove.set_meta("silent", true)
+		remove.pressed.connect(tool.remove_selected)
+		row.add_child(remove)
+		_full.tooltip_text = "Drag to move. Shift-click chooses more."
+		_words = Shelves.section("Words")
+		_words.alignment = BoxContainer.ALIGNMENT_CENTER
+		_full.add_child(_words)
+		_text = LineEdit.new()
+		_text.max_length = 32
+		_text.custom_minimum_size = Vector2(200.0, 38.0)
+		_text.text_changed.connect(func(value: String) -> void: tool.set_text(value))
+		_text.text_submitted.connect(func(_value: String) -> void: _text.release_focus())
+		_words.add_child(_text)
+
+	## A quiet button with a visible edge.
+	func _pill(text: String, hint: String) -> Button:
+		var button := Shelves.pill(text, hint)
+		button.add_theme_stylebox_override("normal", UiTheme.button_style(UiTheme.PANEL_SOLID, UiTheme.PANEL_BORDER))
+		return button
+
+	func _refresh_empty() -> void:
+		var bare: bool = context.model.decorations.is_empty()
+		_empty_title.text = "No decorations on the cake yet" if bare else "Click a decoration to pick it up"
+		_empty_text.text = "Add a few first, then come back to move them about." if bare else "Drag it anywhere on the cake. Double-click takes a whole string or spray."
+		_all.visible = not bare
+
+	func _refresh() -> void:
+		var pieces: Array[DecorationData] = tool.selection()
+		_empty.visible = pieces.is_empty()
+		_full.visible = not pieces.is_empty()
+		_refresh_empty()
+		if pieces.is_empty():
+			if _text.has_focus():
+				_text.release_focus()
+			return
+		var definition := Content.decoration(pieces[0].def_id) as DecorationDefinition
+		var same: bool = true
+		var words: bool = false
+		for piece in pieces:
+			same = same and piece.def_id == pieces[0].def_id
+			words = words or (Content.decoration(piece.def_id) as DecorationDefinition).uses_text()
+		_card.title = definition.display_name if same else "Mixed pieces"
+		_card.thumbnail = _pictures.get(definition.id)
+		_card.tint_thumbnail = TipCard.make_tint(definition)
+		_count.visible = pieces.size() > 1
+		_count.text = "%d pieces" % pieces.size()
+		_set.visible = tool.has_more_in_set()
+		_straighten.visible = pieces.any(func(piece: DecorationData) -> bool: return not PieceMoves.goes_round(Content.decoration(piece.def_id)))
+		_words.visible = words
+		if words and not _text.has_focus():
+			for piece in pieces:
+				if (Content.decoration(piece.def_id) as DecorationDefinition).uses_text():
+					_text.text = piece.text
+					break
+		_refresh_numbers()
+
+	func _refresh_numbers() -> void:
+		var pieces: Array[DecorationData] = tool.selection()
+		if pieces.is_empty():
+			return
+		_card.color = pieces[0].color
+		_size_label.text = "%d%%" % roundi(tool.shown_size() * 100.0)
+		_size_box.modulate.a = 1.0 if tool.can_resize() else 0.4

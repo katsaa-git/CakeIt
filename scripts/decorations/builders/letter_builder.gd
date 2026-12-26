@@ -33,6 +33,10 @@ func build() -> MeshArrays:
 	return word(default_text, TINTABLE)
 
 
+func shape_key(decoration: DecorationData, tier: TierData) -> Array:
+	return [decoration.color, decoration.text, snappedf(side_curve(decoration, tier), 0.001)]
+
+
 func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
 	var text: String = decoration.text if not decoration.text.strip_edges().is_empty() else default_text
 	var piece: MeshArrays = word(text, TINTABLE)

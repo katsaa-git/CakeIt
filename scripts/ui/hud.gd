@@ -16,6 +16,7 @@ const TOOL_BUTTONS: Array = [
 	[&"coat", "Frosting coat", "C"],
 	[&"spatula", "Smoothing scraper", "F"],
 	[&"decorate", "Decorations", "V"],
+	[&"arrange", "Arrange decorations", "M"],
 	[&"dust", "Lustre dust", "L"],
 	[&"tiers", "Tiers", "T"],
 ]
@@ -50,6 +51,10 @@ func setup(new_context: EditorContext, new_tools: ToolController) -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
+	if tools.tools.has(&"arrange"):
+		var handles := PieceHandles.new()
+		handles.setup(tools.tools[&"arrange"])
+		_root.add_child(handles)
 	_build_tool_rail()
 	_build_shelf()
 	_build_palette()
@@ -183,6 +188,11 @@ func _build_shelf() -> void:
 		_shelves[&"decorate"] = decorate
 		thumbnails.rendered.connect(decorate.set_thumbnail)
 		thumbnails.render_decorations.call_deferred(Content.decorations())
+	if tools.tools.has(&"arrange"):
+		var arrange := Shelves.ArrangeShelf.new()
+		arrange.setup(context, tools.tools[&"arrange"])
+		_shelves[&"arrange"] = arrange
+		thumbnails.rendered.connect(arrange.set_thumbnail)
 	var coat := Shelves.CoatShelf.new()
 	coat.setup(context)
 	_shelves[&"coat"] = coat
@@ -341,8 +351,10 @@ func _build_help() -> void:
 		["E", "Look straight down on the cake, and back"],
 		["Turntable ring, stand rim, Space + drag", "Spin the cake (flick it to let it coast)"],
 		["A / D  ·  R", "Spin smoothly  ·  auto-spin"],
-		["B  C  F  V  L  T", "Piping, coat, scraper, decorations, lustre dust, tiers"],
+		["B  C  F  V  M  L  T", "Piping, coat, scraper, decorations, arrange, lustre dust, tiers"],
 		["1 2 3  ·  [ ]  ·  Ctrl + wheel", "Size presets  ·  fine-tune size"],
+		[",  .  ·  Shift + wheel", "Turn a decoration, before or after placing it"],
+		["Delete  ·  Ctrl+D", "Remove or copy the chosen decoration"],
 		["Tab  ·  Q", "Next tip  ·  next technique"],
 		["G  ·  ,  .", "Free, guided or full-ring piping  ·  closer or further apart"],
 		["Ctrl+Z  ·  Ctrl+Y", "Undo  ·  redo"],
@@ -411,7 +423,7 @@ func _on_tool_changed(tool_id: StringName) -> void:
 	for id: StringName in _shelves:
 		(_shelves[id] as Control).visible = id == tool_id
 	_shelf_panel.visible = _shelves.has(tool_id)
-	_palette.visible = tool_id in [&"pipe", &"coat", &"decorate", &"dust"]
+	_palette.visible = tool_id in [&"pipe", &"coat", &"decorate", &"arrange", &"dust"]
 	# Collapse to zero size at the anchor; the panel then grows up and out to
 	# exactly fit the new shelf (its minimum size).
 	_shelf_panel.offset_left = 0.0

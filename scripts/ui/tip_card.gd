@@ -48,11 +48,16 @@ static func make_technique(technique: TechniqueDefinition, hotkey_hint: String =
 static func make_for(definition: DecorationDefinition) -> TipCard:
 	var card := TipCard.new()
 	card.title = definition.display_name
-	card.tint_thumbnail = definition.uses_palette() and definition.placement != DecorationDefinition.Placement.RIM and definition.placement != DecorationDefinition.Placement.BAND
+	card.tint_thumbnail = make_tint(definition)
 	card.toggle_mode = true
 	card.custom_minimum_size = Vector2(100.0, 96.0)
 	card.tooltip_text = "%s\n%s" % [definition.display_name, definition.description]
 	return card
+
+
+## True when a decoration's picture is white and takes the picked colour.
+static func make_tint(definition: DecorationDefinition) -> bool:
+	return definition.uses_palette() and not PieceMoves.goes_round(definition)
 
 
 func _ready() -> void:

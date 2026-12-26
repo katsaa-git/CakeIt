@@ -1,13 +1,14 @@
 class_name DecorationTool
 extends DecoratingTool
 ## Places decorations on the cake (and on the stand's plate):
-##   SINGLE   click for one (a cherry, a rose, a candle, a sign);
+##   SINGLE   click for one (a cherry, a rose, a candle, a sign); keep the
+##            button down to slide it into place;
 ##   LINE     click for one, drag for an evenly spaced string (pearls);
 ##   SCATTER  hold and move to spray them round the cursor (sprinkles);
 ##   RIM      drag along a tier's top edge to pour a drip over it (ganache).
 ##   BAND     drag round the side of a tier to wrap a ribbon there; a click
 ##            wraps it all the way round (snapping to the base or top edge).
-## A soft ghost shows what will land where before clicking. Everything placed
+## A soft ghost shows exactly what will land where, turned as it will be. Everything placed
 ## in one press is a single undo step; while the button is held, pieces show
 ## in a temporary layer and become real on release.
 
@@ -17,7 +18,7 @@ signal placed(world_position: Vector3, count: int)
 ## sprinkle), or the start of a drip or ribbon.
 signal piece_placed(definition: DecorationDefinition, world_position: Vector3)
 
-const GHOST_ALPHA: float = 0.45
+const GHOST_ALPHA: float = 0.72
 
 var _ghost := MeshInstance3D.new()
 var _ghost_material := StandardMaterial3D.new()
@@ -32,6 +33,11 @@ var _spray: float = 0.0
 var _last_placed := Vector3.ZERO
 var _last_world := Vector3.ZERO
 var _warned: bool = false
+var _press_at := Vector2.ZERO
+## The little differences of the next piece, thrown before it is placed so the
+## ghost can show them: turn, tilt direction, tilt, size, seed.
+var _roll: Array = [0.0, 0.0, 0.0, 0.0, 0]
+var _ghost_words: String = ""
 
 # Rim (drip) state: the tier, and the unwrapped angles swept so far.
 var _rim_tier: int = 0
@@ -51,10 +57,20 @@ func _init() -> void:
 func setup(new_context: EditorContext) -> void:
 	super.setup(new_context)
 	_rng.randomize()
-	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_throw()
+	# Lit like the real thing, or a rose would be a flat pink disc. An unseen
+	# pass writes its depth first, so far petals don't show through near ones.
 	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_material.render_priority = 1
+	var depth_first := StandardMaterial3D.new()
+	depth_first.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	depth_first.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	depth_first.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+	depth_first.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	depth_first.next_pass = _ghost_material
+	_ghost_material.roughness = 0.55
 	_ghost_material.no_depth_test = false
-	_ghost.material_override = _ghost_material
+	_ghost.material_override = depth_first
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.top_level = true
 	_ghost.visible = false
@@ -94,17 +110,18 @@ func definition() -> DecorationDefinition:
 	return context.decoration as DecorationDefinition
 
 
-func press(hit: CakePicker.Hit, _screen_position: Vector2) -> bool:
+func press(hit: CakePicker.Hit, screen_position: Vector2) -> bool:
 	var def: DecorationDefinition = definition()
 	if def == null or hit == null:
 		return false
 	_pressing = true
+	_press_at = screen_position
 	_pending.clear()
 	_warned = false
 	_last_world = hit.world_position
 	match def.placement:
 		DecorationDefinition.Placement.SINGLE, DecorationDefinition.Placement.LINE:
-			_place(def, hit.tier_id, hit.local_position, hit.cake_normal)
+			_place(def, hit.tier_id, hit.local_position, PieceMoves.calm_normal(hit, context.model))
 			_last_placed = hit.cake_position
 		DecorationDefinition.Placement.SCATTER:
 			# A little burst straight away, so a single click leaves something.
@@ -131,7 +148,11 @@ func release() -> void:
 	_preview_layers.clear()
 	if _pending.is_empty():
 		return
+	_throw()
 	var batch: Array[DecorationData] = _pending.duplicate()
+	if batch.size() > 1:
+		for piece in batch:
+			piece.set_id = batch[0].id
 	_pending.clear()
 	context.commands.run(AddDecorationsCommand.new(batch, def.display_name if def != null else "Decoration"))
 	context.view.continue_pops(pops)
@@ -149,6 +170,10 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 	if not _pressing:
 		return
 	match def.placement:
+		DecorationDefinition.Placement.SINGLE:
+			if hit != null and screen_position.distance_to(_press_at) > ArrangeTool.DRAG_START:
+				_press_at = Vector2(-1e6, -1e6)
+				_slide(def, hit)
 		DecorationDefinition.Placement.LINE:
 			if hit != null:
 				var step: float = def.spacing * def.radius() * _size_scale(def)
@@ -166,12 +191,71 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 # --- Making pieces ------------------------------------------------------------
 
 func _size_scale(def: DecorationDefinition) -> float:
-	return def.preset_size(context.decoration_size_index)
+	return context.decoration_size(def)
+
+
+func _throw() -> void:
+	_roll = [_rng.randf() * TAU, _rng.randf() * TAU, _rng.randf(), _rng.randf_range(-1.0, 1.0), _rng.randi()]
+
+
+## The piece just set down follows the pointer until the button is let go.
+func _slide(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
+	var normal: Vector3 = PieceMoves.calm_normal(hit, context.model)
+	if not _allowed(def, normal):
+		return
+	if _pending.is_empty():
+		_place(def, hit.tier_id, hit.local_position, normal)
+		return
+	var piece: DecorationData = _pending[0]
+	var basis: Basis = _placement_basis(def, normal)
+	if piece.tier_id != hit.tier_id:
+		_preview_layer(piece.tier_id).remove(piece)
+		piece.tier_id = hit.tier_id
+	piece.transform = Transform3D(basis, hit.local_position - normal * PieceMoves.sink(def, basis.get_scale().y))
+	var layer: DecorationLayer = _preview_layer(piece.tier_id)
+	layer.pop_new = false
+	layer.update(piece)
+	layer.pop_new = true
+
+
+func handle_key(key: InputEventKey) -> bool:
+	var def: DecorationDefinition = definition()
+	if def == null or key.ctrl_pressed or key.meta_pressed:
+		return false
+	match key.keycode:
+		KEY_COMMA:
+			_turn(ArrangeTool.TURN_STEP)
+		KEY_PERIOD:
+			_turn(-ArrangeTool.TURN_STEP)
+		KEY_BRACKETLEFT:
+			context.set_decoration_size(def, _size_scale(def) / ArrangeTool.SIZE_STEP)
+		KEY_BRACKETRIGHT:
+			context.set_decoration_size(def, _size_scale(def) * ArrangeTool.SIZE_STEP)
+		KEY_1, KEY_2, KEY_3:
+			context.set_decoration_size_index(key.keycode - KEY_1)
+		_:
+			return false
+	return true
+
+
+func handle_wheel(direction: float, ctrl: bool, _shift: bool) -> bool:
+	var def: DecorationDefinition = definition()
+	if def == null:
+		return false
+	if ctrl:
+		context.set_decoration_size(def, _size_scale(def) * (ArrangeTool.SIZE_STEP if direction > 0.0 else 1.0 / ArrangeTool.SIZE_STEP))
+	else:
+		_turn(ArrangeTool.TURN_STEP * direction)
+	return true
+
+
+func _turn(angle: float) -> void:
+	context.decoration_turn = wrapf(context.decoration_turn + angle, -PI, PI)
 
 
 ## How a piece sits: standing out along the surface (or straight up), turned
-## at random or toward the viewer. `jitter` adds the random turn and tilt.
-func _placement_basis(def: DecorationDefinition, normal: Vector3, jitter: bool) -> Basis:
+## at random or toward the viewer, plus the turn the player chose.
+func _placement_basis(def: DecorationDefinition, normal: Vector3) -> Basis:
 	var up: Vector3 = Vector3.UP if def.align == DecorationDefinition.Align.UPRIGHT else normal.normalized()
 	var camera_basis: Basis = context.picker.spin_root.global_basis.inverse() * context.camera.global_basis
 	var forward: Vector3
@@ -179,20 +263,16 @@ func _placement_basis(def: DecorationDefinition, normal: Vector3, jitter: bool) 
 		forward = camera_basis.z if def.align == DecorationDefinition.Align.UPRIGHT else camera_basis.y
 	else:
 		forward = camera_basis.y
-		if jitter:
-			forward = forward.rotated(up, _rng.randf() * TAU)
+		forward = forward.rotated(up, _roll[0])
 	forward -= up * forward.dot(up)
 	if forward.length_squared() < 1e-6:
 		forward = TubeBuilder.any_perpendicular(up)
-	forward = forward.normalized()
+	forward = forward.normalized().rotated(up, context.decoration_turn)
 	var basis := Basis(up.cross(forward).normalized(), up, forward)
-	if jitter and def.max_tilt > 0.0:
-		var axis: Vector3 = forward.rotated(up, _rng.randf() * TAU)
-		basis = Basis(axis, deg_to_rad(_rng.randf() * def.max_tilt)) * basis
-	var scale: float = _size_scale(def)
-	if jitter:
-		scale *= 1.0 + _rng.randf_range(-def.size_jitter, def.size_jitter)
-	return basis.scaled(Vector3.ONE * scale)
+	if def.max_tilt > 0.0:
+		var axis: Vector3 = forward.rotated(up, _roll[1])
+		basis = Basis(axis, deg_to_rad(float(_roll[2]) * def.max_tilt)) * basis
+	return basis.scaled(Vector3.ONE * _size_scale(def) * (1.0 + float(_roll[3]) * def.size_jitter))
 
 
 func _allowed(def: DecorationDefinition, normal: Vector3) -> bool:
@@ -205,7 +285,7 @@ func _place(def: DecorationDefinition, tier_id: int, local_position: Vector3, no
 			_warned = true
 			context.toast("%s goes on top of a tier" % def.display_name)
 		return
-	var basis: Basis = _placement_basis(def, normal, true)
+	var basis: Basis = _placement_basis(def, normal)
 	var decoration := DecorationData.new()
 	decoration.id = context.model.new_id()
 	decoration.def_id = def.id
@@ -214,7 +294,9 @@ func _place(def: DecorationDefinition, tier_id: int, local_position: Vector3, no
 	decoration.transform = Transform3D(basis, local_position - normal.normalized() * sink)
 	decoration.color = _piece_color(def)
 	decoration.shine = _piece_shine(def)
-	decoration.rng_seed = _rng.randi()
+	decoration.rng_seed = _roll[4]
+	if def.placement != DecorationDefinition.Placement.SINGLE:
+		_throw()
 	if def.uses_text():
 		decoration.text = context.decoration_text
 	_pending.append(decoration)
@@ -287,12 +369,7 @@ func _begin_rim(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
 ## Where a ribbon pressed at height `y` goes: snapped down onto the base or
 ## up to the top edge when close, otherwise right there.
 func band_height(def: DecorationDefinition, tier: TierData, y: float) -> float:
-	var half: float = def.radius() * _size_scale(def)
-	if y < half * 2.4:
-		return half
-	if y > tier.height - half * 2.0:
-		return tier.height - half
-	return y
+	return PieceMoves.band_height(def, tier, y, _size_scale(def))
 
 
 func _update_rim(hit: CakePicker.Hit, screen_position: Vector2) -> void:
@@ -368,6 +445,11 @@ func _refresh_ghost() -> void:
 		_ghost.mesh = null
 		return
 	_ghost.mesh = def.mesh()
+	_ghost_words = context.decoration_text
+	if def.uses_text():
+		var sample := DecorationData.new()
+		sample.text = _ghost_words
+		_ghost.mesh = def.builder.build_unique(sample, null).to_mesh()
 	var color: Color = def.pick_color(context.color, RandomNumberGenerator.new())
 	color.a = GHOST_ALPHA
 	_ghost_material.albedo_color = color
@@ -394,13 +476,14 @@ func _show_cursor(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
 	if _pressing and def.placement == DecorationDefinition.Placement.SINGLE:
 		_ghost.visible = false
 		return
-	if _ghost_definition != def:
+	if _ghost_definition != def or (def.uses_text() and _ghost_words != context.decoration_text):
 		_refresh_ghost()
-	var allowed: bool = _allowed(def, hit.cake_normal)
+	var normal: Vector3 = PieceMoves.calm_normal(hit, context.model)
+	var allowed: bool = _allowed(def, normal)
 	_ghost.visible = _ghost.mesh != null
-	var basis: Basis = spin * _placement_basis(def, hit.cake_normal, false)
-	var sink: float = def.sink * def.radius() * _size_scale(def)
-	_ghost.global_transform = Transform3D(basis, hit.world_position - hit.world_normal * sink)
+	var basis: Basis = _placement_basis(def, normal)
+	var sink: float = PieceMoves.sink(def, basis.get_scale().y)
+	_ghost.global_transform = Transform3D(spin * basis, hit.world_position - spin * normal * sink)
 	var color: Color = _ghost_material.albedo_color
 	color.a = GHOST_ALPHA if allowed else GHOST_ALPHA * 0.35
 	_ghost_material.albedo_color = color
@@ -429,6 +512,7 @@ func place_one(def: DecorationDefinition, tier_id: int, local_position: Vector3,
 	context.set_decoration(def)
 	_pressing = true
 	_pending.clear()
+	_throw()
 	_place(def, tier_id, local_position, normal)
 	release()
 

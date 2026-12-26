@@ -42,6 +42,11 @@ func attach(main: Node) -> void:
 	var dust := tools.tools.get(&"dust") as DustTool
 	if dust != null:
 		dust.dusting.connect(_on_dusting)
+	var arrange := tools.tools.get(&"arrange") as ArrangeTool
+	if arrange != null:
+		arrange.removed.connect(func(places: PackedVector3Array, colors: PackedColorArray) -> void:
+			for i in range(places.size()):
+				puff(places[i], colors[i].lightened(0.4), 8, 0.05))
 	var view: CakeView = main.get("cake_view")
 	view.tier_added_visual.connect(_on_tier_added)
 
@@ -106,15 +111,17 @@ func _on_dusting(at: Vector3) -> void:
 
 func _on_tier_added(tier_view: TierView) -> void:
 	# The tier drops for ~0.38 s; bump the camera and puff some flour as it lands.
+	var view_id: int = tier_view.get_instance_id()
 	get_tree().create_timer(0.36).timeout.connect(func() -> void:
-		if not is_instance_valid(tier_view) or context == null:
+		var landed := instance_from_id(view_id) as TierView
+		if landed == null or context == null:
 			return
 		context.camera.nudge(Vector3.DOWN, 0.07)
-		var to_camera: Vector3 = context.camera.global_position - tier_view.global_position
+		var to_camera: Vector3 = context.camera.global_position - landed.global_position
 		to_camera.y = 0.0
-		var tier: TierData = context.model.tier_by_id(tier_view.tier_id)
+		var tier: TierData = context.model.tier_by_id(landed.tier_id)
 		var reach: float = tier.radius if tier != null else 1.0
-		var spot: Vector3 = tier_view.global_position + to_camera.normalized() * reach
+		var spot: Vector3 = landed.global_position + to_camera.normalized() * reach
 		puff(spot, Color(1.0, 0.98, 0.95), 18, 0.03))
 
 

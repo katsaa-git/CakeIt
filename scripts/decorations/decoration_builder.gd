@@ -52,6 +52,12 @@ func piece_transform(decoration: DecorationData) -> Transform3D:
 	return decoration.transform
 
 
+## Override for unique builders: everything the built geometry depends on. A
+## piece being moved is only rebuilt when this changes.
+func shape_key(decoration: DecorationData, _tier: TierData) -> Array:
+	return [decoration.color, decoration.text]
+
+
 ## Override for unique builders: extra nodes (a sign's words) for one piece,
 ## in the piece's own frame.
 func add_extras(_node: Node3D, _decoration: DecorationData) -> void:
