@@ -1403,21 +1403,6 @@ func _spatula_bench(context: EditorContext) -> void:
 			spatula._show_live())
 		var t1: int = Time.get_ticks_usec()
 		spatula.release()
-		if mode == 1:
-			var t9: int = Time.get_ticks_usec()
-			spatula._start(tier)
-			var t10: int = Time.get_ticks_usec()
-			spatula._step_to(way[0])
-			spatula._step_to(way[1])
-			await get_tree().process_frame
-			var t11: int = Time.get_ticks_usec()
-			var bytes: FrostPaint.Patch = spatula._canvas.read(0, Rect2i(0, 0, 2048, 256))
-			var t12: int = Time.get_ticks_usec()
-			tier.paint.put(bytes)
-			var t13: int = Time.get_ticks_usec()
-			spatula._canvas.write([bytes])
-			print("BENCH   parts: start %.1f, read %.1f, put %.1f, write %.1f ms" % [(t10 - t9) / 1000.0, (t12 - t11) / 1000.0, (t13 - t12) / 1000.0, (Time.get_ticks_usec() - t13) / 1000.0])
-			spatula.release()
 		var release_ms: float = float(Time.get_ticks_usec() - t1) / 1000.0
 		await get_tree().process_frame
 		t1 = Time.get_ticks_usec()
@@ -1445,12 +1430,17 @@ func _spatula_bench(context: EditorContext) -> void:
 	for i in range(100):
 		var a: float = float(i) * 0.37
 		spatula.work_path(tier.id, PackedVector3Array([Vector3(cos(a) * tier.radius, tier.height * (0.15 + 0.7 * fmod(float(i) * 0.31, 1.0)), sin(a) * tier.radius)]))
-	print("BENCH 100 dabs: %.1f ms each, undo history %.2f MB" % [float(Time.get_ticks_usec() - t2) / 100000.0, (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0])
+	var dabs_ms: float = float(Time.get_ticks_usec() - t2) / 100000.0
+	FrostPaint.Patch.finish_jobs()
+	await get_tree().process_frame
+	print("BENCH 100 dabs: %.1f ms each, undo history %.2f MB" % [dabs_ms, (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0])
 	before = Performance.get_monitor(Performance.MEMORY_STATIC)
 	context.set_spatula_mode(SpatulaTool.Mode.BLEND)
 	context.set_spatula_size(SpatulaTool.MAX_RADIUS)
 	for i in range(10):
 		spatula.work_path(tier.id, _round_side(tier, 0.5))
+	FrostPaint.Patch.finish_jobs()
+	await get_tree().process_frame
 	print("BENCH 10 full-turn blends: undo history %.2f MB" % ((Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0))
 	var t3: int = Time.get_ticks_usec()
 	var data: Dictionary = tier.to_dict()
