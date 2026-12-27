@@ -14,12 +14,12 @@ const LOOKS: Array = [
 	["Natural", 1.0, 1.03, 1.1, Color(0.0, 0.0, 0.0), Color(1.0, 1.0, 1.0)],
 	["Sunny", 1.05, 1.05, 1.22, Color(0.03, 0.01, 0.0), Color(1.0, 0.985, 0.92)],
 	["Dreamy", 1.06, 0.9, 0.98, Color(0.09, 0.06, 0.08), Color(1.0, 0.97, 0.98)],
-	["Vintage", 1.0, 0.98, 0.72, Color(0.1, 0.06, 0.05), Color(1.0, 0.955, 0.86)],
+	["Vintage", 1.1, 1.0, 0.82, Color(0.09, 0.05, 0.05), Color(1.0, 0.96, 0.88)],
 ]
 ## name, sun colour, sun, fill, ambient energy
 const LIGHTS: Array = [
 	["Morning", Color(1.0, 0.9, 0.77), 1.55, 0.85, 0.42],
-	["Golden hour", Color(1.0, 0.7, 0.42), 2.1, 0.5, 0.36],
+	["Golden hour", Color(1.0, 0.72, 0.45), 2.4, 0.78, 0.42],
 	["Cloudy", Color(0.93, 0.95, 1.0), 0.6, 1.05, 0.56],
 ]
 const TOP_ROOM: float = 28.0
@@ -202,7 +202,7 @@ func _build_bar() -> void:
 		_shutter.add_theme_stylebox_override(state, round_style)
 	_shutter.pressed.connect(shoot)
 	row.add_child(_shutter)
-	var done := Shelves.pill("Done", "Back to decorating  (Esc)")
+	var done := Shelves.boxed("Done", "Back to decorating  (Esc)")
 	done.name = "Done"
 	done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(close)
@@ -230,6 +230,7 @@ func _choice(title: String, names: Array, chosen: Callable) -> Control:
 func _layout() -> void:
 	if not is_open():
 		return
+	UiMotion.fit_width(_bar, _root.size.x - 44.0, Vector2(0.5, 1.0))
 	var room := Rect2(24.0, TOP_ROOM, _root.size.x - 48.0, _root.size.y - TOP_ROOM - BOTTOM_ROOM)
 	var ratio: float = SHAPES[shape][1]
 	var fitted := Vector2(minf(room.size.x, room.size.y * ratio), 0.0)

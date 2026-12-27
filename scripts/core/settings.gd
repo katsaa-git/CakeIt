@@ -5,7 +5,7 @@ extends RefCounted
 
 const PATH: String = "user://settings.cfg"
 const MIN_UI_SCALE: float = 0.8
-const MAX_UI_SCALE: float = 1.3
+const MAX_UI_SCALE: float = 1.2
 
 ## Defaults: effects fairly present, the seaside ambience barely there.
 static var master: float = 0.8

@@ -21,13 +21,14 @@ func setup(new_context: EditorContext, new_tools_root: Node) -> void:
 ## The gallery picture: the whole cake from the front. Null without a
 ## real renderer. Await it.
 func take_card() -> Image:
-	var height: float = context.model.total_height()
+	# Candles and toppers count too.
+	var height: float = maxf(context.model.total_height(), _highest(context.view) - context.turntable.spin_root.global_position.y)
 	var widest: float = 0.0
 	for tier in context.model.tiers:
 		widest = maxf(widest, tier.radius)
 	var middle: Vector3 = context.turntable.spin_root.global_position + Vector3(0.0, height * 0.47, 0.0)
 	# Far enough for the tallest or the widest, with toppers in mind.
-	var reach: float = maxf(height * 0.5 + 0.35, widest * 0.95)
+	var reach: float = maxf(height * 0.5 + 0.3, widest * 0.95)
 	var camera := Camera3D.new()
 	camera.fov = 30.0
 	var away: float = reach / tan(deg_to_rad(15.0)) + widest * 0.6
@@ -49,12 +50,20 @@ func take_photo(view: Camera3D, window: Rect2, screen: Vector2, size: Vector2i) 
 	camera.global_transform = view.global_transform
 	camera.near = view.near
 	camera.far = view.far
-	camera.attributes = view.attributes
+	# The blur is counted in pixels, so a bigger picture needs more of it to
+	# look like what is on the screen.
+	var blur := view.attributes.duplicate() as CameraAttributesPractical
+	blur.dof_blur_amount *= float(size.y) / (window.size.y * get_viewport().get_final_transform().get_scale().y)
+	camera.attributes = blur
 	# The same eye, cropped: a frustum through just that part of the screen.
 	var full: float = 2.0 * view.near * tan(deg_to_rad(view.fov) * 0.5)
 	var off: Vector2 = (window.get_center() - screen * 0.5) / screen.y * full
 	camera.set_frustum(full * window.size.y / screen.y, Vector2(off.x, -off.y), view.near, view.far)
-	return await _take(camera, size)
+	# Big pictures show the shape of the blur: round, like a real lens.
+	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_CIRCLE)
+	var image: Image = await _take(camera, size)
+	RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_HEXAGON)
+	return image
 
 
 func _take(camera: Camera3D, size: Vector2i) -> Image:
@@ -79,6 +88,17 @@ func _take(camera: Camera3D, size: Vector2i) -> Image:
 	if image != null:
 		image.convert(Image.FORMAT_RGB8)
 	return image
+
+
+## The top of everything standing on the cake (world height).
+func _highest(node: Node) -> float:
+	var top: float = -INF
+	var shape := node as GeometryInstance3D
+	if shape != null and shape.visible and shape.get_aabb().has_surface():
+		top = (shape.global_transform * shape.get_aabb()).end.y
+	for child in node.get_children():
+		top = maxf(top, _highest(child))
+	return top
 
 
 func _hide_tools(node: Node) -> void:

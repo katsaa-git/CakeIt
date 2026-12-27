@@ -24,7 +24,7 @@ static func make(id: StringName, hint: String, key: String = "", caption: String
 	button.hotkey = key
 	button.caption_text = caption
 	button.custom_minimum_size = Vector2(size, size + (18.0 if not caption.is_empty() else 0.0))
-	button.icon_size = size * 0.52
+	button.icon_size = size * (0.62 if caption.is_empty() else 0.54)
 	return button
 
 

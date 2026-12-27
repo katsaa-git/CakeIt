@@ -83,6 +83,7 @@ func setup(new_context: EditorContext, new_tools: ToolController) -> void:
 			_refresh_palette()
 			_fit_shelf())
 	context.commands.changed.connect(func(_c: CakeCommand, _d: int) -> void: _refresh_undo())
+	_root.resized.connect(_fit_shelf)
 	_on_tool_changed(context.tool_id)
 	_refresh_undo()
 
@@ -407,7 +408,7 @@ func _build_help() -> void:
 		var what := Label.new()
 		what.text = row[1]
 		grid.add_child(what)
-	var close := Shelves.pill("Back to decorating", "Close (Esc or H)")
+	var close := Shelves.boxed("Back to decorating", "Close (Esc or H)")
 	close.pressed.connect(toggle_help)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	column.add_child(close)
@@ -438,7 +439,7 @@ func _build_confirm() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 8)
 	column.add_child(row)
-	var keep := Shelves.pill("No, keep it", "")
+	var keep := Shelves.boxed("No, keep it", "")
 	keep.name = "No"
 	keep.pressed.connect(func() -> void: UiMotion.fade_out(_confirm))
 	row.add_child(keep)
@@ -463,9 +464,10 @@ func _on_tool_changed(tool_id: StringName) -> void:
 	for id: StringName in _shelves:
 		(_shelves[id] as Control).visible = id == tool_id
 	_shelf_panel.visible = _shelves.has(tool_id)
-	UiMotion.pop_in(_shelf_panel, Vector2(0.5, 1.0), 0.97)
 	_refresh_palette()
 	_fit_shelf()
+	if _shelf_panel.visible:
+		UiMotion.pop_in(_shelf_panel, Vector2(0.5, 1.0), 0.97)
 
 
 ## Colours show when they matter: the spatula only needs them for dabs.
@@ -483,6 +485,8 @@ func _fit_shelf() -> void:
 	# A little left of the middle, so the turntable ring keeps its corner.
 	_shelf_panel.offset_left = -64.0
 	_shelf_panel.offset_right = -64.0
+	# Between the left edge and the turntable ring, whatever the window.
+	UiMotion.fit_width(_shelf_panel, 2.0 * minf(_root.size.x * 0.5 - 64.0 - 22.0, _root.size.x * 0.5 + 64.0 - 164.0), Vector2(0.5, 1.0))
 
 
 func _refresh_undo() -> void:
@@ -497,7 +501,9 @@ func _refresh_undo() -> void:
 func _build_settings() -> void:
 	_settings = PanelContainer.new()
 	_settings.name = "Settings"
-	_settings.add_theme_stylebox_override("panel", UiTheme.panel_style(22, 20.0))
+	var style := UiTheme.panel_style(22, 20.0)
+	style.bg_color = UiTheme.PANEL_SOLID
+	_settings.add_theme_stylebox_override("panel", style)
 	_settings.anchor_left = 1.0
 	_settings.anchor_right = 1.0
 	_settings.offset_right = -22.0
@@ -530,7 +536,7 @@ func _build_settings() -> void:
 		Settings.save_settings())
 	var label := UiTheme.caption("Full screen", false, 16)
 	screen.add_child(label)
-	_fullscreen_button = Shelves.pill("", "F11")
+	_fullscreen_button = Shelves.boxed("", "F11")
 	_fullscreen_button.name = "Fullscreen"
 	_fullscreen_button.toggle_mode = true
 	_fullscreen_button.pressed.connect(toggle_fullscreen)
@@ -538,7 +544,7 @@ func _build_settings() -> void:
 	_refresh_fullscreen()
 	var line := HSeparator.new()
 	column.add_child(line)
-	var quit := Shelves.pill("Save and close the game", "Your cake is kept")
+	var quit := Shelves.boxed("Save and close the game", "Your cake is kept")
 	quit.name = "Quit"
 	quit.pressed.connect(func() -> void: quit_requested.emit())
 	column.add_child(quit)

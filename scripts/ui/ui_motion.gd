@@ -13,11 +13,11 @@ static func pop_in(panel: Control, from: Vector2 = Vector2(0.5, 0.5), smallest: 
 	_stop(panel)
 	panel.visible = true
 	panel.modulate.a = 0.0
-	panel.scale = Vector2.ONE * smallest
+	panel.scale = Vector2.ONE * smallest * _fit(panel)
 	panel.pivot_offset_ratio = from
 	var tween: Tween = panel.create_tween().set_parallel(true)
 	tween.tween_property(panel, "modulate:a", 1.0, OPEN * 0.6)
-	tween.tween_property(panel, "scale", Vector2.ONE, OPEN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(panel, "scale", Vector2.ONE * _fit(panel), OPEN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	panel.set_meta("motion", tween)
 
 
@@ -27,11 +27,11 @@ static func pop_out(panel: Control) -> void:
 	_stop(panel)
 	var tween: Tween = panel.create_tween().set_parallel(true)
 	tween.tween_property(panel, "modulate:a", 0.0, CLOSE)
-	tween.tween_property(panel, "scale", Vector2.ONE * 0.97, CLOSE)
+	tween.tween_property(panel, "scale", Vector2.ONE * 0.97 * _fit(panel), CLOSE)
 	tween.chain().tween_callback(func() -> void:
 		panel.visible = false
 		panel.modulate.a = 1.0
-		panel.scale = Vector2.ONE)
+		panel.scale = Vector2.ONE * _fit(panel))
 	panel.set_meta("motion", tween)
 
 
@@ -54,6 +54,21 @@ static func fade_out(panel: Control, time: float = CLOSE) -> void:
 		panel.visible = false
 		panel.modulate.a = 1.0)
 	panel.set_meta("motion", tween)
+
+
+## Shrinks a wide panel when the window has less than `room` for it. It keeps
+## hanging from `from` (0..1 across the panel).
+static func fit_width(panel: Control, room: float, from: Vector2) -> void:
+	var fit: float = minf(room / maxf(panel.get_combined_minimum_size().x, 1.0), 1.0)
+	panel.set_meta("fit", fit)
+	panel.pivot_offset_ratio = from
+	var running: Tween = panel.get_meta("motion") as Tween if panel.has_meta("motion") else null
+	if running == null or not running.is_running():
+		panel.scale = Vector2.ONE * fit
+
+
+static func _fit(panel: Control) -> float:
+	return float(panel.get_meta("fit")) if panel.has_meta("fit") else 1.0
 
 
 static func _stop(panel: Control) -> void:

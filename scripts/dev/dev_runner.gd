@@ -88,6 +88,11 @@ func _run() -> void:
 			await _spatula_shots(context)
 			get_tree().quit()
 			return
+		"sizes":
+			await _wait_for_cake(context)
+			await _size_shots(context)
+			get_tree().quit()
+			return
 		"keeping":
 			await _wait_for_cake(context)
 			await _keeping_shots(context)
@@ -615,6 +620,7 @@ func _input_test(context: EditorContext) -> void:
 	await _input_test_arrange(context)
 	await _input_test_spatula(context)
 	await _input_test_sound(context)
+	await _input_test_keeping(context)
 	print("INPUT_TEST %s (%d failures)" % ["PASSED" if _input_failures == 0 else "FAILED", _input_failures])
 
 
@@ -1389,6 +1395,7 @@ func _keeping_shots(context: EditorContext) -> void:
 		await _wait_frames(60)
 		_save_shot(folder, "keep_0_fresh")
 		_build_texture_cake(context)
+		await _wait_frames(50)
 		store.current.cake_name = "Lavender ridges"
 		await main.call("_put_away")
 		store.start_new()
@@ -1415,6 +1422,7 @@ func _keeping_shots(context: EditorContext) -> void:
 		main.call("open_photo_mode")
 		await _wait_frames(60)
 		_save_shot(folder, "keep_3_photo")
+		(await photo.compose()).save_png(folder.path_join("keep_5_none.png"))
 		photo.shape = 1
 		photo.frame_style = &"print"
 		photo.look = 1
@@ -1438,6 +1446,148 @@ func _keeping_shots(context: EditorContext) -> void:
 		photo.close()
 		await _wait_frames(30)
 		_save_shot(folder, "keep_6_after")
+
+
+## The interface with the size and window it was started with
+## (--ui_scale=1.2, and --resolution before the --).
+func _size_shots(context: EditorContext) -> void:
+	var folder: String = args.get("shots", "user://")
+	var label: String = args.get("label", "size")
+	get_window().content_scale_factor = float(args.get("ui_scale", "1.0"))
+	await _wait_frames(260)
+	_save_shot(folder, label + "_pipe")
+	(main.get("tools") as ToolController).select_tool(&"decorate")
+	await _wait_frames(40)
+	_save_shot(folder, label + "_decorate")
+	main.call("open_photo_mode")
+	await _wait_frames(40)
+	_save_shot(folder, label + "_photo")
+
+
+## Where the middle of a control is, for the mouse.
+func _spot(control: Control) -> Vector2:
+	return get_viewport().get_final_transform() * (control.get_global_transform() * (control.size * 0.5))
+
+
+func _type(text: String) -> void:
+	for letter in text:
+		for pressed: bool in [true, false]:
+			var key := InputEventKey.new()
+			key.unicode = letter.unicode_at(0)
+			key.keycode = OS.find_keycode_from_string(letter.to_upper())
+			key.pressed = pressed
+			Input.parse_input_event(key)
+		await get_tree().process_frame
+
+
+## Naming, saving, the gallery, another cake and back, photo mode: all with
+## the mouse and the keyboard.
+func _input_test_keeping(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var hud: Hud = main.get("hud")
+	var store: CakeStore = main.get("store")
+	var photo: PhotoMode = main.get("photo_mode")
+	# The last test's cake is put away first, then swept out.
+	store.start_new()
+	_empty_folder(store.folder)
+	_empty_folder(photo.folder)
+	await _wait_frames(40)
+	context.commands.run(TierCommands.CoatTier.new(model, model.tiers[0].id, Color("a7d3b5"), true, 0.4))
+	var tools: ToolController = main.get("tools")
+	tools.select_tool(&"spatula")
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+	await _click(_front_of(context, model.tiers[0], 0.5))
+	tools.select_tool(&"pipe")
+	await _click(_front_of(context, model.tiers[0], 0.25))
+	_expect(model.strokes.size() == 1 and model.tiers[0].has_paint(), "a cake with a dab and a dot")
+
+	# A name, typed; none of the letters may reach the tools.
+	var name_box: LineEdit = hud.get_node("Root").find_child("CakeName", true, false)
+	await _click(_spot(name_box))
+	_expect(name_box.has_focus(), "clicking the name lets you type")
+	await _type("mint cv")
+	_expect(context.tool_id == &"pipe", "typing does not change tools")
+	_send_key(KEY_ENTER, false)
+	await _wait_frames(4)
+	_expect(store.current.cake_name == "mint cv", "the cake has its name (%s)" % store.current.cake_name)
+	_send_key(KEY_S, true)
+	await _wait_frames(4)
+	_expect(store.is_kept() and not store.is_dirty(), "Ctrl+S saves")
+	var look: String = CommandTests.snapshot(model)
+	var id: String = store.current.id
+
+	await _click(_spot(hud.get_node("Root").find_child("Cakes", true, false)))
+	await _wait_frames(50)
+	_expect(hud.gallery.visible, "the gallery opens")
+	var card: Node = hud.gallery.find_child(id, true, false)
+	_expect(card != null, "with this cake in it")
+	var strokes: int = model.strokes.size()
+	await _click(_front_of(context, model.tiers[0], 0.3))
+	_send_key(KEY_C, false)
+	await _wait_frames(4)
+	_expect(model.strokes.size() == strokes and context.tool_id == &"pipe", "no decorating through the gallery")
+	await _click(_spot(hud.gallery.find_child("NewCake", true, false).find_child("Open", true, false)))
+	await _wait_frames(60)
+	_expect(not hud.gallery.visible and store.current.id != id and model.is_bare(), "New cake: a bare cake on the stand")
+	_expect(not context.commands.can_undo(), "with nothing to undo")
+	await _drag([_front_of(context, model.tiers[0], 0.5, -0.2), _front_of(context, model.tiers[0], 0.5), _front_of(context, model.tiers[0], 0.5, 0.2)] as Array[Vector2])
+	_expect(model.strokes.size() == 1, "and it can be piped on")
+
+	_send_key(KEY_O, true)
+	await _wait_frames(60)
+	card = hud.gallery.find_child(id, true, false)
+	_expect(card != null and hud.gallery.find_child("Grid", true, false).get_child_count() == 3, "both cakes are on the shelf")
+	if card == null:
+		return
+	await _click(_spot(card.find_child("Open", true, false)))
+	for i in range(240):
+		await get_tree().process_frame
+		if store.current.id == id and not bool(main.get("_changing")):
+			break
+	await _wait_frames(30)
+	_expect(store.current.id == id and CommandTests.snapshot(model) == look, "opening the first cake brings it back exactly")
+	_expect(_same_as_canvas(context, model.tiers[0]), "spatula work and all")
+	_expect(name_box.text == "mint cv" and not hud.gallery.visible, "with its name")
+
+	# Throwing the other one away asks first.
+	_send_key(KEY_O, true)
+	await _wait_frames(60)
+	var bins: Array[Node] = hud.gallery.find_children("Bin", "", true, false)
+	_expect(bins.size() == 1, "only the cake that is not on the stand can be thrown away")
+	await _click(_spot(bins[0]))
+	await _wait_frames(20)
+	_expect(store.list().size() == 2, "it asks first")
+	await _click(_spot(hud.get_node("Root").find_child("Yes", true, false)))
+	await _wait_frames(30)
+	_expect(store.list().size() == 1, "yes throws it away")
+	_send_key(KEY_ESCAPE, false)
+	await _wait_frames(20)
+	_expect(not hud.gallery.visible, "Esc closes the gallery")
+
+	# Photo mode.
+	var yaw: float = context.camera.yaw_goal
+	_send_key(KEY_P, false)
+	await _wait_frames(30)
+	_expect(photo.is_open() and not hud.get_node("Root").visible, "P opens photo mode")
+	var middle := Vector2(get_window().size) * 0.45
+	await _drag([middle, middle + Vector2(30.0, 0.0), middle + Vector2(80.0, 0.0)] as Array[Vector2])
+	_expect(absf(context.camera.yaw_goal - yaw) > 0.1 and model.strokes.size() == 1, "dragging looks around, and pipes nothing")
+	await _click(_spot(photo.find_child("Square", true, false)))
+	await _click(_spot(photo.find_child("Print", true, false)))
+	_expect(photo.shape == 1 and photo.frame_style == &"print", "a square print")
+	await _click(_spot(photo.find_child("Shutter", true, false)))
+	for i in range(300):
+		await get_tree().process_frame
+		if i > 5 and not photo._busy:
+			break
+	var photos: PackedStringArray = DirAccess.get_files_at(photo.folder)
+	var image: Image = Image.load_from_file(photo.folder.path_join(photos[0])) if photos.size() == 1 else null
+	_expect(image != null and image.get_size() == Vector2i(2400, 2400), "the shutter saves one big photo")
+	_send_key(KEY_ESCAPE, false)
+	await _wait_frames(20)
+	_expect(not photo.is_open() and hud.get_node("Root").visible and tools.is_enabled(), "Esc goes back to decorating")
+	_expect(is_equal_approx(context.camera.yaw_goal, yaw), "with the same view as before")
+	store.start_new()
 
 
 func _wait_frames(count: int) -> void:

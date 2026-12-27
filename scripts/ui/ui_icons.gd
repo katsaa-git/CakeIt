@@ -145,13 +145,13 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, color: Color, acce
 			ci.draw_circle(pt(o, s, 0.74, 0.8), s * 0.04, color)
 			ci.draw_circle(pt(o, s, 0.84, 0.68), s * 0.03, color)
 		&"cakes":
-			# Two cakes on a shelf.
-			_cake(ci, o, s, 0.12, 0.44, 0.34, 0.6, color, w, Color(accent, 0.45))
-			_cake(ci, o, s, 0.52, 0.88, 0.22, 0.6, color, w, Color(accent, 0.25))
-			ci.draw_line(pt(o, s, 0.06, 0.68), pt(o, s, 0.94, 0.68), color, w * 1.3, true)
-			ci.draw_line(pt(o, s, 0.2, 0.7), pt(o, s, 0.2, 0.84), color, w, true)
-			ci.draw_line(pt(o, s, 0.8, 0.7), pt(o, s, 0.8, 0.84), color, w, true)
-			ci.draw_circle(pt(o, s, 0.7, 0.14), s * 0.045, accent)
+			# A picture of a cake, with another card behind it.
+			ci.draw_polyline(PackedVector2Array([pt(o, s, 0.24, 0.16), pt(o, s, 0.24, 0.08), pt(o, s, 0.94, 0.08), pt(o, s, 0.94, 0.72), pt(o, s, 0.86, 0.72)]), Color(color, 0.55), w * 0.8, true)
+			var sheet := Rect2(pt(o, s, 0.06, 0.2), Vector2(s * 0.76, s * 0.7))
+			ci.draw_rect(sheet, Color(accent, 0.16), true)
+			ci.draw_rect(sheet, color, false, w)
+			_cake(ci, o, s, 0.18, 0.7, 0.58, 0.8, color, w * 0.85, Color(accent, 0.65))
+			_cake(ci, o, s, 0.29, 0.59, 0.4, 0.58, color, w * 0.85, Color(accent, 0.4))
 		&"settings":
 			# Three little sliders.
 			for i in range(3):

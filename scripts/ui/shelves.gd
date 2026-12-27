@@ -17,6 +17,14 @@ static func pill(text: String, hint: String, group: ButtonGroup = null) -> Butto
 	return button
 
 
+## A pill with an edge, for buttons that stand alone.
+static func boxed(text: String, hint: String) -> Button:
+	var button := pill(text, hint)
+	button.add_theme_stylebox_override("normal", UiTheme.button_style(Color(1.0, 1.0, 1.0, 0.7), UiTheme.PANEL_BORDER))
+	button.add_theme_stylebox_override("hover", UiTheme.button_style(UiTheme.HOVER, UiTheme.ACCENT))
+	return button
+
+
 static func section(title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
