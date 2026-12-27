@@ -48,7 +48,8 @@ func _drupelets(out: MeshArrays, rng: RandomNumberGenerator) -> void:
 	add_surface(out, 8, 14, func(u: float, v: float) -> Vector3:
 		var r: float = _outline(v) * 0.86
 		return Vector3(cos(u * TAU) * r + lean.x * v * v, 0.06 + v * 0.84, sin(u * TAU) * r * squash + lean.y * v * v) * size,
-		func(_u: float, _v: float) -> Color: return core)
+		func(_u: float, _v: float) -> Color: return core,
+		func(_u: float, _v: float) -> Vector2: return FruitSkin.chart(FruitSkin.Kind.DRUPELET, Vector2.ZERO))
 	# Rows are spaced evenly along the outline's length, not its height.
 	var heights := PackedFloat32Array()
 	var travelled: float = 0.0
@@ -81,7 +82,34 @@ func _drupelets(out: MeshArrays, rng: RandomNumberGenerator) -> void:
 			var r: float = bead * rng.randf_range(0.94, 1.07)
 			var basis := Basis(TubeBuilder.any_perpendicular(outward), outward, Vector3.ZERO)
 			basis.z = basis.x.cross(basis.y)
-			add_blob(out, Transform3D(basis, middle * size), size * r, Color(shade, shade, shade, 1.0), Vector3(1.0, rng.randf_range(0.98, 1.16), 1.0), 5, 8)
+			_bead(out, basis, middle * size, size * r, rng.randf_range(0.98, 1.16), shade)
+			# A dried-up little hair still sticks out of some of them.
+			if rng.randf() < 0.2:
+				var root: Vector3 = (middle + outward * r * 0.9) * size
+				var sway: Vector3 = (basis.x * rng.randf_range(-1.0, 1.0) + basis.z * rng.randf_range(-1.0, 1.0)) * size
+				add_tube(out, PackedVector3Array([root, root + outward * size * 0.035 + sway * 0.012, root + outward * size * 0.055 + sway * 0.035]), PackedFloat32Array([size * 0.0055, size * 0.004, size * 0.002]), Color(0.3, 0.17, 0.1, 0.0) if black else Color(0.5, 0.3, 0.16, 0.0), 3)
+
+
+## The outer part of one bead (its foot is buried in the berry), round where it
+## is seen. The texture coordinates say how far out each point is, for the
+## shadow between the beads.
+func _bead(out: MeshArrays, basis: Basis, middle: Vector3, r: float, tall: float, shade: float) -> void:
+	const RINGS: int = 5
+	var around: int = 15 if kind == Kind.BLACKBERRY else 11
+	var start: int = out.vertex_count()
+	for i in range(RINGS + 1):
+		var phi: float = PI * 0.64 * float(i) / float(RINGS)
+		for j in range(around + 1):
+			var a: float = TAU * float(j) / float(around)
+			var way: Vector3 = basis.x * cos(a) * sin(phi) + basis.y * cos(phi) + basis.z * sin(a) * sin(phi)
+			var place: Vector3 = middle + (way + basis.y * cos(phi) * (tall - 1.0)) * r
+			out.add_vertex(place, way, Color(shade, shade, shade, 1.0), FruitSkin.chart(FruitSkin.Kind.DRUPELET, Vector2(0.0, clampf(0.36 + 0.64 * cos(phi), 0.0, 1.0))))
+	for i in range(RINGS):
+		for j in range(around):
+			var a: int = start + i * (around + 1) + j
+			var c: int = a + around + 1
+			out.add_triangle(a, c, a + 1)
+			out.add_triangle(a + 1, c, c + 1)
 
 
 ## A flattened ball whose top is drawn up into a crown: a little crater
@@ -102,12 +130,12 @@ func _blueberry(out: MeshArrays, rng: RandomNumberGenerator) -> void:
 		# From the shoulder (0.31 r out) up the flaps, then down into the crater.
 		var t: float = (v - skin) / (1.0 - skin)
 		var top: float = (1.0 + cos(PI * 0.1)) * tall
-		var rim: float = 0.309 + 0.1 * flap
+		var rim: float = 0.33 + 0.15 * flap
 		if t < 0.4:
 			var f: float = t / 0.4
-			return (side * lerpf(0.309, rim, f * f) + Vector3.UP * (top + (0.05 + 0.13 * flap) * sin(f * PI * 0.5))) * r
+			return (side * lerpf(0.309, rim, f * f) + Vector3.UP * (top + (0.05 + 0.15 * flap) * sin(f * PI * 0.5))) * r
 		var g: float = (t - 0.4) / 0.6
-		return (side * rim * (1.0 - g) * (1.0 - 0.18 * sin(g * PI)) + Vector3.UP * (top + lerpf(0.05 + 0.13 * flap, -0.1, smoothstep(0.0, 0.7, g)))) * r,
+		return (side * rim * (1.0 - g) * (1.0 - 0.18 * sin(g * PI)) + Vector3.UP * (top + lerpf(0.05 + 0.15 * flap, -0.1, smoothstep(0.0, 0.7, g)))) * r,
 		func(u: float, v: float) -> Color:
 			var t: float = smoothstep(skin, 1.0, v)
 			var dark: float = lerpf(1.0, 0.42, smoothstep(0.5, 0.9, t))

@@ -16,14 +16,14 @@ func build() -> MeshArrays:
 	rng.seed = shape_seed * 4793
 	var crease: float = rng.randf() * TAU
 	var wide: float = rng.randf_range(1.0, 1.08)
-	add_surface(out, 22, 28, func(u: float, v: float) -> Vector3:
+	add_surface(out, 24, 40, func(u: float, v: float) -> Vector3:
 		var a: float = u * TAU
 		var phi: float = PI * v
 		var ring: float = sin(phi) * (1.0 + 0.09 * sin(phi) * -cos(phi))
 		# The shoulders rise round the dimple; the crease runs into it.
 		var y: float = 0.9 - 0.9 * cos(phi)
-		var dip: float = smoothstep(0.78, 1.0, v)
-		y -= dip * dip * 0.42
+		var dip: float = smoothstep(0.66, 1.0, v)
+		y -= dip * dip * 0.5
 		var away: float = 1.0 - cos(a - crease)
 		var groove: float = exp(-away * 26.0) * smoothstep(0.1, 0.5, v)
 		ring *= 1.0 - 0.055 * groove

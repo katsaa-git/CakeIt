@@ -91,17 +91,17 @@ func _strawberry_half(out: MeshArrays) -> void:
 		var a: float = PI + PI * (float(k) + 0.5 + rng.randf_range(-0.2, 0.2)) / 6.0
 		var side := Vector3(cos(a), sin(a), 0.0)
 		var length: float = rng.randf_range(0.27, 0.35)
-		var green := Color(0.36, 0.56, 0.2).lerp(Color(0.5, 0.68, 0.28), rng.randf())
+		var green := Color(0.24, 0.42, 0.13).lerp(Color(0.38, 0.55, 0.19), rng.randf())
 		var curl: float = rng.randf_range(0.08, 0.2)
 		var across: Vector3 = Vector3.BACK.cross(side)
 		var leaf: Callable = func(u: float, v: float) -> Vector3:
 			var s: float = u * 2.0 - 1.0
-			var half: float = 0.055 * pow(maxf(sin(PI * pow(clampf(v, 0.0, 1.0) * 0.93 + 0.06, 0.72)), 0.0), 0.85)
+			var half: float = 0.085 * pow(maxf(sin(PI * pow(clampf(v, 0.0, 1.0) * 0.94 + 0.05, 0.68)), 0.0), 0.9)
 			var spine: Vector3 = side * (0.04 + length * v) + Vector3.BACK * (-0.5 - 0.02 - curl * sin(v * 2.4) * 0.5 + 0.1 * v * v)
 			return (spine + across * s * half - Vector3.BACK * absf(s) * half * 0.4) * size
-		add_petal(out, 6, 4, leaf, func(u: float, v: float) -> Color: return Color(green.lerp(Color(0.72, 0.82, 0.46), 0.5 * (1.0 - absf(u * 2.0 - 1.0)) * (1.0 - v) + 0.1), 0.0),
+		add_petal(out, 6, 4, leaf, func(_u: float, v: float) -> Color: return Color(green.lerp(Color(0.66, 0.76, 0.42), 0.4 * (1.0 - v) * (1.0 - v)), 0.0),
 			func(_u: float, _v: float) -> Color: return Color(green.lerp(Color(0.62, 0.74, 0.46), 0.4), 0.0), size * 0.008,
-			func(_u: float, v: float) -> Vector2: return Vector2(v, -1.0))
+			func(u: float, v: float) -> Vector2: return Vector2(v, -2.5 + u))
 	_lean_back(out)
 
 
@@ -151,6 +151,13 @@ func _grapes(out: MeshArrays) -> void:
 		add_blob(out, Transform3D(basis, middle), r, Color(shade, shade, shade, 1.0), Vector3(1.0, 1.14, 1.0), 9, 14)
 		for i in range(from, out.vertex_count()):
 			out.uvs[i] = FruitSkin.chart(FruitSkin.Kind.BLOOM, out.uvs[i])
+			# Shadow where it presses against the others.
+			var light: float = 1.0
+			for other in placed:
+				if other != middle and other.distance_squared_to(middle) < grape * grape * 7.5:
+					light *= lerpf(0.42, 1.0, smoothstep(0.85, 1.75, other.distance_to(out.verts[i]) / grape))
+			light = maxf(light, 0.22)
+			out.colors[i] = Color(shade * light, shade * light, shade * light, 1.0)
 	# The stalk: down the middle of the heap and out past the shoulders.
 	var stalk := PackedVector3Array([Vector3(0.0, 1.7, 1.5) * grape, Vector3(0.1, 2.3, -1.4) * grape, Vector3(0.0, 2.7, -3.6) * grape, Vector3(-0.25, 3.0, -4.9) * grape, Vector3(-0.8, 3.2, -5.9) * grape])
 	add_tube(out, stalk, PackedFloat32Array([grape * 0.09, grape * 0.13, grape * 0.16, grape * 0.17, grape * 0.21]), STEM, 7)

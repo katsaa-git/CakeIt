@@ -156,20 +156,30 @@ Same camera, same light. Left is before, right is after.
 
 ![Fruit](sheet_fruit.jpg)
 
+Remodelled after checkpoint A feedback (tag `before-fruit-remodel` is the
+version before). Old on the left, new on the right:
+
+![Before and after](fruit_before_after.jpg)
+
+What fell flat everywhere: a clear coat, which Godot lays over the smooth mesh
+and not over the bumps (one glassy highlight, and a pale film of room round
+every edge), subsurface blur smearing the outlines, and reds and oranges so
+bright that they lost their shape. The fruit shaders now use neither.
+
 | Model | Rating | Why |
 | --- | --- | --- |
-| Raspberry | **Done** | Uneven, softly lit beads. |
-| Blueberry | **Done** | Smooth, with a crown and a dusty bloom. |
-| Cherry | **Done** | Smooth outline, dimple at the stem. |
-| Strawberry | **Done** | Proof model: four shapes, sunken seeds, leafy cap. |
-| Halved strawberry | **Done** | Same berry as the proof model with a drawn cut face. |
-| Blackberry | **Done** | Deep purple, uneven beads. |
-| Orange slice | **Done** | Juicy segments drawn per pixel. |
-| Lemon slice | **Done** | Same, with finer pith. |
-| Kiwi slice | **Done** | Fine seeds and rays, thinner skin. |
-| Halved fig | **Done** | Pale rim, red seedy heart, purple skin. |
-| Grapes | **Done** | Rounded, tumbling bunch. |
-| Pomegranate seeds | **Done** | Clear, juicy drops. |
+| Raspberry | **Done** | Rounder beads with real shadow between them, a dull down, a few dry hairs. |
+| Blueberry | **Done** | Patchy bloom rubbed off to dark skin, bigger dry crown. |
+| Cherry | **Done** | Deep red, one soft highlight, hollow at the stem. |
+| Strawberry | **Done** | Skin swells between more than 200 small seeds in spirals; broad, veined leaves. |
+| Halved strawberry | **Done** | White fluffy heart with a hollow, fine threads out to the seeds. |
+| Blackberry | **Done** | Rounder, glossy beads, dark between. |
+| Orange slice | **Done** | Uneven segments meeting off centre, packed with juice sacs; stringy pith; oil glands in the peel. |
+| Lemon slice | **Done** | The same with fewer segments, thicker pith and pips. |
+| Kiwi slice | **Done** | Pulpy flesh, softer heart, felt skin. |
+| Halved fig | **Done** | Jammy threads, scattered seeds, thin purple skin line. |
+| Grapes | **Done** | Bloom over clear juice, shadow where they touch. |
+| Pomegranate seeds | **Done** | Deep, clear red with the kernel showing. |
 
 ## Treats
 

@@ -680,6 +680,8 @@ How it works:
 - Spatula cakes and the tool at work: `... --path . -- --scenario=spatula --shots=C:/some/folder` (`--part=1` ombre and petals, `--part=2` textures and help card, `--part=3` blending after 0, 1, 3 and 8 passes)
 - Broken frames: `... --path . -- --scenario=steady --shots=C:/some/folder` watches a still picture and saves any frame that jumps
 - Decorated cake benchmark: `... --path . -- --scenario=deco_bench`
+- Every fruit on one cake: `--scenario=fruit_cake --shots=...`; its speed: `--scenario=fruit_bench`
+- Some models, close: `--scenario=catalog --only=strawberry,cherry --big=true --near=0.62 --tilt=0.7` (`--off=sss,probe` without an effect)
 - One tab of decorations up close: `... --path . -- --scenario=gallery --tab=fruit --shots=C:/some/folder --angles=overhead,front`
 - Lustre dust and metallic colours: `... --path . -- --scenario=shimmer --shots=C:/some/folder --angles=close,front`
 - A basketweave cake: `... --path . -- --scenario=weave --shots=C:/some/folder`
@@ -702,6 +704,13 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### Fruit remodel (December 2026)
+
+A cake with 64 pieces of fruit, spinning, old and new taking turns while
+another game window kept the graphics card busy (so only compare the two):
+graphics 20.1 / 22.5 ms before, 21.4 / 21.5 ms after. Primitives 526,000
+before, 614,000 after; draw calls the same.
 
 ### Vintage piping (December 2026): still to be measured
 
@@ -981,6 +990,13 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **Checkpoint A feedback: fruit.** All twelve fruit remodelled
+  (`strawberry.gdshader`, `fruit.gdshader` and their builders); what was wrong
+  and why is in `docs/models/README.md`. `flesh_cells()` draws juice sacs,
+  pulp, seeds and oil glands. Never give fruit a clear coat: in Godot it ignores
+  the bumps. Ids, sizes and placement are the same, so old cakes just look
+  better. The tag `before-fruit-remodel` marks the version before.
 
 - **Checkpoint A feedback: piping.** Swags, waves and repeats for every tip and
   technique, seven new techniques, fabric-like ruffles, deeper ridges. The tag

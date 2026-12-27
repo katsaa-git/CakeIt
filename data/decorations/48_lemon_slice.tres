@@ -8,6 +8,7 @@
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 style = 0
+pips = true
 size = 0.22
 flesh = Color(0.99, 0.88, 0.32, 1)
 rind = Color(0.98, 0.84, 0.18, 1)
@@ -16,6 +17,7 @@ shape_seed = 1
 [sub_resource type="Resource" id="Builder2"]
 script = ExtResource("2_builder")
 style = 0
+pips = true
 size = 0.22
 flesh = Color(0.99, 0.88, 0.32, 1)
 rind = Color(0.98, 0.84, 0.18, 1)

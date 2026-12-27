@@ -74,6 +74,8 @@ func _run() -> void:
 			_build_tip_sampler(context)
 		"rings":
 			_build_ring_cake(context)
+		"fruit_cake":
+			_build_fruit_cake(context)
 		"vintage":
 			_build_vintage_cake(context)
 		"piping_ui":
@@ -143,8 +145,13 @@ func _run() -> void:
 			return
 		"decorations":
 			_build_decorated(context)
-		"deco_bench":
-			_build_decorated(context)
+		"deco_bench", "fruit_bench":
+			if scenario == "fruit_bench":
+				_build_fruit_cake(context)
+				context.camera.pitch_goal = 0.6
+				context.camera.distance_goal = 4.2
+			else:
+				_build_decorated(context)
 			await _wait_for_cake(context)
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 			Engine.max_fps = 0
@@ -188,7 +195,7 @@ func _run() -> void:
 		(main.get("tools") as ToolController).select_tool(StringName(args["tool"]))
 	if args.has("shots") and scenario != "proof" and scenario != "catalog" and scenario != "fringe" and scenario != "fast_strokes":
 		await _take_shots(context)
-	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
+	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "fruit_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
 		get_tree().quit()
 
 
@@ -880,6 +887,30 @@ func _set_sweep(context: EditorContext) -> void:
 ## judging: a grid on top (sprays as small drifts, strings as three in a
 ## row), ribbons round the side, and word pieces also on the side to show
 ## them bending. `--tab=fruit` picks the tab.
+## A cake piled with every fruit, the way a player would dress one.
+func _build_fruit_cake(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tool: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
+	var tier: TierData = model.tiers[0]
+	context.commands.run(TierCommands.ResizeTier.new(model, tier.id, 1.5, 1.0))
+	tier = model.tiers[0]
+	context.commands.run(TierCommands.CoatTier.new(model, tier.id, Color(0.99, 0.95, 0.88), true, 0.9, false))
+	var ring: Callable = func(id: StringName, count: int, reach: float, start: float) -> void:
+		for k in range(count):
+			var a: float = _front_angle(context) + start + TAU * float(k) / float(count)
+			tool.place_one(Content.decoration(id), tier.id, Vector3(cos(a) * reach, tier.height, sin(a) * reach), Vector3.UP)
+	ring.call(&"strawberry", 6, 1.12, 0.0)
+	ring.call(&"orange_slice", 3, 1.14, TAU / 12.0)
+	ring.call(&"lemon_slice", 3, 1.14, TAU / 4.0)
+	ring.call(&"strawberry_half", 3, 0.68, 0.0)
+	ring.call(&"kiwi_slice", 3, 0.66, TAU / 6.0)
+	ring.call(&"blueberry", 12, 0.92, TAU / 24.0)
+	ring.call(&"raspberry", 6, 0.36, TAU / 12.0)
+	ring.call(&"blackberry", 3, 0.36, 0.0)
+	ring.call(&"cherry", 1, 0.0, 0.0)
+	ring.call(&"pomegranate_seeds", 24, 1.36, 0.13)
+
+
 func _build_gallery(context: EditorContext) -> void:
 	var model: CakeModel = context.model
 	var tool: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
@@ -3116,6 +3147,12 @@ func _catalog(context: EditorContext) -> void:
 	camera.fov = 30.0
 	main.add_child(camera)
 	camera.make_current()
+	# --off=sss,probe shows the models without an effect, to find what draws a flaw.
+	var off: PackedStringArray = String(args.get("off", "")).split(",", false)
+	if off.has("sss"):
+		RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
+	if off.has("probe"):
+		((main.get("lighting") as Node).get_node("RoomReflections") as Node3D).visible = false
 	var top: Vector3 = context.picker.to_world(Vector3(0.0, tier.height, 0.0))
 	var sheets: Dictionary = {}
 	var only: PackedStringArray = String(args.get("only", "")).split(",", false)
@@ -3173,7 +3210,7 @@ func _catalog(context: EditorContext) -> void:
 	context.decoration_text = "LOVE"
 	for item in Content.decorations():
 		var def := item as DecorationDefinition
-		if not wanted.call(String(def.category)):
+		if not wanted.call(String(def.category)) and not only.has(String(def.id)):
 			continue
 		var before: int = model.decorations.size()
 		var reach: float = clampf(def.radius() * 9.0, 0.8, 4.5)
@@ -3199,7 +3236,7 @@ func _catalog(context: EditorContext) -> void:
 					var tall: float = def.mesh(0).get_aabb().end.y * def.preset_size(1)
 					at.y = top.y + tall * 0.5
 					reach = maxf(reach if tall < def.radius() * 4.0 else 0.0, tall * 2.6)
-		await shoot.call(String(def.category), String(def.id), at, reach, 0.6)
+		await shoot.call(String(def.category), String(def.id), at, reach * float(args.get("near", "1")), float(args.get("tilt", "0.6")))
 		while model.decorations.size() > before:
 			context.commands.undo()
 	context.turntable.visible = false
