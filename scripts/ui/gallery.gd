@@ -113,7 +113,7 @@ func open() -> void:
 
 
 func close() -> void:
-	if not visible:
+	if not UiMotion.is_open(self):
 		return
 	_round += 1
 	get_viewport().gui_release_focus()

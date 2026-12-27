@@ -241,7 +241,8 @@ func _handle_button(button: InputEventMouseButton) -> void:
 				get_viewport().gui_release_focus()
 				# Pick exactly where the click happened, not where the pointer was last frame.
 				_pointer = mouse
-				_hit = null if context.pointer_over_ui else context.picker.pick(mouse)
+				# (Presses on the interface never get here: it keeps them.)
+				_hit = context.picker.pick(mouse)
 				if Input.is_key_pressed(KEY_SPACE):
 					_start_spin(null, mouse)
 				elif (_hit == null or _hit.kind == &"board") and _over_rim(mouse) and not (active != null and active.claims_pointer(_hit, mouse)):

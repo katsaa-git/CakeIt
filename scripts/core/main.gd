@@ -125,7 +125,8 @@ func add_tier() -> void:
 func _setup_keeping() -> void:
 	store = CakeStore.new()
 	if _automated:
-		store.folder = "user://dev_cakes"
+		# Its own folder for each run, so several can go side by side.
+		store.folder = "user://dev_cakes" + _slot()
 		store.use_recycle_bin = false
 		store.set_process(false)
 	add_child(store)
@@ -137,7 +138,7 @@ func _setup_keeping() -> void:
 	store.take_picture = cake_camera.take_card
 	photo_mode = PhotoMode.new()
 	if _automated:
-		photo_mode.folder = ProjectSettings.globalize_path("user://dev_photos")
+		photo_mode.folder = ProjectSettings.globalize_path("user://dev_photos" + _slot())
 	add_child(photo_mode)
 	photo_mode.setup(context, tools, lighting, cake_camera)
 	photo_mode.cake_name = func() -> String: return store.current.cake_name
@@ -168,6 +169,14 @@ func _setup_keeping() -> void:
 	# The game asks before it closes, so the cake can be put away first.
 	if not _automated:
 		get_tree().auto_accept_quit = false
+
+
+## --slot=2 for developer runs that go side by side.
+func _slot() -> String:
+	for word in OS.get_cmdline_user_args():
+		if word.begins_with("--slot="):
+			return "_" + word.trim_prefix("--slot=")
+	return ""
 
 
 func _notification(what: int) -> void:

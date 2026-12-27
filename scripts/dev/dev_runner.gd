@@ -561,8 +561,7 @@ func _input_test(context: EditorContext) -> void:
 		var a: float = front - 0.5 + float(i) * 0.02
 		path.append(_screen_of(context, Vector3(cos(a) * tier.radius, tier.height * 0.5, sin(a) * tier.radius)))
 	await _drag(path)
-	for i in range(5):
-		await get_tree().process_frame
+	await _wait_frames(5)
 	_expect(model.strokes.size() == 1, "a drag across the tier pipes one stroke (got %d)" % model.strokes.size())
 	if model.strokes.size() == 1:
 		var stroke: StrokeData = model.strokes[0]
@@ -587,8 +586,7 @@ func _input_test(context: EditorContext) -> void:
 
 	# 4. Pipe on top of the first stroke: the new one should land on it.
 	var on_stroke: Vector2 = _screen_of(context, Vector3(cos(front - 0.3) * tier.radius, tier.height * 0.5, sin(front - 0.3) * tier.radius))
-	for i in range(20):
-		await get_tree().process_frame
+	await _wait_frames(20)
 	var hit: CakePicker.Hit = context.picker.pick(get_viewport().get_final_transform().affine_inverse() * on_stroke)
 	_expect(hit != null and hit.kind == &"stroke", "piping can land on existing piping (hit %s)" % (hit.kind if hit != null else "nothing"))
 
@@ -603,8 +601,7 @@ func _input_test(context: EditorContext) -> void:
 	await _drag(rim)
 	_expect(absf(context.turntable.angle - angle_before) > 0.2, "dragging the rim spins the stand (%.2f rad)" % (context.turntable.angle - angle_before))
 	_expect(model.strokes.size() == 2, "spinning does not pipe")
-	for i in range(30):
-		await get_tree().process_frame
+	await _wait_frames(30)
 	_expect(absf(context.turntable.velocity) > 0.0 or absf(context.turntable.angle - angle_before) > 0.3, "a flick keeps it turning a little")
 
 	# 6. Add a tier through the same path as the button, and undo it.
@@ -613,14 +610,11 @@ func _input_test(context: EditorContext) -> void:
 	_send_key(KEY_Z, true)
 	await get_tree().process_frame
 	_expect(model.tiers.size() == 1, "undo add tier")
-	await _input_test_tools(context)
-	await _input_test_decorations(context)
-	await _input_test_e2(context)
-	await _input_test_techniques(context)
-	await _input_test_arrange(context)
-	await _input_test_spatula(context)
-	await _input_test_sound(context)
-	await _input_test_keeping(context)
+	# --part=e2,keeping runs only those groups.
+	var wanted: PackedStringArray = String(args.get("part", "")).split(",", false)
+	for group: String in ["tools", "decorations", "e2", "techniques", "arrange", "spatula", "sound", "keeping"]:
+		if wanted.is_empty() or group in wanted:
+			await call("_input_test_" + group, context)
 	print("INPUT_TEST %s (%d failures)" % ["PASSED" if _input_failures == 0 else "FAILED", _input_failures])
 
 
@@ -638,8 +632,7 @@ func _input_test_tools(context: EditorContext) -> void:
 	var model: CakeModel = context.model
 	var tools: ToolController = main.get("tools")
 	var tier: TierData = model.tiers[0]
-	for i in range(30):
-		await get_tree().process_frame
+	await _wait_frames(30)
 
 	# Coat: pick a colour, press C, click the tier.
 	var mint: Color = (Content.palette(&"frosting") as SwatchPalette).colors[7]
@@ -700,14 +693,12 @@ func _input_test_tools(context: EditorContext) -> void:
 	tier = model.tiers[0]
 	var smooth_before: float = tier.smoothness
 	context.turntable.auto_spin = true
-	for i in range(30):
-		await get_tree().process_frame
+	await _wait_frames(30)
 	var spot: Vector2 = _front_of(context, tier, 0.75)
 	_send_motion(spot, Vector2.ZERO, 0)
 	await get_tree().process_frame
 	_send_button(spot, true)
-	for i in range(90):
-		await get_tree().process_frame
+	await _wait_frames(90)
 	_send_button(spot, false)
 	await get_tree().process_frame
 	context.turntable.auto_spin = false
@@ -732,8 +723,7 @@ func _input_test_tools(context: EditorContext) -> void:
 	await _drag(rim)
 	var rim_change: float = context.turntable.angle - before_rim
 	context.turntable.stop()
-	for i in range(5):
-		await get_tree().process_frame
+	await _wait_frames(5)
 	var dial: Control = (main.get("hud") as Hud).get_node("Root/TurntableDial")
 	var dial_rect: Rect2 = dial.get_global_rect()
 	var to_window: Transform2D = get_viewport().get_final_transform()
@@ -1517,7 +1507,7 @@ func _input_test_keeping(context: EditorContext) -> void:
 	var id: String = store.current.id
 
 	await _click(_spot(hud.get_node("Root").find_child("Cakes", true, false)))
-	await _wait_frames(50)
+	await _gallery_filled(hud)
 	_expect(hud.gallery.visible, "the gallery opens")
 	var card: Node = hud.gallery.find_child(id, true, false)
 	_expect(card != null, "with this cake in it")
@@ -1534,7 +1524,7 @@ func _input_test_keeping(context: EditorContext) -> void:
 	_expect(model.strokes.size() == 1, "and it can be piped on")
 
 	_send_key(KEY_O, true)
-	await _wait_frames(60)
+	await _gallery_filled(hud)
 	card = hud.gallery.find_child(id, true, false)
 	_expect(card != null and hud.gallery.find_child("Grid", true, false).get_child_count() == 3, "both cakes are on the shelf")
 	if card == null:
@@ -1551,8 +1541,10 @@ func _input_test_keeping(context: EditorContext) -> void:
 
 	# Throwing the other one away asks first.
 	_send_key(KEY_O, true)
-	await _wait_frames(60)
+	await _gallery_filled(hud)
 	var bins: Array[Node] = hud.gallery.find_children("Bin", "", true, false)
+	if bins.size() != 1:
+		print("INPUT_TEST info gallery open %s, changing %s, busy %s, %d bins, cards %s, on the stand %s, files %s" % [hud.gallery.visible, main.get("_changing"), store.is_dirty(), bins.size(), hud.gallery.find_child("Grid", true, false).get_children().map(func(c: Node) -> String: return c.name), store.current.id, DirAccess.get_files_at(store.folder)])
 	_expect(bins.size() == 1, "only the cake that is not on the stand can be thrown away")
 	await _click(_spot(bins[0]))
 	await _wait_frames(20)
@@ -1590,9 +1582,24 @@ func _input_test_keeping(context: EditorContext) -> void:
 	store.start_new()
 
 
-func _wait_frames(count: int) -> void:
-	for i in range(count):
+## Until the gallery shows every saved cake (a worker reads them), 10 s at most.
+func _gallery_filled(hud: Hud) -> void:
+	var start: int = Time.get_ticks_msec()
+	await _wait_frames(20)
+	var grid: Node = hud.gallery.find_child("Grid", true, false)
+	while Time.get_ticks_msec() - start < 10000 and (not hud.gallery.visible or grid.get_child_count() < 1 + hud.store.list().size()):
 		await get_tree().process_frame
+	await _wait_frames(20)
+
+
+## Waits this many frames, and at least as long as they take at 60 a second:
+## the interface moves by the clock, and frames can be much shorter.
+func _wait_frames(count: int) -> void:
+	var start: int = Time.get_ticks_msec()
+	var frames: int = 0
+	while frames < count or Time.get_ticks_msec() - start < count * 17:
+		await get_tree().process_frame
+		frames += 1
 
 
 ## Clears a developer folder (never the player's own).
@@ -1955,13 +1962,14 @@ func _input_test_spatula(context: EditorContext) -> void:
 	context.set_spatula_size(0.3)
 	context.set_spatula_strength(0.8)
 	var before_blend: String = CommandTests.snapshot(model)
+	# How far it turns meanwhile depends on the computer: remember this side.
+	var combed: float = _front_angle(context)
 	context.turntable.auto_spin = true
 	var spot: Vector2 = _front_of(context, tier, 0.56)
 	_send_motion(spot, Vector2.ZERO, 0)
 	await get_tree().process_frame
 	_send_button(spot, true)
-	for i in range(80):
-		await get_tree().process_frame
+	await _wait_frames(80)
 	_send_button(spot, false)
 	await get_tree().process_frame
 	context.turntable.auto_spin = false
@@ -1975,6 +1983,8 @@ func _input_test_spatula(context: EditorContext) -> void:
 	context.set_spatula_mode(SpatulaTool.Mode.TEXTURE)
 	context.set_spatula_texture(&"lines")
 	context.set_spatula_size(0.5)
+	context.turntable.angle += combed - _front_angle(context)
+	await _wait_frames(2)
 	await _drag(way)
 	_expect(_relief(tier) > 0.004, "the comb leaves ridges (%.4f)" % _relief(tier))
 	_expect(_paint_at(tier, _front_angle(context), 0.72).a > 0.6, "and keeps the colours")
@@ -2003,12 +2013,10 @@ func _input_test_spatula(context: EditorContext) -> void:
 	var painted: String = CommandTests.snapshot(model)
 	context.commands.run(TierCommands.CoatTier.new(model, tier.id, Color(0.95, 0.9, 0.8), true, 0.2, true))
 	_expect(not tier.has_paint(), "a new coat covers the old work")
-	for i in range(8):
-		await get_tree().process_frame
+	await _wait_frames(8)
 	context.commands.undo()
 	_expect(CommandTests.snapshot(model) == painted, "undo brings the work back from under the coat")
-	for i in range(90):
-		await get_tree().process_frame
+	await _wait_frames(90)
 	_expect(_same_as_canvas(context, tier), "on the cake too")
 	while context.commands.undo_count() > count:
 		context.commands.undo()
@@ -2062,7 +2070,15 @@ func _same_as_canvas(context: EditorContext, tier: TierData) -> bool:
 			var off: int = 0
 			for i in range(a.size()):
 				off += 1 if a[i] != b[i] else 0
-			print("INPUT_TEST info part %d differs, %d surface bytes" % [part, off])
+			var c: PackedByteArray = shown.color_bytes()
+			var d: PackedByteArray = saved.color_bytes()
+			var first: int = -1
+			var colors: int = 0
+			for i in range(c.size()):
+				if c[i] != d[i]:
+					colors += 1
+					first = i if first < 0 else first
+			print("INPUT_TEST info part %d differs, %d surface bytes, %d colour bytes, first at %d: shown %s saved %s" % [part, off, colors, first, c.slice(maxi(first / 4 * 4, 0), maxi(first / 4 * 4, 0) + 4), d.slice(maxi(first / 4 * 4, 0), maxi(first / 4 * 4, 0) + 4)])
 			return false
 	return true
 
@@ -2098,8 +2114,7 @@ func _input_test_arrange(context: EditorContext) -> void:
 	_expect(absf(moved.transform.origin.y - tier.height * 0.5) < 0.12 and absf(Vector2(moved.transform.origin.x, moved.transform.origin.z).length() - tier.radius) < 0.03, "it slid over the edge onto the side (%s)" % moved.transform.origin)
 	_expect(moved.transform.basis.z.normalized().y > 0.9 or moved.transform.basis.orthonormalized().y.y < 0.1, "it lies flat against the side")
 	_expect(moved.transform.basis.z.normalized().y > 0.9, "with its lobes up (%.2f)" % moved.transform.basis.z.normalized().y)
-	for i in range(16):
-		await get_tree().process_frame
+	await _wait_frames(16)
 	# The knobs.
 	var handles: PieceHandles = (main.get("hud") as Hud).get_node("Root/PieceHandles")
 	var to_window: Transform2D = get_viewport().get_final_transform()
@@ -2115,8 +2130,7 @@ func _input_test_arrange(context: EditorContext) -> void:
 	var turned: float = up_before.angle_to(moved.transform.basis.z.normalized())
 	_expect(absf(turned - PI * 0.5) < 0.15, "the turn knob turns it a quarter (%.0f degrees)" % rad_to_deg(turned))
 	_expect(context.commands.undo_count() == steps + 2, "as one undo step")
-	for i in range(3):
-		await get_tree().process_frame
+	await _wait_frames(3)
 	knob = to_window * (handles.size_knob.get_global_rect().get_center())
 	var size: float = PieceMoves.size_of(moved)
 	path.clear()
@@ -2395,11 +2409,9 @@ func _input_test_techniques(context: EditorContext) -> void:
 	_expect(model.strokes.size() == before, "undo takes the whole ring off")
 	# Undo half way through a ring takes off that ring, nothing else.
 	await _click(_front_of(context, tier, 0.45))
-	for i in range(8):
-		await get_tree().process_frame
+	await _wait_frames(8)
 	_send_key(KEY_Z, true)
-	for i in range(4):
-		await get_tree().process_frame
+	await _wait_frames(4)
 	_expect(model.strokes.size() == before, "undo during a ring takes off just that ring")
 	# Three colours in the bag.
 	context.set_bag_colors(3)

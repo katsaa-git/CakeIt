@@ -93,7 +93,7 @@ func set_interface_visible(shown: bool) -> void:
 
 
 func is_modal_open() -> bool:
-	return _confirm.visible or _help.visible or (gallery != null and gallery.visible)
+	return UiMotion.is_open(_confirm) or UiMotion.is_open(_help) or (gallery != null and UiMotion.is_open(gallery))
 
 
 func show_toast(text: String) -> void:
@@ -126,7 +126,7 @@ func toggle_settings() -> void:
 
 
 func toggle_help() -> void:
-	if _help.visible:
+	if UiMotion.is_open(_help):
 		UiMotion.pop_out(_help)
 	else:
 		UiMotion.pop_in(_help)
@@ -155,11 +155,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.keycode == KEY_ESCAPE and (is_modal_open() or _settings.visible):
 		# One thing at a time, the topmost first.
-		if _confirm.visible:
+		if UiMotion.is_open(_confirm):
 			UiMotion.fade_out(_confirm)
-		elif gallery != null and gallery.visible:
+		elif gallery != null and UiMotion.is_open(gallery):
 			gallery.close()
-		elif _help.visible:
+		elif UiMotion.is_open(_help):
 			UiMotion.pop_out(_help)
 		else:
 			_settings.visible = false
