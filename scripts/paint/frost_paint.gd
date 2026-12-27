@@ -18,24 +18,54 @@ var color: Array[Image] = []
 var surface: Array[Image] = []
 
 
-## A rectangle of one part: both pictures, squeezed (for undo).
+## A rectangle of one part: both pictures (for undo). They are squeezed on a
+## worker thread, so letting go of the spatula never waits for it.
 class Patch:
 	var part: int
 	var rect: Rect2i
 	var _color: PackedByteArray
 	var _surface: PackedByteArray
+	var _squeezed: bool = false
+	static var _jobs: Array[int] = []
 
 	func _init(new_part: int, new_rect: Rect2i, color_bytes: PackedByteArray, surface_bytes: PackedByteArray) -> void:
 		part = new_part
 		rect = new_rect
-		_color = color_bytes.compress(FileAccess.COMPRESSION_ZSTD)
-		_surface = surface_bytes.compress(FileAccess.COMPRESSION_ZSTD)
+		_color = color_bytes
+		_surface = surface_bytes
+		# The worker only gets the plain bytes, never the patch: it hands the
+		# small copies back to the main thread, which alone touches patches.
+		_collect_jobs(false)
+		_jobs.append(WorkerThreadPool.add_task(_squeeze.bind(get_instance_id(), color_bytes, surface_bytes), false, "squeeze spatula undo"))
 
+	static func _squeeze(patch_id: int, colors: PackedByteArray, heights: PackedByteArray) -> void:
+		_keep.call_deferred(patch_id, colors.compress(FileAccess.COMPRESSION_ZSTD), heights.compress(FileAccess.COMPRESSION_ZSTD))
+
+	static func _keep(patch_id: int, colors: PackedByteArray, heights: PackedByteArray) -> void:
+		var piece := instance_from_id(patch_id) as Patch
+		if piece != null:
+			piece._color = colors
+			piece._surface = heights
+			piece._squeezed = true
+
+	## Finished jobs have to be collected at some point.
+	static func _collect_jobs(wait: bool) -> void:
+		for i in range(_jobs.size() - 1, -1, -1):
+			if wait or WorkerThreadPool.is_task_completed(_jobs[i]):
+				WorkerThreadPool.wait_for_task_completion(_jobs[i])
+				_jobs.remove_at(i)
+
+	## Waits for every squeeze still going (when the game closes).
+	static func finish_jobs() -> void:
+		_collect_jobs(true)
+
+	## Always a copy. Handing out the patch's own array would let the caller
+	## change it while the worker still reads it, which crashes the game.
 	func color_bytes() -> PackedByteArray:
-		return _color.decompress(rect.get_area() * 4, FileAccess.COMPRESSION_ZSTD)
+		return _color.decompress(rect.get_area() * 4, FileAccess.COMPRESSION_ZSTD) if _squeezed else _color.duplicate()
 
 	func surface_bytes() -> PackedByteArray:
-		return _surface.decompress(rect.get_area() * 4, FileAccess.COMPRESSION_ZSTD)
+		return _surface.decompress(rect.get_area() * 4, FileAccess.COMPRESSION_ZSTD) if _squeezed else _surface.duplicate()
 
 	## How much memory it keeps.
 	func stored_bytes() -> int:

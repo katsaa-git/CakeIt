@@ -98,6 +98,20 @@ func test_snapping_matches_the_tier() -> void:
 	check(is_equal_approx(Vector2(1.3, 0.0).x, SpatulaTool.snap_to(Vector3(2.0, 0.4, 0.0), 1.3, 1.0, 0.085).x), "outside points come in to the side")
 
 
+func test_patch_bytes_are_copies() -> void:
+	var piece := _patch(0, Rect2i(0, 0, 200, 100), 60)
+	# Before the worker has squeezed it, and after.
+	for round in range(2):
+		var bytes: PackedByteArray = piece.color_bytes()
+		bytes.append_array(piece.surface_bytes())
+		bytes[0] = 1
+		check(piece.color_bytes().size() == 200 * 100 * 4 and piece.color_bytes()[0] == 60, "changing the bytes leaves the patch alone (%d)" % round)
+		FrostPaint.Patch.finish_jobs()
+		if round == 0:
+			FrostPaint.Patch._keep(piece.get_instance_id(), piece.color_bytes().compress(FileAccess.COMPRESSION_ZSTD), piece.surface_bytes().compress(FileAccess.COMPRESSION_ZSTD))
+	check(piece.stored_bytes() < 2000, "squeezed small (%d bytes)" % piece.stored_bytes())
+
+
 func test_textures_load() -> void:
 	check(Content.textures().size() == 4, "four textures")
 	for texture in Content.textures():

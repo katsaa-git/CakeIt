@@ -88,6 +88,11 @@ func _run() -> void:
 			await _spatula_shots(context)
 			get_tree().quit()
 			return
+		"spatula_bench":
+			await _wait_for_cake(context)
+			await _spatula_bench(context)
+			get_tree().quit()
+			return
 		"arrange":
 			_build_decorated(context)
 			await _wait_for_cake(context)
@@ -1363,6 +1368,93 @@ func _arrange_bench(context: EditorContext) -> void:
 func _print_times(title: String, times: Array[float]) -> void:
 	times.sort()
 	print("BENCH %s: typical %.2f ms, slowest %.2f ms" % [title, times[times.size() / 2], times[times.size() - 1]])
+
+
+## What the spatula costs: painting with the widest blade, letting go, undo,
+## a painted coat against a plain one (taken in turns, so a throttling
+## laptop slows both the same), and the memory of many strokes.
+func _spatula_bench(context: EditorContext) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	(main.get("hud") as Hud).set_interface_visible(false)
+	context.model.tiers[0].coated = true
+	(main.get("tools") as ToolController).set_enabled(false)
+	var spatula: SpatulaTool = (main.get("tools") as ToolController).tools[&"spatula"]
+	var tier: TierData = context.model.tiers[0]
+	var view: TierView = context.view.view_for(tier.id)
+	var plain: Dictionary = await _measure(context, 1.5, func(_t: float) -> void: pass)
+	spatula.work_path(tier.id, _round_side(tier, 0.5, 0.2))
+	for mode in range(4):
+		context.set_spatula_mode(mode)
+		context.set_spatula_size(SpatulaTool.MAX_RADIUS)
+		spatula._start(tier)
+		var costs: Array[float] = []
+		var way: PackedVector3Array = _round_side(tier, 0.5)
+		for k in range(180):
+			await get_tree().process_frame
+			var t0: int = Time.get_ticks_usec()
+			# A quick hand: a full turn in three seconds.
+			var at: float = float(k) / 3.0
+			spatula._step_to(way[int(at)].lerp(way[mini(int(at) + 1, 60)], fmod(at, 1.0)))
+			spatula._show_live()
+			costs.append(float(Time.get_ticks_usec() - t0) / 1000.0)
+		var live: Dictionary = await _measure(context, 1.0, func(t: float) -> void:
+			spatula._step_to(way[int(t * 20.0)])
+			spatula._show_live())
+		var t1: int = Time.get_ticks_usec()
+		spatula.release()
+		if mode == 1:
+			var t9: int = Time.get_ticks_usec()
+			spatula._start(tier)
+			var t10: int = Time.get_ticks_usec()
+			spatula._step_to(way[0])
+			spatula._step_to(way[1])
+			await get_tree().process_frame
+			var t11: int = Time.get_ticks_usec()
+			var bytes: FrostPaint.Patch = spatula._canvas.read(0, Rect2i(0, 0, 2048, 256))
+			var t12: int = Time.get_ticks_usec()
+			tier.paint.put(bytes)
+			var t13: int = Time.get_ticks_usec()
+			spatula._canvas.write([bytes])
+			print("BENCH   parts: start %.1f, read %.1f, put %.1f, write %.1f ms" % [(t10 - t9) / 1000.0, (t12 - t11) / 1000.0, (t13 - t12) / 1000.0, (Time.get_ticks_usec() - t13) / 1000.0])
+			spatula.release()
+		var release_ms: float = float(Time.get_ticks_usec() - t1) / 1000.0
+		await get_tree().process_frame
+		t1 = Time.get_ticks_usec()
+		context.commands.undo()
+		var undo_ms: float = float(Time.get_ticks_usec() - t1) / 1000.0
+		context.commands.redo()
+		costs.sort()
+		print("BENCH %-8s script %.2f ms typical, %.2f ms slowest; GPU frame %.2f ms (plain cake %.2f); letting go %.1f ms, undo %.1f ms" % [SpatulaTool.MODE_NAMES[mode], costs[90], costs[178], live["gpu_ms"], plain["gpu_ms"], release_ms, undo_ms])
+	# The painted coat against the plain one, close up, in turns.
+	context.camera.distance_goal = 3.0
+	await _measure(context, 1.0, func(_t: float) -> void: pass)
+	var with_paint: float = 0.0
+	var without: float = 0.0
+	for i in range(4):
+		view._show_paint(true, true)
+		with_paint += float((await _measure(context, 0.8, func(_t: float) -> void: pass))["gpu_ms"]) / 4.0
+		view._show_paint(false, false)
+		without += float((await _measure(context, 0.8, func(_t: float) -> void: pass))["gpu_ms"]) / 4.0
+	view._show_paint(true, true)
+	print("BENCH close up: GPU %.2f ms painted, %.2f ms plain" % [with_paint, without])
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+	context.set_spatula_size(0.15)
+	var before: float = Performance.get_monitor(Performance.MEMORY_STATIC)
+	var t2: int = Time.get_ticks_usec()
+	for i in range(100):
+		var a: float = float(i) * 0.37
+		spatula.work_path(tier.id, PackedVector3Array([Vector3(cos(a) * tier.radius, tier.height * (0.15 + 0.7 * fmod(float(i) * 0.31, 1.0)), sin(a) * tier.radius)]))
+	print("BENCH 100 dabs: %.1f ms each, undo history %.2f MB" % [float(Time.get_ticks_usec() - t2) / 100000.0, (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0])
+	before = Performance.get_monitor(Performance.MEMORY_STATIC)
+	context.set_spatula_mode(SpatulaTool.Mode.BLEND)
+	context.set_spatula_size(SpatulaTool.MAX_RADIUS)
+	for i in range(10):
+		spatula.work_path(tier.id, _round_side(tier, 0.5))
+	print("BENCH 10 full-turn blends: undo history %.2f MB" % ((Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0))
+	var t3: int = Time.get_ticks_usec()
+	var data: Dictionary = tier.to_dict()
+	print("BENCH tier to save data: %.1f ms, %d kB" % [float(Time.get_ticks_usec() - t3) / 1000.0, JSON.stringify(data).length() / 1024])
 
 
 ## Two cakes made with the spatula, and the tool at work (--part=1 or 2 for

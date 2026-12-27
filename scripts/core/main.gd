@@ -98,6 +98,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	FrostPaint.Patch.finish_jobs()
 	PaintCanvas.shut_down()
 
 
