@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/sprig_builder.gd" id="2_builder"]
 [ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/flower.gdshader" id="4_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
@@ -25,12 +26,15 @@ shape_seed = 3
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+shader_override = ExtResource("4_shader")
+specular = 0.25
+sheen = 0.4
 variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
 id = &"lavender"
 display_name = "Lavender"
-description = "A sprig of sugar lavender lying on the cake. Click to place; it lies the way you look."
+description = "A sprig of edible lavender lying on the cake. Click to place; it lies the way you look."
 category = &"flowers"
-sort_order = 7
+sort_order = 14
 tags = PackedStringArray("floral", "lavender", "rustic")
 facing = 1
 sink = 0.05

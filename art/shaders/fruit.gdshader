@@ -109,6 +109,8 @@ void fragment() {
 	float rough = roughness;
 	vec3 glow = albedo * 0.12;
 	float open = 1.0;
+	// Light that finds its way through the flesh from behind.
+	float through = 0.0;
 	float spec = specular_amount;
 
 	if (skin == FIG_CUT) {
@@ -151,14 +153,14 @@ void fragment() {
 		int salt = int(random_value * 997.0);
 		float r = length(at);
 		// The segments meet a little beside the middle, and no two are alike.
-		vec2 c = at - 0.05 * vec2(cos(random_value * 40.0), sin(random_value * 40.0));
+		vec2 c = at - 0.03 * vec2(cos(random_value * 40.0), sin(random_value * 40.0));
 		float rc = max(length(c), 0.001);
 		vec2 radial = c / rc;
 		vec2 sideways = vec2(-radial.y, radial.x);
-		vec4 wobble = frost_noise(vec3(at * 5.0, random_value * 30.0));
+		vec4 wobble = frost_noise(vec3(at * 4.0, random_value * 30.0));
 		vec4 grain = frost_noise(vec3(at * 38.0, random_value * 11.0));
-		float segments = (lemon ? 8.0 : 9.0) + floor(fract(random_value * 13.0) * 3.0);
-		float place = (atan(c.y, c.x) / 6.2831853 + random_value * 7.0) * segments + wobble.x * 0.05;
+		float segments = (lemon ? 9.0 : 10.0) + floor(fract(random_value * 13.0) * 2.0);
+		float place = (atan(c.y, c.x) / 6.2831853 + random_value * 7.0) * segments + wobble.x * 0.04;
 		float id = floor(place);
 		if (place < citrus_wall(id, segments, salt)) {
 			id -= 1.0;
@@ -169,59 +171,58 @@ void fragment() {
 		float to_low = (place - citrus_wall(id, segments, salt)) * arc;
 		float to_high = (citrus_wall(id + 1.0, segments, salt) - place) * arc;
 		float own = frost_hash(ivec3(int(mod(id, segments)), salt, 3));
-		// Thin skins between the segments, thicker toward the core and the peel.
-		float skin_width = 0.007 + 0.005 * wobble.x + 0.012 * smoothstep(0.3, 0.1, rc);
-		float wall = min(to_low, to_high) - skin_width;
-		float outer = (lemon ? 0.845 : 0.895) - 0.025 * own + 0.008 * wobble.x - r;
-		float inside = soft_min(soft_min(wall, outer, 0.09), rc - 0.085 - 0.03 * own, 0.04);
-		float in_flesh = smoothstep(-0.003, 0.01, inside);
-		// Juice sacs: long drops packed side by side, pointing to the core.
+		// Thin skins between plump, round-cornered segments.
+		float wall = min(to_low, to_high) - (0.0065 + 0.003 * wobble.x);
+		float outer = (lemon ? 0.865 : 0.9) - 0.014 * own - r;
+		float inside = soft_min(soft_min(wall, outer, 0.13), rc - 0.075 - 0.02 * own, 0.05);
+		float in_flesh = smoothstep(-0.002, 0.012, inside);
+		// Juice sacs: long, slim drops fanning out from the core. Up close each
+		// one shows; from further off they melt into a soft, stringy glow.
 		float lateral = (to_low - to_high) * 0.5;
-		vec2 q = vec2(lateral * 17.0 + 0.6 * wobble.y * 0.1, r * 4.6 + 0.35 * wobble.x);
+		vec2 q = vec2(lateral * 19.0 + 0.5 * wobble.x, r * 2.7 + 0.5 * wobble.y * 0.2);
 		vec4 sac = flesh_cells(q, salt + int(mod(id, segments)) * 13);
 		float fine = 1.0 - smoothstep(0.012, 0.04, fwidth(r));
-		float sac_wall = 1.0 - smoothstep(0.0, 0.17, sac.z);
-		// Clear juice: deep where it is thick, bright where a sac ends.
-		vec3 bright = albedo * (lemon ? vec3(0.8, 0.84, 0.3) : vec3(0.86, 0.74, 0.02));
-		vec3 deep = albedo * (lemon ? vec3(0.62, 0.58, 0.06) : vec3(0.72, 0.37, 0.0));
-		float light = 0.45 + fine * (0.55 * (sac.w - 0.5) + 0.32 * sac.y) + 0.14 * grain.x + 0.24 * (own - 0.5);
+		float sac_wall = 1.0 - smoothstep(0.0, 0.3, sac.z);
+		// Light comes through the juice: golden, brightest out where the segment
+		// is full, a touch deeper by the core.
+		vec3 bright = srgb_to_linear(lemon ? vec3(1.0, 0.87, 0.0) : vec3(1.0, 0.56, 0.0));
+		vec3 deep = srgb_to_linear(lemon ? vec3(0.99, 0.77, 0.0) : vec3(0.98, 0.42, 0.0));
+		float light = 0.32 + 0.42 * smoothstep(0.15, 0.85, r) + fine * (0.36 * (sac.w - 0.5) + 0.2 * sac.y) + 0.07 * grain.x + 0.16 * (own - 0.5);
 		vec3 juicy = mix(deep, bright, clamp(light, 0.0, 1.0));
-		juicy = mix(juicy, bright * 1.12 + (lemon ? vec3(0.07, 0.075, 0.03) : vec3(0.04, 0.06, 0.005)), sac_wall * mix(0.25, 0.6, fine));
-		// Pith: dry, white, a little stringy; warmer where it meets the peel.
-		vec3 pith = srgb_to_linear(lemon ? vec3(0.95, 0.92, 0.77) : vec3(0.96, 0.88, 0.72));
-		pith *= 1.0 + 0.07 * grain.x + 0.05 * wobble.x;
-		vec3 zest = albedo * (lemon ? vec3(0.82, 0.78, 0.1) : vec3(0.82, 0.6, 0.02));
-		// The thin skins are see-through: they take on the juice's colour.
-		float between = smoothstep(0.0, 0.05, outer) * smoothstep(0.1, 0.2, rc);
-		vec3 membrane = mix(pith, bright, 0.42 * between);
+		vec3 fibre = mix(bright, vec3(1.0, 0.92, 0.65), 0.22);
+		juicy = mix(juicy, fibre, sac_wall * mix(0.12, 0.3, fine));
+		// Pith: soft creamy white. It takes on the peel's colour toward the rim.
+		vec3 pith = srgb_to_linear(lemon ? vec3(1.0, 0.94, 0.72) : vec3(1.0, 0.93, 0.76));
+		pith *= 1.0 + 0.03 * grain.x;
+		vec3 zest = srgb_to_linear(lemon ? vec3(0.99, 0.8, 0.12) : vec3(0.98, 0.5, 0.07));
+		float between = smoothstep(0.0, 0.06, outer) * smoothstep(0.08, 0.2, rc);
+		vec3 membrane = mix(pith, bright, 0.38 * between);
 		albedo = mix(membrane, juicy, in_flesh);
-		float peel = smoothstep(lemon ? 0.915 : 0.93, lemon ? 0.955 : 0.96, r + 0.012 * grain.x);
+		float peel = smoothstep(0.945, 0.975, r + 0.004 * grain.x);
+		albedo = mix(albedo, mix(pith, zest, 0.35), smoothstep(0.915, 0.95, r) * (1.0 - in_flesh));
 		albedo = mix(albedo, zest, peel);
-		// Oil glands, cut open, dot the peel.
-		vec4 gland = flesh_cells(vec2(atan(at.y, at.x) * 15.0, r * 22.0), 9);
-		albedo *= 1.0 - 0.3 * (1.0 - smoothstep(0.12, 0.34, length(gland.xy))) * peel * fine;
-		// Sacs bulge, segments sink a little toward their skins.
-		vec2 slope2 = -(sideways * sac.x * 0.6 + radial * sac.y * 0.22) * smoothstep(0.5, 0.05, sac.z) * fine;
-		slope2 += (grain.yz * 0.03 + wobble.yz * 0.03);
+		// Sacs bulge a little; each segment is one soft, wet cushion.
+		vec2 slope2 = -(sideways * sac.x * 0.34 + radial * sac.y * 0.1) * smoothstep(0.6, 0.05, sac.z) * fine;
 		vec2 to_wall = wall < outer ? sideways * sign(to_high - to_low) : -radial;
-		slope2 += to_wall * (1.0 - smoothstep(0.0, 0.045, inside)) * 0.55;
-		vec2 dry = grain.yz * 0.07;
+		slope2 += to_wall * (1.0 - smoothstep(0.0, 0.06, inside)) * 0.45 + wobble.yz * 0.02;
+		vec2 dry = grain.yz * 0.03;
+		float pip = 0.0;
 		if (lemon) {
-			// A pip here and there, tucked against the core.
-			vec2 e = vec2(lateral, rc - 0.31 - 0.07 * own) / vec2(0.038 + 0.12 * clamp(rc - 0.34, -0.12, 0.12), 0.085);
+			// One or two pips, tucked against the core.
+			vec2 e = vec2(lateral, rc - 0.33 - 0.05 * own) / vec2(0.03 + 0.12 * clamp(rc - 0.35, -0.1, 0.1), 0.07);
 			float pip_at = length(e);
-			float pip = (1.0 - smoothstep(0.9, 1.05, pip_at)) * step(0.62, own);
-			in_flesh *= 1.0 - pip;
-			albedo = mix(albedo, albedo * 0.7, (1.0 - smoothstep(1.0, 1.35, pip_at)) * step(0.62, own));
-			albedo = mix(albedo, srgb_to_linear(vec3(0.88, 0.78, 0.55)) * (1.0 - 0.25 * pip_at), pip);
-			dry = mix(dry, -(sideways * e.x + radial * e.y) * 0.7, pip);
+			pip = (1.0 - smoothstep(0.88, 1.05, pip_at)) * step(0.8, own);
+			albedo = mix(albedo, deep * 0.8, (1.0 - smoothstep(1.0, 1.5, pip_at)) * step(0.8, own) * 0.6);
+			albedo = mix(albedo, srgb_to_linear(vec3(0.97, 0.89, 0.68)) * (1.05 - 0.2 * pip_at), pip);
+			dry = mix(dry, -(sideways * e.x + radial * e.y) * 0.6, pip);
 		}
-		slope2 = mix(dry, slope2, in_flesh);
+		float wet = in_flesh * (1.0 - pip);
+		slope2 = mix(dry, slope2, wet);
 		NORMAL = bump(NORMAL, vec3(slope2.x, 0.0, slope2.y), to_view);
-		rough = mix(mix(0.75, 0.45, peel), mix(0.36, 0.22, fine), in_flesh);
-		spec = 0.34;
-		open = mix(1.0, 0.86, sac_wall * in_flesh * fine);
-		glow = albedo * 0.35 * in_flesh;
+		rough = mix(mix(0.7, 0.45, peel), mix(0.4, 0.26, fine), wet);
+		spec = mix(0.12, 0.33, wet);
+		glow = albedo * 0.5 * wet;
+		through = mix(0.1, 0.15, wet);
 	} else if (skin == KIWI_CUT) {
 		float r = length(at * vec2(1.0, 1.05));
 		float a = atan(at.y, at.x);
@@ -332,12 +333,14 @@ void fragment() {
 		albedo += albedo * vec3(1.6, 0.4, 0.5) * smoothstep(0.6, 0.95, juice) * 0.35;
 		glow = srgb_to_linear(vec3(0.9, 0.08, 0.16)) * 0.3;
 	} else if (skin == PEEL) {
-		// Pores in the zest.
-		vec4 pores = frost_noise(local_pos * 95.0);
-		float seen = frost_visible(95.0, pixel);
-		NORMAL = bump(NORMAL, pores.yzw * smoothstep(0.2, -0.4, pores.x) * 0.3 * seen, to_view);
-		albedo *= mix(vec3(0.84, 0.72, 0.3), vec3(0.86, 0.84, 0.35), smoothstep(0.3, 0.6, albedo.g)) * (1.0 + 0.2 * pores.x * seen);
-		rough = 0.42;
+		// Bright peel with small, even pores.
+		vec4 pores = frost_noise(local_pos * 120.0);
+		float seen = frost_visible(120.0, pixel);
+		NORMAL = bump(NORMAL, pores.yzw * smoothstep(0.2, -0.4, pores.x) * 0.2 * seen, to_view);
+		albedo *= 1.0 + 0.07 * pores.x * seen;
+		rough = 0.46;
+		spec = 0.32;
+		through = 0.05;
 	} else if (skin == CHERRY) {
 		vec4 blotch = frost_noise(local_pos * 20.0 + random_value * 30.0);
 		float freckle = smoothstep(0.62, 0.85, frost_noise(local_pos * 210.0).x) * frost_visible(210.0, pixel);
@@ -362,4 +365,5 @@ void fragment() {
 	AO = open;
 	AO_LIGHT_AFFECT = 0.45;
 	BACKLIGHT = glow * (1.0 - metal);
+	EMISSION = albedo * through * (1.0 - metal);
 }

@@ -34,11 +34,25 @@ func render_tips(tips: Array[TipDefinition], first: bool = false) -> void:
 	_work()
 
 
-## Queues a picture of every decoration.
+## Queues a picture of every decoration. Each model is built when its turn
+## comes, so a big catalogue never holds up the start of the game.
 func render_decorations(definitions: Array[Resource]) -> void:
 	for definition: Resource in definitions:
-		_queue.append([definition, (definition as DecorationDefinition).preview_mesh()])
+		_queue.append([definition, null])
 	_work()
+
+
+## Moves one shelf tab's decorations to the front of what is still waiting.
+func hurry(category: StringName) -> void:
+	var here: Array = []
+	var rest: Array = []
+	for job: Array in _queue:
+		var definition := job[0] as DecorationDefinition
+		if definition != null and definition.category == category:
+			here.append(job)
+		else:
+			rest.append(job)
+	_queue = here + rest
 
 
 ## Renders the queue, emitting `rendered` as each picture is done. Does
@@ -50,7 +64,7 @@ func _work() -> void:
 	_build_stage()
 	while not _queue.is_empty():
 		var job: Array = _queue.pop_front()
-		_holder.mesh = job[1]
+		_holder.mesh = job[1] if job[1] != null else (job[0] as DecorationDefinition).preview_mesh()
 		_frame(_holder.get_aabb())
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw

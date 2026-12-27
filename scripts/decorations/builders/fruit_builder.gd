@@ -91,7 +91,7 @@ func _strawberry_half(out: MeshArrays) -> void:
 		var a: float = PI + PI * (float(k) + 0.5 + rng.randf_range(-0.2, 0.2)) / 6.0
 		var side := Vector3(cos(a), sin(a), 0.0)
 		var length: float = rng.randf_range(0.27, 0.35)
-		var green := Color(0.24, 0.42, 0.13).lerp(Color(0.38, 0.55, 0.19), rng.randf())
+		var green := Color(0.36, 0.6, 0.22).lerp(Color(0.5, 0.72, 0.3), rng.randf())
 		var curl: float = rng.randf_range(0.08, 0.2)
 		var across: Vector3 = Vector3.BACK.cross(side)
 		var leaf: Callable = func(u: float, v: float) -> Vector3:

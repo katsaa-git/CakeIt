@@ -138,19 +138,54 @@ Same camera, same light. Left is before, right is after.
 
 ## Flowers
 
-![Flowers](sheet_flowers.jpg)
+Remodelled after checkpoint A feedback (tag `before-flower-remodel` is the
+version before). Old on the left, new on the right:
+
+![Before and after](flowers_before_after.jpg)
+
+What fell flat: petals like torn stiff paper with faceted edges, one flat
+colour each, no veins, no deeper heart, no light through them; and only sugar
+flowers, nothing piped. Now there are two families, each with its own shelf
+tab. Both are built from `PetalShape` (one petal from numbers), so a new flower
+is a handful of rings of petals.
+
+### Edible flowers
+
+![Edible flowers](sheet_flowers.jpg)
+
+`FreshFlowerBuilder` and `flower.gdshader`: single-sheet petals, veins drawn
+per pixel, richer colour toward the heart, light through the petals.
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Daisy | **Done** | Uneven petals and a floret centre. |
-| Rose | **Done** | A real spiral of petals round a bud. |
-| Peony | **Done** | Ruffled, layered bowl of petals. |
-| Sugar tulip | **Done** | Smooth cupped petals. |
-| Sunflower | **Done** | Fuller petals, floret centre. |
-| Forget-me-nots | **Done** | White eye, lifted off the cake. |
-| Lavender | **Done** | Bigger, paler flower spikes joined to the stem. |
-| Baby's breath | **Done** | More flowers than stem. |
-| Leaves | **Done** | Folded, veined leaves in several shapes. |
+| Rose | **Done** | Seven rings round a tight heart, outer lips rolled back. |
+| Peony | **Done** | Cupped, notched petals round gold stamens. |
+| Tulip | **Done** | Six tall petals, pale at the foot. |
+| Daisy, chamomile | **Done** | Slim petals of uneven droop; a dome of tiny florets. |
+| Sunflower | **Done** | Three layers of pointed petals, dark seed head. |
+| Pansy, viola | **Done** | Five petals of the right shapes, painted faces; they face the viewer. |
+| Nasturtium | **Done** | Honey lines in a deep throat. |
+| Borage, cornflower, calendula | **Done** | Each its own outline: star, toothed trumpets, layered rays. |
+| Rose petals | **Done** | Loose petals to scatter. |
+| Lavender | **Done** | Furry cups with open, pale lips. |
+| Leaves | **Done** | Drawn veins and a midrib. |
+| Forget-me-nots, baby's breath | **Done** | Sugar flowers: the real ones are not for eating. |
+
+### Icing flowers
+
+![Icing flowers](sheet_icing_flowers.jpg)
+
+`IcingFlowerBuilder` and `icing.gdshader`: thick petals with soft, rounded
+edges and the drag marks of the tip, piped round a mound of icing.
+
+| Model | Rating | Why |
+| --- | --- | --- |
+| Rose, rosebud | **Done** | A wound heart and rings of arched petals; the bud in a green cup. |
+| Peony, ranunculus | **Done** | Petals closing inward; the ranunculus turns green in its heart. |
+| Carnation | **Done** | Ruffled edges. |
+| Mum, dahlia | **Done** | About 85 and 75 petals, hollow or pointed. |
+| Hydrangea | **Done** | 36 drop flowers in slightly different shades. |
+| Blossom, daisy, leaf | **Done** | Quick little fillers. |
 
 ## Fruit
 
@@ -166,16 +201,22 @@ and not over the bumps (one glassy highlight, and a pale film of room round
 every edge), subsurface blur smearing the outlines, and reds and oranges so
 bright that they lost their shape. The fruit shaders now use neither.
 
+A second pass made the strawberries prettier (plump, clean red, fewer and more
+even golden seeds) and redrew the citrus slices (rounded segments, clear lemon
+yellow and orange, thin peel):
+
+![Strawberries and citrus, second pass](citrus_strawberry.jpg)
+
 | Model | Rating | Why |
 | --- | --- | --- |
 | Raspberry | **Done** | Rounder beads with real shadow between them, a dull down, a few dry hairs. |
 | Blueberry | **Done** | Patchy bloom rubbed off to dark skin, bigger dry crown. |
 | Cherry | **Done** | Deep red, one soft highlight, hollow at the stem. |
-| Strawberry | **Done** | Skin swells between more than 200 small seeds in spirals; broad, veined leaves. |
+| Strawberry | **Done** | Plump, clean red, evenly spaced golden seeds in soft pits; broad, veined leaves. |
 | Halved strawberry | **Done** | White fluffy heart with a hollow, fine threads out to the seeds. |
 | Blackberry | **Done** | Rounder, glossy beads, dark between. |
-| Orange slice | **Done** | Uneven segments meeting off centre, packed with juice sacs; stringy pith; oil glands in the peel. |
-| Lemon slice | **Done** | The same with fewer segments, thicker pith and pips. |
+| Orange slice | **Done** | Rounded segments of long, slim juice sacs; creamy pith; thin peel. |
+| Lemon slice | **Done** | The same in clear yellow, with thicker pith and a pip or two. |
 | Kiwi slice | **Done** | Pulpy flesh, softer heart, felt skin. |
 | Halved fig | **Done** | Jammy threads, scattered seeds, thin purple skin line. |
 | Grapes | **Done** | Bloom over clear juice, shadow where they touch. |

@@ -397,7 +397,8 @@ each), in nine shelf tabs (a page of eight at a time):
 | Pearls | sugar pearls, gold and silver dragées | click for one, drag for a string |
 | Chocolate | ganache drip, chocolate curls, chocolate shards | drag along the top edge / spray / click on top |
 | Fondant | heart, star, blossom, butterfly, moon, cloud, leaf, letters, bow, plaque, bunny, bee, toadstool | click (cut-outs face up the screen; figures sit on top) |
-| Flowers | daisy, rose, peony, tulip, sunflower, forget-me-nots, lavender, baby's breath, leaves | click (forget-me-nots: spray) |
+| Edible flowers | rose, daisy, peony, tulip, sunflower, pansy, viola, nasturtium, borage, cornflower, calendula, chamomile, rose petals, lavender, leaves; sugar forget-me-nots and baby's breath | click (petals, forget-me-nots: spray) |
+| Icing flowers | rose, rosebud, peony, ranunculus, carnation, mum, dahlia, hydrangea, blossom, daisy, leaf | click |
 | Fruit | raspberry, blueberry, cherry, strawberry, halved strawberry, blackberry, orange, lemon and kiwi slices, halved fig, grapes, pomegranate seeds | click (seeds: spray) |
 | Treats | macaron, meringue kiss, mini donut, wafer roll | click (meringues: drag for a row; wafer rolls on top) |
 | Ribbons | satin ribbon, ribbon & bow, sugar lace | drag round the side of a tier; a click wraps it all the way |
@@ -680,6 +681,7 @@ How it works:
 - Spatula cakes and the tool at work: `... --path . -- --scenario=spatula --shots=C:/some/folder` (`--part=1` ombre and petals, `--part=2` textures and help card, `--part=3` blending after 0, 1, 3 and 8 passes)
 - Broken frames: `... --path . -- --scenario=steady --shots=C:/some/folder` watches a still picture and saves any frame that jumps
 - Decorated cake benchmark: `... --path . -- --scenario=deco_bench`
+- Both flower families on one cake: `--scenario=flower_cake --shots=...`; its speed: `--scenario=flower_bench`
 - Every fruit on one cake: `--scenario=fruit_cake --shots=...`; its speed: `--scenario=fruit_bench`
 - Some models, close: `--scenario=catalog --only=strawberry,cherry --big=true --near=0.62 --tilt=0.7` (`--off=sss,probe` without an effect)
 - One tab of decorations up close: `... --path . -- --scenario=gallery --tab=fruit --shots=C:/some/folder --angles=overhead,front`
@@ -935,8 +937,6 @@ a long stroke cost ~39 ms. What changed then:
   usually covers it.
 - The seaside ambience is a 10.5 s loop of two waves; a longer or
   varied loop (or occasional gulls) would hide the repetition better.
-- Sugar peonies look a little like crumpled paper close up (many thin,
-  ruffled petals); worth another art pass. Sugar roses are faceted up close.
 - The dust brush deposits per frame, so a fast scripted path (or a very
   fast hand) dusts more where it lingers; by hand it feels natural.
 - Dust colours are stored at 8 bits, so very dark dust colours band a
@@ -990,6 +990,18 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **Checkpoint A feedback: flowers, citrus and strawberries.** All nine flowers
+  remodelled, eight new edible ones, and a new tab of eleven icing flowers
+  (`PetalShape`, `FreshFlowerBuilder`, `IcingFlowerBuilder`; what was wrong is
+  in `docs/models/README.md`). Old ids, so old cakes just look better.
+  `RoseBuilder` is only still used for the tulips in the kitchen jug. Shelf
+  pictures are now built one at a time, the open tab first, instead of all at
+  start-up. Speed, side by side on a busy, slow graphics card (three game
+  windows open): fruit cake 49.5 ms GPU at 610k triangles, flower cake 48.4 ms
+  at 735k. The absolute numbers say nothing about the target; a clean run on a
+  free, cool machine is still to do. In that state the "fast to pipe" timing
+  tests also fail, on the version before as well (same numbers).
 
 - **Checkpoint A feedback: fruit.** All twelve fruit remodelled
   (`strawberry.gdshader`, `fruit.gdshader` and their builders); what was wrong

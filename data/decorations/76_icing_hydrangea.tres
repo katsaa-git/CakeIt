@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/builders/icing_flower_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/icing.gdshader" id="4_shader"]
+
+[sub_resource type="Resource" id="Builder1"]
+script = ExtResource("2_builder")
+kind = 6
+size = 0.19
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+kind = 6
+size = 0.19
+shape_seed = 2
+
+[resource]
+script = ExtResource("1_def")
+id = &"icing_hydrangea"
+display_name = "Icing Hydrangea"
+description = "A dome of tiny drop flowers, no two quite the same shade."
+category = &"icing_flowers"
+sort_order = 8
+tags = PackedStringArray("floral", "flower", "icing", "buttercream", "wedding", "summer")
+builder = SubResource("Builder1")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
+shader_override = ExtResource("4_shader")
+sink = 0.05
+max_tilt = 7.0
+roughness = 0.48
+specular = 0.36

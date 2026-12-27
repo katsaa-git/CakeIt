@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/builders/fresh_flower_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/flower.gdshader" id="4_shader"]
+
+[sub_resource type="Resource" id="Builder1"]
+script = ExtResource("2_builder")
+kind = 11
+size = 0.125
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+kind = 11
+size = 0.125
+shape_seed = 2
+
+[sub_resource type="Resource" id="Builder3"]
+script = ExtResource("2_builder")
+kind = 11
+size = 0.125
+shape_seed = 3
+
+[resource]
+script = ExtResource("1_def")
+id = &"marigold"
+display_name = "Calendula"
+description = "An edible pot marigold, layer on layer of warm orange petals."
+category = &"flowers"
+sort_order = 11
+tags = PackedStringArray("floral", "flower", "fresh", "edible", "autumn")
+builder = SubResource("Builder1")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
+shader_override = ExtResource("4_shader")
+color_mode = 2
+colors = PackedColorArray(1, 0.58, 0.08, 1, 1, 0.72, 0.14, 1, 0.98, 0.48, 0.08, 1)
+sink = 0.04
+max_tilt = 7.0
+sheen = 0.5
+roughness = 0.55
+specular = 0.25

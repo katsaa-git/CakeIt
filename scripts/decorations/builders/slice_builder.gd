@@ -11,9 +11,9 @@ enum Style { CITRUS, KIWI }
 @export var style: Style = Style.CITRUS
 ## Radius of the slice, in game units (0.26 = a 5 cm wide slice).
 @export_range(0.05, 0.5) var size: float = 0.26
-@export_range(0.01, 0.1) var thickness: float = 0.042
+@export_range(0.01, 0.1) var thickness: float = 0.034
 @export var flesh: Color = Color(1.0, 0.55, 0.1)
-@export var rind: Color = Color(0.98, 0.5, 0.08)
+@export var rind: Color = Color(0.98, 0.5, 0.07)
 ## Lemons: fewer, paler segments, thicker pith and a pip or two.
 @export var pips: bool = false
 @export var shape_seed: int = 1

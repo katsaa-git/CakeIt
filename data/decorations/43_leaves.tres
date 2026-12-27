@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/leaf_builder.gd" id="2_builder"]
 [ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/flower.gdshader" id="4_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
@@ -22,12 +23,15 @@ shape_seed = 3
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+shader_override = ExtResource("4_shader")
+specular = 0.25
+sheen = 0.45
 variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
 id = &"leaves"
 display_name = "Leaves"
-description = "Fresh green sugar leaves, folded a little along the vein. Tuck them round flowers and fruit."
+description = "Fresh green rose leaves, folded a little along the vein. Tuck them round flowers and fruit."
 category = &"flowers"
-sort_order = 9
+sort_order = 15
 tags = PackedStringArray("floral", "leaf", "greenery")
 sink = 0.05
 max_tilt = 5.0

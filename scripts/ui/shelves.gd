@@ -572,6 +572,8 @@ class DecorationShelf extends HBoxContainer:
 	var _tabs: Dictionary = {}
 	var _cards: Dictionary = {}
 	var _items: CardStrip
+	## Asked to picture a tab's decorations first when it is opened.
+	var thumbnails: ThumbnailRenderer
 	var _category: StringName = &""
 	var _size_buttons: Array[Button] = []
 	var _hint: Label
@@ -681,6 +683,8 @@ class DecorationShelf extends HBoxContainer:
 
 	func _show_category(category: StringName) -> void:
 		_category = category
+		if thumbnails != null:
+			thumbnails.hurry(category)
 		(_tabs[category] as Button).button_pressed = true
 		_items.set_filter(func(card: Control) -> bool: return card.get_meta("category") == category)
 		var current := context.decoration as DecorationDefinition

@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/builders/fresh_flower_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/flower.gdshader" id="4_shader"]
+
+[sub_resource type="Resource" id="Builder1"]
+script = ExtResource("2_builder")
+kind = 6
+size = 0.15
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+kind = 6
+size = 0.15
+shape_seed = 2
+
+[sub_resource type="Resource" id="Builder3"]
+script = ExtResource("2_builder")
+kind = 6
+size = 0.15
+shape_seed = 3
+
+[resource]
+script = ExtResource("1_def")
+id = &"pansy"
+display_name = "Pansy"
+description = "An edible pansy with a velvety dark face. Its big petal looks at you."
+category = &"flowers"
+sort_order = 6
+tags = PackedStringArray("floral", "flower", "fresh", "edible", "spring")
+builder = SubResource("Builder1")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
+shader_override = ExtResource("4_shader")
+color_mode = 2
+colors = PackedColorArray(0.52, 0.3, 0.75, 1, 0.98, 0.78, 0.2, 1, 0.7, 0.16, 0.34, 1, 0.96, 0.62, 0.76, 1, 0.97, 0.94, 0.88, 1)
+facing = 1
+sink = 0.02
+max_tilt = 5.0
+sheen = 0.5
+roughness = 0.55
+specular = 0.25

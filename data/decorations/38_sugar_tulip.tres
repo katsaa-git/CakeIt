@@ -1,32 +1,35 @@
 [gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
-[ext_resource type="Script" path="res://scripts/decorations/builders/rose_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/builders/fresh_flower_builder.gd" id="2_builder"]
 [ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/flower.gdshader" id="4_shader"]
 
-[sub_resource type="Resource" id="Builder"]
+[sub_resource type="Resource" id="Builder1"]
 script = ExtResource("2_builder")
-style = 2
+kind = 2
 size = 0.13
 shape_seed = 1
 
 [sub_resource type="Resource" id="Builder2"]
 script = ExtResource("2_builder")
-style = 2
+kind = 2
 size = 0.13
 shape_seed = 2
 
 [resource]
 script = ExtResource("1_def")
-builder = SubResource("Builder")
-variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
 id = &"sugar_tulip"
 display_name = "Tulip"
-description = "A sugar tulip: six tall, pointed petals cupped together. Click to place."
+description = "Six tall petals cupped together, pale at the foot. Click to place."
 category = &"flowers"
 sort_order = 4
-tags = PackedStringArray("floral", "flower", "spring", "tulip")
+tags = PackedStringArray("floral", "flower", "spring", "tulip", "fresh", "edible")
+builder = SubResource("Builder1")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
+shader_override = ExtResource("4_shader")
 sink = 0.05
 max_tilt = 8.0
-roughness = 0.5
-subsurface = 0.1
+sheen = 0.5
+roughness = 0.55
+specular = 0.25

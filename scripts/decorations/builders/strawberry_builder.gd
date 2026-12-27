@@ -37,16 +37,16 @@ func radius() -> float:
 ## Radius along the berry (0 the leafy end, 1 the tip), 0..1. The shader's
 ## `outline` is the same curve.
 static func outline(t: float) -> float:
-	return pow(maxf(sin(PI * pow(clampf(t, 0.0, 1.0), 0.54)), 0.0), 0.62)
+	return pow(maxf(sin(PI * pow(clampf(t, 0.0, 1.0), 0.58)), 0.0), 0.6)
 
 
 func _berry(out: MeshArrays, rng: RandomNumberGenerator) -> void:
 	var lobes := Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
-	var crook: Vector2 = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.02, 0.085)
-	var squash: float = rng.randf_range(0.8, 0.95)
+	var crook: Vector2 = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.01, 0.05)
+	var squash: float = rng.randf_range(0.92, 0.99)
 	var place: Callable = func(t: float, a: float) -> Vector3:
 		var fade: float = 1.0 - t * 0.6
-		var lumps: float = 1.0 + (0.05 * cos(a * 2.0 + lobes.x) + 0.045 * cos(a * 3.0 + lobes.y + t * 1.2) + 0.022 * cos(a * 5.0 + lobes.z)) * fade + 0.025 * sin(t * 9.0 + lobes.y) * cos(a + lobes.x)
+		var lumps: float = 1.0 + (0.025 * cos(a * 2.0 + lobes.x) + 0.02 * cos(a * 3.0 + lobes.y)) * fade + 0.01 * sin(t * 9.0 + lobes.y) * cos(a + lobes.x)
 		var r: float = outline(t) * WIDTH * lumps / sqrt(stretch)
 		var bend: float = t * t
 		return Vector3(cos(a) * r + crook.x * bend, 0.035 + t * stretch * 0.98, sin(a) * r * squash + crook.y * bend) * size
@@ -74,11 +74,11 @@ func _berry(out: MeshArrays, rng: RandomNumberGenerator) -> void:
 func _frill(out: MeshArrays, rng: RandomNumberGenerator) -> void:
 	for k in range(leaves):
 		var a: float = TAU * (float(k) + rng.randf_range(-0.22, 0.22)) / float(leaves)
-		var length: float = size * (rng.randf_range(0.5, 0.6) if k % 2 == 0 else rng.randf_range(0.4, 0.5))
-		var width: float = size * rng.randf_range(0.115, 0.15)
+		var length: float = size * (rng.randf_range(0.46, 0.54) if k % 2 == 0 else rng.randf_range(0.38, 0.46))
+		var width: float = size * rng.randf_range(0.125, 0.155)
 		var curl: float = rng.randf_range(0.14, 0.5) if rng.randf() < 0.8 else 0.03
 		var sway: float = rng.randf_range(-0.25, 0.25)
-		var green := Color(0.24, 0.42, 0.13).lerp(Color(0.38, 0.55, 0.19), rng.randf())
+		var green := Color(0.36, 0.6, 0.22).lerp(Color(0.5, 0.72, 0.3), rng.randf())
 		_leaf(out, a, length, width, curl, sway, green, size * 0.012 * float(k % 2))
 
 

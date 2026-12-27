@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/sprig_builder.gd" id="2_builder"]
 [ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/flower.gdshader" id="4_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
@@ -19,12 +20,15 @@ shape_seed = 2
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+shader_override = ExtResource("4_shader")
+specular = 0.25
+sheen = 0.5
 variants = Array[ExtResource("3_base")]([SubResource("Builder2")])
 id = &"babys_breath"
-display_name = "Baby’s Breath"
-description = "A delicate sprig of tiny white florets: the perfect filler between bigger flowers."
+display_name = "Sugar Baby’s Breath"
+description = "A delicate sprig of tiny white sugar florets: the perfect filler between bigger flowers."
 category = &"flowers"
-sort_order = 8
+sort_order = 17
 tags = PackedStringArray("floral", "filler", "rustic", "wedding")
 max_tilt = 10.0
 sink = 0.05

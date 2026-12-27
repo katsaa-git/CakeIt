@@ -165,7 +165,10 @@ func _merge(budget_usec: int) -> void:
 	# A chunk is only sent to the GPU when it is full or nothing is left to
 	# add, so filling it over several frames costs one upload, not many.
 	var filling: Chunk = null
-	while not _queue.is_empty() and Time.get_ticks_usec() - started < budget_usec:
+	# Always at least one piece, so even a very slow computer gets there.
+	var began: bool = false
+	while not _queue.is_empty() and (not began or Time.get_ticks_usec() - started < budget_usec):
+		began = true
 		var entry: Entry = _entries.get(_queue[0])
 		if entry == null:
 			_queue.pop_front()

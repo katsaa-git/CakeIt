@@ -236,6 +236,7 @@ func _build_shelf() -> void:
 		decorate.setup(context)
 		_shelves[&"decorate"] = decorate
 		thumbnails.rendered.connect(decorate.set_thumbnail)
+		decorate.thumbnails = thumbnails
 		thumbnails.render_decorations.call_deferred(Content.decorations())
 	if tools.tools.has(&"arrange"):
 		var arrange := Shelves.ArrangeShelf.new()

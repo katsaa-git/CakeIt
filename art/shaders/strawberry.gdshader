@@ -18,10 +18,10 @@ uniform float pearl : hint_range(0.0, 1.0) = 0.0;
 uniform float sheen : hint_range(0.0, 1.0) = 0.0;
 instance uniform float piece_shine = 0.0;
 
-const float ROWS = 12.0;
+const float ROWS = 10.0;
 const float FIRST = 0.05;
 const float LAST = 0.985;
-const float ROUND = 27.0;
+const float ROUND = 21.0;
 
 varying vec4 custom;
 varying vec3 world_pos;
@@ -35,7 +35,7 @@ vec3 srgb_to_linear(vec3 c) {
 
 // The berry's outline (StrawberryBuilder.outline is its GDScript twin).
 float outline(float t) {
-	return pow(max(sin(3.14159265 * pow(clamp(t, 0.0, 1.0), 0.54)), 0.0), 0.62);
+	return pow(max(sin(3.14159265 * pow(clamp(t, 0.0, 1.0), 0.58)), 0.0), 0.6);
 }
 
 void vertex() {
@@ -72,35 +72,35 @@ void fragment() {
 		float across = abs(at.x + wobble.x * 0.006);
 		// How deep under the skin we are, in berry lengths.
 		float depth = min((1.0 - abs(UV.x)) * width, min(t * 0.8, (1.0 - t) * 0.55)) + wobble.x * 0.008;
-		vec3 red = srgb_to_linear(vec3(0.74, 0.035, 0.06));
-		vec3 flesh = srgb_to_linear(vec3(0.87, 0.2, 0.18));
-		vec3 inner = srgb_to_linear(vec3(0.94, 0.47, 0.41));
-		vec3 pale = srgb_to_linear(vec3(0.98, 0.86, 0.79));
-		albedo = mix(red, flesh, smoothstep(0.004, 0.06, depth));
+		vec3 red = srgb_to_linear(vec3(0.87, 0.1, 0.14));
+		vec3 flesh = srgb_to_linear(vec3(0.97, 0.36, 0.36));
+		vec3 inner = srgb_to_linear(vec3(1.0, 0.66, 0.62));
+		vec3 pale = srgb_to_linear(vec3(1.0, 0.93, 0.88));
+		albedo = mix(red, flesh, smoothstep(0.004, 0.075, depth));
 		// The core: a soft white cone, fluffy at its edge, hollow in the middle.
 		float reach = clamp((t - 0.05) / 0.68, 0.0, 1.0);
 		float core_width = 0.088 * pow(max(sin(3.14159265 * pow(reach, 0.72)), 0.0), 0.85);
 		float away = across - core_width;
 		albedo = mix(albedo, inner, (1.0 - smoothstep(0.0, 0.14, away)) * smoothstep(0.02, 0.08, depth) * 0.85);
 		// Fine white threads run from the core out to the seeds, bending to the tip.
-		float way = atan(across + 0.015, t - 0.16 - across * 0.35) + wobble.x * 0.05;
+		float way = atan(across + 0.015, t - 0.16 - across * 0.35) + wobble.x * 0.02;
 		float far = length(vec2(across, t - 0.16));
-		float place = way * 8.5 + side * 3.7 + random_value * 5.0;
+		float place = way * 6.0 + side * 3.7 + random_value * 5.0;
 		float id = floor(place);
 		float h = frost_hash(ivec3(int(id), int(side), 4));
-		float off = abs(fract(place) - 0.5 - (h - 0.5) * 0.5) / 8.5 * far;
+		float off = abs(fract(place) - 0.5 - (h - 0.5) * 0.25) / 6.0 * far;
 		float thread = 1.0 - smoothstep(0.0, 0.004 + 0.007 * h, off);
-		thread *= smoothstep(0.012, 0.05, depth) * (1.0 - smoothstep(0.1, 0.34, away) * 0.55) * (0.12 + 0.88 * h * h);
-		albedo = mix(albedo, pale, thread * 0.6);
+		thread *= smoothstep(0.012, 0.05, depth) * (1.0 - smoothstep(0.1, 0.34, away) * 0.55) * (0.25 + 0.5 * h);
+		albedo = mix(albedo, pale, thread * 0.42);
 		float core = 1.0 - smoothstep(-0.022, 0.016, away + grain.x * 0.004);
 		core *= smoothstep(0.004, 0.03, core_width);
 		albedo = mix(albedo, pale, core * 0.88);
 		float hollow = (1.0 - smoothstep(0.1, 0.62, across / max(core_width, 0.001))) * smoothstep(0.03, 0.07, core_width);
-		albedo = mix(albedo, srgb_to_linear(vec3(0.88, 0.5, 0.43)), hollow * 0.55);
+		albedo = mix(albedo, srgb_to_linear(vec3(1.0, 0.72, 0.68)), hollow * 0.5);
 		open = 1.0 - 0.35 * hollow;
 		// Wet, slightly grainy flesh.
-		albedo *= 1.0 + 0.09 * grain.x + 0.07 * wobble.x;
-		vec3 slope = vec3(grain.y, 0.0, grain.z) * 0.055 + vec3(wobble.y, 0.0, wobble.z) * 0.05;
+		albedo *= 1.0 + 0.04 * grain.x + 0.03 * wobble.x;
+		vec3 slope = vec3(grain.y, 0.0, grain.z) * 0.02 + vec3(wobble.y, 0.0, wobble.z) * 0.02;
 		slope.x += sign(at.x) * hollow * 0.4;
 		NORMAL = normalize(NORMAL - mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * slope / length(MODEL_MATRIX[0].xyz));
 		rough = mix(0.38, 0.6, core);
@@ -113,12 +113,12 @@ void fragment() {
 		vec3 ring = vec3(cos(UV.x * 6.2831853), t * 2.4, sin(UV.x * 6.2831853));
 		vec4 blotch = frost_noise(ring * 1.7 + random_value * 19.0);
 		vec4 fine = frost_noise(ring * 21.0 + random_value * 7.0);
-		// Deep ripe red, darker on one cheek, pale only right under the leaves.
-		vec3 ripe = albedo * vec3(0.62, 0.42, 0.42);
-		vec3 deep = albedo * vec3(0.38, 0.16, 0.26);
-		vec3 skin = mix(ripe, deep, clamp(0.34 + 0.42 * blotch.x + 0.5 * (random_value - 0.5) + 0.16 * smoothstep(0.4, 1.0, t), 0.0, 1.0));
-		float pale = 1.0 - smoothstep(0.02, 0.1 + 0.05 * random_value, t + blotch.x * 0.03);
-		skin = mix(skin, srgb_to_linear(vec3(0.93, 0.66, 0.5)), pale * 0.65);
+		// Bright, clean red, a little deeper toward the tip and rosy by the leaves.
+		vec3 ripe = albedo * vec3(0.98, 1.0, 1.1);
+		vec3 deep = albedo * vec3(0.68, 0.3, 0.55);
+		vec3 skin = mix(ripe, deep, clamp(0.12 + 0.12 * blotch.x + 0.25 * (random_value - 0.5) + 0.5 * smoothstep(0.3, 1.0, t), 0.0, 1.0));
+		float pale = 1.0 - smoothstep(0.02, 0.24, t + blotch.x * 0.02);
+		skin = mix(skin, srgb_to_linear(vec3(1.0, 0.68, 0.6)), pale * 0.6);
 		// The seeds sit in staggered rows, a little out of line. Every seed
 		// pulls the skin down round it; what is left between them swells.
 		float row_place = (t - FIRST) / (LAST - FIRST) * ROWS - 0.5;
@@ -144,11 +144,11 @@ void fragment() {
 				float h1 = frost_hash(ivec3(int(row), wrapped, 3));
 				float h2 = frost_hash(ivec3(int(row), wrapped, 8));
 				// In fractions of the berry's length.
-				vec2 d = vec2((place - id - 0.5 - (h1 - 0.5) * 0.24) / count * 6.2831853 * 0.42 * outline(t), t - row_t - (h2 - 0.5) * 0.017);
-				float g = exp(-dot(d, d) / (2.0 * 0.0275 * 0.0275));
+				vec2 d = vec2((place - id - 0.5 - (h1 - 0.5) * 0.1) / count * 6.2831853 * 0.42 * outline(t), t - row_t - (h2 - 0.5) * 0.007);
+				float g = exp(-dot(d, d) / (2.0 * 0.03 * 0.03));
 				pit += g;
 				slope += d * g;
-				vec2 e = d / vec2(0.0092 - 0.12 * d.y, 0.0165 + 0.004 * h2);
+				vec2 e = d / vec2(0.0088 - 0.13 * d.y, 0.0165);
 				float inside = length(e);
 				float soft = clamp(fwidth(t) * 60.0, 0.12, 0.6);
 				float mask = 1.0 - smoothstep(1.0 - soft, 1.0 + soft * 0.4, inside);
@@ -161,22 +161,21 @@ void fragment() {
 		}
 		// Too small to see: calm the surface down instead of letting it fizz.
 		float near = 1.0 - smoothstep(0.012, 0.045, fwidth(t));
-		slope *= 25.0;
+		slope *= 11.0;
 		vec2 tilt = mix(slope, seed_slope * 0.8, seed_here);
-		tilt += vec2(fine.y, fine.z) * 0.035;
+		tilt += vec2(fine.y, fine.z) * 0.006;
 		NORMAL = normalize(NORMAL - (x_dir * tilt.x + y_dir * tilt.y) * mix(0.3, 1.0, near));
 		// Darker down in the pits, a little lighter where the skin is stretched.
 		pit = clamp(pit, 0.0, 1.0);
-		skin *= mix(vec3(1.16, 1.25, 1.25), vec3(0.62, 0.42, 0.45), smoothstep(0.15, 1.0, pit));
-		vec3 seed_color = mix(srgb_to_linear(vec3(0.8, 0.6, 0.2)), srgb_to_linear(vec3(0.7, 0.62, 0.26)), step(0.45, seed_kind));
-		seed_color = mix(seed_color, srgb_to_linear(vec3(0.66, 0.3, 0.12)), step(0.8, seed_kind));
-		seed_color *= 0.62 + 0.4 * (1.0 - length(seed_slope));
+		skin *= mix(vec3(1.05, 1.08, 1.08), vec3(0.78, 0.58, 0.62), smoothstep(0.3, 1.0, pit));
+		vec3 seed_color = srgb_to_linear(mix(vec3(0.98, 0.8, 0.38), vec3(0.99, 0.87, 0.52), seed_kind));
+		seed_color *= 0.8 + 0.25 * (1.0 - length(seed_slope));
 		albedo = mix(skin, seed_color, seed_here * 0.95);
-		rough = mix(roughness + 0.07 * fine.x + 0.06 * blotch.x, 0.4, seed_here);
+		rough = mix(roughness + 0.04, 0.45, seed_here);
 		rough = mix(rough + 0.14, rough, near);
 		spec = specular_amount;
 		open = 1.0 - 0.3 * pit * (1.0 - seed_here);
-		glow = skin * vec3(0.3, 0.05, 0.05) * (1.0 - seed_here);
+		glow = skin * vec3(0.5, 0.15, 0.15) * (1.0 - seed_here);
 	} else {
 		// The leaves: a pale rib, faint side veins and a downy edge.
 		float s = (UV.y + 2.0) * 2.0;

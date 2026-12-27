@@ -56,11 +56,29 @@ func _lavender(out: MeshArrays) -> void:
 			var lean: Vector3 = (outward * 0.75 + Vector3.BACK * rng.randf_range(0.6, 1.0)).normalized()
 			var basis := Basis(lean.cross(Vector3.UP).normalized() if absf(lean.y) < 0.95 else Vector3.RIGHT, Vector3.ZERO, lean)
 			basis.y = basis.z.cross(basis.x)
-			var shade: float = rng.randf_range(0.7, 0.95)
-			add_blob(out, Transform3D(basis, middle + lean * bud * 0.72), 1.0, Color(shade, shade, shade, 1.0), Vector3(bud * 0.42, bud * 0.42, bud * 0.8), 5, 7)
-			# Some have opened: a pale little lip at the end of the bud.
-			if rng.randf() < 0.55:
-				add_blob(out, Transform3D(basis, middle + lean * bud * 1.5), 1.0, Color(1.12, 1.1, 1.06, 1.0), Vector3(bud * 0.5, bud * 0.36, bud * 0.22), 4, 6)
+			var shade: float = rng.randf_range(0.66, 0.86)
+			# The furry little cup each floret grows from.
+			var from: int = out.vertex_count()
+			add_blob(out, Transform3D(basis, middle + lean * bud * 0.72), 1.0, Color(shade, shade, shade, 1.0), Vector3(bud * 0.36, bud * 0.36, bud * 0.8), 5, 7)
+			FlowerSkin.paint(out, from, FlowerSkin.Kind.POLLEN)
+			# Most have opened into two or three pale, rounded lips.
+			if rng.randf() < 0.72:
+				var open := Basis(basis.x, basis.z, -basis.y)
+				var turn: float = rng.randf() * TAU
+				for lip in range(3):
+					var petal := PetalShape.new()
+					petal.size = bud * 1.25
+					petal.length = 0.75 * rng.randf_range(0.85, 1.15)
+					petal.half = 0.36
+					petal.foot_radius = 0.1
+					petal.rise_from = 1.0
+					petal.rise_to = 0.1
+					petal.cup = 0.2
+					petal.rows = 3
+					petal.columns = 4
+					petal.foot_color = Color(0.86, 0.84, 0.9, 1.0)
+					petal.tip_color = Color(1.0, 1.0, 1.0, 0.78)
+					petal.add(out, turn + TAU * float(lip) / 3.0, Transform3D(open, middle + lean * bud * 1.3))
 	# Narrow leaves near the cut end.
 	for side in [-1.0, 1.0]:
 		var foot: Vector3 = spine.call(0.1 + 0.05 * side)
@@ -94,14 +112,26 @@ func _babys_breath(out: MeshArrays) -> void:
 			_floret(out, tip, way, length * rng.randf_range(0.03, 0.042), rng)
 
 
-## A tiny double flower: a ball of ruffled petals.
+## A tiny double flower: two rings of ruffled petals round a pale eye.
 func _floret(out: MeshArrays, tip: Vector3, way: Vector3, r: float, rng: RandomNumberGenerator) -> void:
 	var basis := Basis(TubeBuilder.any_perpendicular(way), way, Vector3.ZERO)
 	basis.z = basis.x.cross(basis.y)
 	var turn: float = rng.randf() * TAU
-	for k in range(6):
-		var a: float = turn + TAU * float(k) / 5.0
-		var side: Vector3 = Vector3(cos(a), 0.15, sin(a)) * 0.55 if k < 5 else Vector3(0.0, 0.5, 0.0)
-		var shade: float = rng.randf_range(0.92, 1.0)
-		var tilt := basis * Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 0.5)
-		add_blob(out, Transform3D(tilt, tip + basis * (side * r)), r, Color(shade, shade, shade, 1.0), Vector3(0.62, 0.34, 0.55) if k < 5 else Vector3(0.5, 0.42, 0.5), 4, 6)
+	for ring in range(2):
+		var count: int = 6 - ring * 2
+		for k in range(count):
+			var petal := PetalShape.new()
+			petal.size = r * 1.2
+			petal.length = (0.95 - 0.35 * float(ring)) * rng.randf_range(0.88, 1.1)
+			petal.half = 0.42 - 0.08 * float(ring)
+			petal.foot_radius = 0.08
+			petal.rise_from = 0.7 + 0.55 * float(ring)
+			petal.rise_to = 0.1 + 0.8 * float(ring)
+			petal.cup = 0.15
+			petal.notch = 0.2
+			petal.ruffle = 0.06
+			petal.phase = rng.randf() * TAU
+			petal.rows = 3
+			petal.columns = 4
+			petal.depth = 0.3 * float(ring)
+			petal.add(out, turn + TAU * (float(k) + 0.5 * float(ring)) / float(count), Transform3D(basis, tip))

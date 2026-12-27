@@ -74,6 +74,8 @@ func _run() -> void:
 			_build_tip_sampler(context)
 		"rings":
 			_build_ring_cake(context)
+		"flower_cake":
+			_build_flower_cake(context)
 		"fruit_cake":
 			_build_fruit_cake(context)
 		"vintage":
@@ -145,9 +147,12 @@ func _run() -> void:
 			return
 		"decorations":
 			_build_decorated(context)
-		"deco_bench", "fruit_bench":
-			if scenario == "fruit_bench":
-				_build_fruit_cake(context)
+		"deco_bench", "fruit_bench", "flower_bench":
+			if scenario != "deco_bench":
+				if scenario == "fruit_bench":
+					_build_fruit_cake(context)
+				else:
+					_build_flower_cake(context)
 				context.camera.pitch_goal = 0.6
 				context.camera.distance_goal = 4.2
 			else:
@@ -195,7 +200,7 @@ func _run() -> void:
 		(main.get("tools") as ToolController).select_tool(StringName(args["tool"]))
 	if args.has("shots") and scenario != "proof" and scenario != "catalog" and scenario != "fringe" and scenario != "fast_strokes":
 		await _take_shots(context)
-	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "fruit_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
+	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "fruit_bench" or scenario == "flower_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
 		get_tree().quit()
 
 
@@ -883,10 +888,42 @@ func _set_sweep(context: EditorContext) -> void:
 			print("SET   without %-24s GPU %.2f ms  (saves %.2f)  draw calls %d" % [part[0], r["gpu_ms"], base["gpu_ms"] - r["gpu_ms"], r["draw_calls"]])
 
 
-## One shelf tab's decorations laid out on a plain cake for close-up
-## judging: a grid on top (sprays as small drifts, strings as three in a
-## row), ribbons round the side, and word pieces also on the side to show
-## them bending. `--tab=fruit` picks the tab.
+## Two tiers of flowers: piped icing ones below, fresh edible ones on top.
+func _build_flower_cake(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tool: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
+	context.commands.run(TierCommands.ResizeTier.new(model, model.tiers[0].id, 1.5, 0.95))
+	var upper := TierData.new()
+	upper.id = model.new_id()
+	upper.radius = 0.95
+	upper.height = 0.85
+	context.commands.run(TierCommands.AddTier.new(upper, 1))
+	for tier in model.tiers:
+		context.commands.run(TierCommands.CoatTier.new(model, tier.id, Color(0.99, 0.96, 0.91), true, 0.9, false))
+	var low: TierData = model.tiers[0]
+	var high: TierData = model.tiers[1]
+	var front: float = _front_angle(context)
+	var put: Callable = func(id: StringName, tier: TierData, angle: float, reach: float, color: Color) -> void:
+		context.set_color(color)
+		tool.place_one(Content.decoration(id), tier.id, Vector3(cos(front + angle) * reach, tier.height, sin(front + angle) * reach), Vector3.UP)
+	var pink := Color(0.97, 0.68, 0.74)
+	var cream := Color(1.0, 0.95, 0.86)
+	var peach := Color(1.0, 0.8, 0.64)
+	var lilac := Color(0.8, 0.74, 0.94)
+	var ledge: float = (low.radius + high.radius) * 0.5
+	var piped: Array = [[&"icing_rose", pink], [&"icing_ranunculus", peach], [&"icing_hydrangea", lilac], [&"icing_peony", cream], [&"icing_chrysanthemum", peach], [&"icing_rose", cream], [&"icing_carnation", pink], [&"icing_dahlia", Color(0.93, 0.5, 0.55)], [&"icing_blossom", cream], [&"icing_daisy", Color(1.0, 1.0, 0.98)], [&"icing_rosebud", pink]]
+	for k in range(piped.size() * 2):
+		var a: float = TAU * (float(k) - 3.0) / float(piped.size() * 2)
+		put.call(&"icing_leaf", low, a + 0.13, ledge + 0.1, cream)
+		put.call(piped[k % piped.size()][0], low, a, ledge, piped[k % piped.size()][1])
+	var fresh: Array = [[&"rose", 0.0, 0.0, pink], [&"peony", 0.9, 0.34, cream], [&"pansy", 0.0, 0.42, pink], [&"nasturtium", -0.8, 0.4, pink], [&"cornflower", 1.7, 0.5, pink], [&"borage", 0.45, 0.62, pink], [&"viola", -0.38, 0.66, pink], [&"marigold", -1.6, 0.42, pink], [&"daisy", 2.6, 0.45, Color(1.0, 1.0, 0.98)], [&"chamomile", -1.15, 0.68, pink], [&"sunflower", -2.6, 0.48, pink], [&"viola", 1.2, 0.72, pink], [&"borage", -2.1, 0.7, pink], [&"chamomile", 0.1, 0.8, pink]]
+	for spec: Array in fresh:
+		put.call(spec[0], high, spec[1], spec[2], spec[3])
+	for k in range(14):
+		put.call(&"rose_petals", low, float(k) * 2.4, low.radius - 0.08, pink)
+	context.set_decoration(Content.decoration(StringName(args.get("pick", "icing_rose"))))
+
+
 ## A cake piled with every fruit, the way a player would dress one.
 func _build_fruit_cake(context: EditorContext) -> void:
 	var model: CakeModel = context.model
@@ -911,6 +948,10 @@ func _build_fruit_cake(context: EditorContext) -> void:
 	ring.call(&"pomegranate_seeds", 24, 1.36, 0.13)
 
 
+## One shelf tab's decorations laid out on a plain cake for close-up
+## judging: a grid on top (sprays as small drifts, strings as three in a
+## row), ribbons round the side, and word pieces also on the side to show
+## them bending. `--tab=fruit` picks the tab.
 func _build_gallery(context: EditorContext) -> void:
 	var model: CakeModel = context.model
 	var tool: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
@@ -2487,6 +2528,9 @@ func _input_test_arrange(context: EditorContext) -> void:
 	_send_key(KEY_M, false)
 	await get_tree().process_frame
 	_expect(context.tool_id == &"arrange", "M selects the arrange tool")
+	# (The camera may still be gliding from the tier test; on a slow computer
+	# it takes a while to come to rest.)
+	await _wait_frames(90)
 	var start: Vector2 = _piece_on_screen(context, model.decorations[0])
 	await _click(start)
 	_expect(tool.selection().size() == 1, "a click chooses the heart")

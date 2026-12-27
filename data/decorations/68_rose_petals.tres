@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/builders/fresh_flower_builder.gd" id="2_builder"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/flower.gdshader" id="4_shader"]
+
+[sub_resource type="Resource" id="Builder1"]
+script = ExtResource("2_builder")
+kind = 13
+size = 0.07
+shape_seed = 1
+
+[sub_resource type="Resource" id="Builder2"]
+script = ExtResource("2_builder")
+kind = 13
+size = 0.07
+shape_seed = 2
+
+[sub_resource type="Resource" id="Builder3"]
+script = ExtResource("2_builder")
+kind = 13
+size = 0.07
+shape_seed = 3
+
+[sub_resource type="Resource" id="Builder4"]
+script = ExtResource("2_builder")
+kind = 13
+size = 0.07
+shape_seed = 4
+
+[resource]
+script = ExtResource("1_def")
+id = &"rose_petals"
+display_name = "Rose Petals"
+description = "Loose, edible rose petals. Hold and drag to scatter them."
+category = &"flowers"
+sort_order = 13
+tags = PackedStringArray("floral", "fresh", "edible", "romantic")
+builder = SubResource("Builder1")
+variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3"), SubResource("Builder4")])
+shader_override = ExtResource("4_shader")
+placement = 2
+size_jitter = 0.15
+brush_radius = 0.2
+rate = 9.0
+sink = 0.02
+max_tilt = 14.0
+sheen = 0.5
+roughness = 0.55
+specular = 0.25
