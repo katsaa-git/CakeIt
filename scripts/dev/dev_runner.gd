@@ -1628,6 +1628,17 @@ func _keep_bench(context: EditorContext) -> void:
 			worst_after = maxf(worst_after, await _worst_frame(5))
 		frames.append("%.1f" % worst_after)
 	print("KEEP autosave: main thread %s ms, worst frame after it %s ms (without saving %.1f)" % [" ".join(pauses), " ".join(frames), plain])
+	# The real thing: autosave on, one change, and what the next seconds cost.
+	var saves: Array[int] = [0]
+	store.saved.connect(func(_e: Error) -> void: saves[0] += 1)
+	for round_number in range(3):
+		if round_number > 0:
+			store.set_process(true)
+			store.touch()
+			await _wait_frames(110)
+		var before: int = saves[0]
+		print("KEEP %s: %s, %d saves" % ["autosave off" if round_number == 0 else "autosaving", _describe(await _measure(context, 3.0, func(_t: float) -> void: pass)), saves[0] - before])
+	store.set_process(false)
 	var id: String = store.current.id
 	print("KEEP file: %d kB" % (FileAccess.get_file_as_bytes(store.path_of(id)).size() / 1024))
 	for i in range(3):
@@ -1636,18 +1647,25 @@ func _keep_bench(context: EditorContext) -> void:
 		print("KEEP picture for the card: %.1f ms" % ((Time.get_ticks_usec() - start) / 1000.0))
 	for i in range(11):
 		store.duplicate_cake(id)
-	var began: int = Time.get_ticks_usec()
-	hud.gallery.open()
-	print("KEEP gallery, the click itself: %.1f ms" % ((Time.get_ticks_usec() - began) / 1000.0))
-	var worst: float = 0.0
-	var last: int = began
-	var grid: Node = hud.gallery.find_child("Grid", true, false)
-	while grid.get_child_count() < 13 and Time.get_ticks_usec() - began < 10000000:
-		await get_tree().process_frame
-		worst = maxf(worst, (Time.get_ticks_usec() - last) / 1000.0)
-		last = Time.get_ticks_usec()
-	print("KEEP gallery with 12 cakes: all there after %.0f ms, worst frame %.1f ms" % [(Time.get_ticks_usec() - began) / 1000.0, maxf(worst, await _worst_frame(20))])
-	hud.gallery.close()
+	var began: int = 0
+	for visit in range(3):
+		began = Time.get_ticks_usec()
+		hud.gallery.open()
+		var spent: PackedStringArray = []
+		var last: int = began
+		var grid: Node = hud.gallery.find_child("Grid", true, false)
+		var full_after: float = 0.0
+		for i in range(60):
+			await get_tree().process_frame
+			var now: int = Time.get_ticks_usec()
+			if (now - last) / 1000.0 > 16.0:
+				spent.append("frame %d (%d cards): %.0f ms" % [i, grid.get_child_count(), (now - last) / 1000.0])
+			if full_after == 0.0 and grid.get_child_count() == 13:
+				full_after = (now - began) / 1000.0
+			last = now
+		print("KEEP gallery with 12 cakes, visit %d: all there after %.0f ms, slow frames: %s" % [visit + 1, full_after, ", ".join(spent) if not spent.is_empty() else "none"])
+		hud.gallery.close()
+		await _wait_frames(30)
 	store.start_new()
 	await _wait_frames(30)
 	began = Time.get_ticks_usec()

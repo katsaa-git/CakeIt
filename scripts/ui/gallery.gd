@@ -152,17 +152,14 @@ func _fill_cakes() -> void:
 	var cakes: Array[CakeFile] = await store.list_soon()
 	if now != _round:
 		return
-	# A few cards a frame, so a full shelf opens as smoothly as an empty one.
-	var began: int = Time.get_ticks_usec()
+	# One card a frame, so a full shelf opens as smoothly as an empty one.
 	for i in range(cakes.size()):
 		var card: GalleryCard = _cake_card(cakes[i])
 		_grid.add_child(card)
 		_arrive(card, 0)
-		if Time.get_ticks_usec() - began > 5000:
-			await get_tree().process_frame
-			if now != _round:
-				return
-			began = Time.get_ticks_usec()
+		await get_tree().process_frame
+		if now != _round:
+			return
 
 
 func _cake_card(file: CakeFile) -> GalleryCard:

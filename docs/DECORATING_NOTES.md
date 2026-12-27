@@ -17,8 +17,8 @@ branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.e
 | 2 | Look pass and model overhaul | Done |
 | 3 | Tips and techniques as separate choices | Done |
 | 4 | First decorations: pick up, move, rotate, scale | Done |
-| 5 | Spatula in three stages | Done, but **speed not measured or tuned yet** (the user asked to leave that for later) |
-| 6 | Sound, animation, interface polish, photo mode, save/load | **Next.** Sound done; the rest partly or not started. Then **checkpoint A: stop** |
+| 5 | Spatula in three stages | Done |
+| 6 | Sound, animation, interface polish, photo mode, save/load | Done. **Now at checkpoint A: stopped, waiting for the user** |
 | 7 | Demo slice | Then **checkpoint B: stop** |
 | 8 | Full town, Steam, release | |
 
@@ -32,8 +32,8 @@ the brighter light is the default.
 
 **System verdicts:** keep the cake model, undo, camera, turntable,
 interface and decoration system. Piping is refactored (milestone 3) and the
-look is done (milestone 2). Still to build: save/load (only `to_dict` /
-`from_dict` exist), photo mode, gallery.
+look is done (milestone 2). Saving, gallery and photo mode: see "Keeping cakes
+and taking photos" (milestone 6).
 
 ## Tips and techniques (milestone 3)
 
@@ -110,11 +110,8 @@ The sections below describe the older milestones A to F, all finished.
   covers the shader warm-up (and the GPU prepares the main materials
   behind it).
 
-**Carried over to milestone 6** from the old plan: bigger icons and nicer
-tooltips, checks at 1280x720 and 2560x1440, a graphics quality option,
-photo mode (freer camera, click to focus, PNG to `user://screenshots`), a
-bundled cosy font, versioned JSON save/load with a round-trip test and
-autosave. Every data class already has `to_dict` / `from_dict`.
+**Left over from the old plan:** a graphics quality option, click to focus in
+photo mode, and a bundled cosy font (an outside asset: ask first).
 
 ## Design decisions so far
 
@@ -200,7 +197,11 @@ autosave. Every data class already has `to_dict` / `from_dict`.
 | B, C, F, V, M, L, T | Tools: piping bag, frosting coat, spatula, decorations, arrange, lustre dust, tiers |
 | Turntable ring (bottom right) | Drag round to spin; click the middle for auto-spin |
 | H | Controls card |
-| Speaker button (top right) | Volume, effects and seaside sliders |
+| Ctrl + O, or the button top left | My cakes and photos |
+| Ctrl + S | Save now (it also saves by itself) |
+| P | Photo mode (Space takes the picture, G shows guide lines, Esc leaves) |
+| F11 | Full screen |
+| Sliders button (top right) | Sound, interface size, full screen, save and close |
 | Ctrl + Z, Ctrl + Y (or Ctrl + Shift + Z) | Undo, redo |
 
 ## How it is built
@@ -477,6 +478,30 @@ How it works:
   `texture_<id>` in `UiIcons`. A new kind of pattern needs a branch in
   `texture_height` in the paint program.
 
+## Keeping cakes and taking photos (milestone 6)
+
+![Gallery, a photo being taken, photos](gallery_and_photo.jpg)
+
+- **File** (`CakeFile`, `scripts/save/`): one `.cake` per cake in
+  `user://cakes`: a version number, a small card (name, dates, counts), the
+  picture, then the squeezed cake. Bump `VERSION` and add a step to
+  `_upgrade()` when the format changes. Written to `.new` first; the last good
+  one stays as `.bak` and is used if the file is damaged.
+- **`CakeStore`** owns the cake on the stand: saves by itself after 2 quiet
+  seconds (20 at most) on a worker thread. Closing the window saves first
+  (`Main.quit_game`). The last cake returns at launch (`Settings.last_cake`).
+- **`CakeCamera`** takes pictures in a hidden viewport of the same room,
+  without tools or interface: gallery cards and full-size photos.
+- **Photo mode** (`PhotoMode`, `PhotoFrame`): shape, frame, look, light and
+  blur. Looks and lights are the tables at the top of `photo_mode.gd`. Photos
+  go to `Pictures/Cake It`, up to 3840x2160. The same `PhotoFrame` draws over
+  the live view and on the finished picture.
+- **`UiMotion`** opens and closes every panel. Ask `UiMotion.is_open(panel)`,
+  never `panel.visible`: a closing panel stays visible while it fades.
+- **Scripted runs never touch the player's cakes**: they use
+  `user://dev_cakes` and `user://dev_photos` (`--slot=2` for runs side by
+  side), and nothing saves by itself.
+
 ## Adding a new decoration
 
 1. Copy a file in `data/decorations/` and change `id`, `display_name`,
@@ -582,6 +607,11 @@ How it works:
   (about 50 s; start several at once, `-- --share=1/6` to `--share=6/6`; every share runs different tests)
 - End-to-end input test (injects real mouse/keyboard events):
   `Godot_v4.7.2-stable_win64_console.exe --path . -- --scenario=input_test`
+- Only some groups of the input test: `--part=spatula,keeping` (also `tools`,
+  `decorations`, `e2`, `techniques`, `arrange`, `sound`)
+- Gallery, settings and photo mode pictures: `--scenario=keeping --shots=C:/some/folder` (`--part=gallery` or `photo`)
+- Layout at other windows: `--path . --resolution 1280x960 -- --scenario=sizes --ui_scale=1.2 --label=name --shots=C:/some/folder`
+- Cost of saving, gallery and photos: `--scenario=keep_bench`; of the spatula: `--scenario=spatula_bench`
 - Fast and very long strokes, measured: `... --path . -- --scenario=fast_strokes` (`--part=fast` for the short part)
 - Model photos: `--scenario=catalog --shots=C:/some/folder` (every model, on sheets), `--scenario=proof` (the three proof models, fixed cameras). `--only=tips,borders` limits the catalogue to some groups, `--big=true` also saves large pictures; `borders` shows dressed cakes at play distance and close.
 - Put pictures side by side: `... --headless --path . --script res://scripts/dev/contact_sheet.gd -- out.jpg name,name before_folder after_folder`
@@ -622,12 +652,32 @@ vsync off, on mains power).
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
 
-### Spatula (milestone 5): not measured yet
+### Milestone 6 (December 2026)
 
-Still to do, together with the clean run of everything on mains power:
-painting with a large blade, the pause when letting go (reading the pictures
-back), the coat shader's cost on a painted cake, and memory after many
-strokes (each undo step keeps the area it touched).
+On battery (no clean mains run yet). Milestone 5 and 6 alternated:
+
+| Avg fps | Milestone 5 | Milestone 6 |
+| --- | --- | --- |
+| Decorated cake spinning | 55.3 / 51.8 | 51.0 / 55.0 |
+| Heavy cake spinning | 59.9 / 66.0 | 55.3 / 76.7 / 65.6 |
+
+Those were throttled. When the laptop recovered, the heavy cake ran at 126 to
+132 fps (scripts 0.25 ms). Saving a very full cake (500 strokes, 1.7 MB):
+
+| | |
+| --- | --- |
+| Autosave, pause on the main thread | 5 to 9 ms |
+| Frame rate while autosaving, against not | 127 / 126 fps |
+| First picture of a new cake | one frame of about 28 ms |
+| Opening the gallery (12 cakes) | no slow frames; the first time in a session two of ~100 ms |
+| Opening this cake, curtain and all | 2.1 to 2.3 s |
+| A 3840x2160 photo | 0.16 to 0.25 s |
+
+### Spatula (milestone 5)
+
+Largest blade, whole turns: script 0.1 ms a frame (0.5 slowest); no
+measurable graphics cost, also close up; letting go 18 to 22 ms; undo 8 to
+16 ms; 10 full-turn blends keep 16 MB of undo.
 
 ### Arranging (milestone 4, December 2026)
 
@@ -831,18 +881,19 @@ a long stroke cost ~39 ms. What changed then:
   thin edge up" option.
 - The topper sign's words come from a system font (Segoe UI); a bundled
   cosy font would look better (G).
-- The interface still needs its polish pass (bigger icons, nicer tooltips,
-  checks at other window sizes).
 - On battery the speed checks in `stroke_builder_tests` and `technique_tests`
   can fail although nothing changed (1 ms becomes 5 ms after a second of
   work, on old versions too). Run them on mains power.
 - On battery the laptop throttles to about half speed (heavy cake ~90 fps
   instead of ~150). Compare benchmark numbers only side by side.
-- The end-to-end input test failed once, on its first run right after a fresh
-  import (shaders were still compiling, so frames stalled). If it fails, run
-  it again before investigating.
-- Photo mode is still the simple "save a picture" from the look test (P key or
-  the camera button).
+- While the laptop ran at 17 to 40 fps on an almost empty battery, the input
+  test's ribbon click failed several times ("a click on the side wraps a
+  ribbon"), and once the paint on screen differed from the saved paint after
+  many undos in one frame. Neither came back in later runs, also not with
+  slowed frames (`--frame-delay 50`), and the cause was not found. The test
+  now prints what differs in the paint.
+- The first opening of the gallery in a session has two ~100 ms frames.
+- Photo frame captions use system fonts (Segoe Print, Ink Free).
 
 ## Ideas for later
 
@@ -850,6 +901,13 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **6. Keeping, sharing, polish.** Versioned saves with backup and autosave,
+  the gallery (name, copy, throw away), photo mode with frames, looks and
+  light, one settings panel, soft opening and closing of every panel, layouts
+  that fit other window shapes. Fixed on the way: a closing question
+  swallowed the next key or click, and a press on the cake trusted where the
+  pointer was a frame ago.
 
 - **5. The spatula.** Palette-knife dabs and strokes, blending (ombre),
   four combed textures and smoothing, over top, edge and sides, with size

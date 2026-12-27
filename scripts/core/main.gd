@@ -128,8 +128,10 @@ func _setup_keeping() -> void:
 		# Its own folder for each run, so several can go side by side.
 		store.folder = "user://dev_cakes" + _slot()
 		store.use_recycle_bin = false
-		store.set_process(false)
 	add_child(store)
+	if _automated:
+		# No saving by itself. (Only now: a node starts processing when it is added.)
+		store.set_process(false)
 	store.setup(model, commands)
 	store.is_busy = func() -> bool: return _changing or (tools.active != null and tools.active.is_busy())
 	cake_camera = CakeCamera.new()
