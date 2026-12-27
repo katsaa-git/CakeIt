@@ -14,6 +14,9 @@ const STEADY_FRAMES: int = 6
 const STEADY_MS: float = 34.0
 const FADE_TIME: float = 0.7
 
+## While this says true the screen stays covered (a cake is being fetched).
+var wait_for: Callable
+
 var _rect: ColorRect
 var _warm: Node3D
 var _held: float = 0.0
@@ -38,6 +41,9 @@ func _process(delta: float) -> void:
 		return
 	_held += delta
 	_steady = _steady + 1 if delta * 1000.0 < STEADY_MS else 0
+	if wait_for.is_valid() and wait_for.call():
+		_steady = 0
+		return
 	if (_held >= MIN_HOLD and _steady >= STEADY_FRAMES) or _held >= MAX_HOLD:
 		_fading = true
 		if is_instance_valid(_warm):

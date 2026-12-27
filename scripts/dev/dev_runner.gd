@@ -88,6 +88,11 @@ func _run() -> void:
 			await _spatula_shots(context)
 			get_tree().quit()
 			return
+		"keeping":
+			await _wait_for_cake(context)
+			await _keeping_shots(context)
+			get_tree().quit()
+			return
 		"spatula_bench":
 			await _wait_for_cake(context)
 			await _spatula_bench(context)
@@ -1370,6 +1375,85 @@ func _print_times(title: String, times: Array[float]) -> void:
 	print("BENCH %s: typical %.2f ms, slowest %.2f ms" % [title, times[times.size() / 2], times[times.size() - 1]])
 
 
+## The gallery, photo mode and settings, with a few cakes on the shelf
+## (--part=gallery or photo for just one of them).
+func _keeping_shots(context: EditorContext) -> void:
+	var folder: String = args.get("shots", "user://")
+	var part: String = args.get("part", "all")
+	var store: CakeStore = main.get("store")
+	var hud: Hud = main.get("hud")
+	var photo: PhotoMode = main.get("photo_mode")
+	_empty_folder(store.folder)
+	_empty_folder(photo.folder)
+	if part != "photo":
+		await _wait_frames(60)
+		_save_shot(folder, "keep_0_fresh")
+		_build_texture_cake(context)
+		store.current.cake_name = "Lavender ridges"
+		await main.call("_put_away")
+		store.start_new()
+		_build_decorated(context)
+		store.current.cake_name = "Nan's 80th"
+		context.view.flush()
+		await _wait_frames(30)
+		await main.call("_put_away")
+		store.start_new()
+	build_spatula_cake(context)
+	store.current.cake_name = "Blue petals"
+	await _wait_frames(20)
+	if part != "photo":
+		await main.call("open_gallery")
+		await _wait_frames(70)
+		_save_shot(folder, "keep_1_gallery")
+		hud.gallery.close()
+		await _wait_frames(30)
+		hud.toggle_settings()
+		await _wait_frames(40)
+		_save_shot(folder, "keep_2_settings")
+		hud.toggle_settings()
+	if part != "gallery":
+		main.call("open_photo_mode")
+		await _wait_frames(60)
+		_save_shot(folder, "keep_3_photo")
+		photo.shape = 1
+		photo.frame_style = &"print"
+		photo.look = 1
+		photo._apply_look()
+		photo._layout()
+		context.camera.distance_goal = 5.0
+		await _wait_frames(60)
+		await photo.shoot()
+		await _wait_frames(50)
+		_save_shot(folder, "keep_4_print")
+		for each: Array in [[2, &"lace", 3, 1], [0, &"card", 2, 2]]:
+			photo.shape = each[0]
+			photo.frame_style = each[1]
+			photo.look = each[2]
+			photo.light = each[3]
+			photo._apply_look()
+			photo._apply_light()
+			photo._layout()
+			await _wait_frames(30)
+			(await photo.compose()).save_png(folder.path_join("keep_5_%s.png" % each[1]))
+		photo.close()
+		await _wait_frames(30)
+		_save_shot(folder, "keep_6_after")
+
+
+func _wait_frames(count: int) -> void:
+	for i in range(count):
+		await get_tree().process_frame
+
+
+## Clears a developer folder (never the player's own).
+func _empty_folder(folder: String) -> void:
+	if not folder.get_file().begins_with("dev_"):
+		return
+	DirAccess.make_dir_recursive_absolute(folder)
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+
+
 ## What the spatula costs: painting with the widest blade, letting go, undo,
 ## a painted coat against a plain one (taken in turns, so a throttling
 ## laptop slows both the same), and the memory of many strokes.
@@ -2233,7 +2317,7 @@ func _input_test_sound(_context: EditorContext) -> void:
 	var hud: Hud = main.get("hud")
 	var sound_button: Control = null
 	for node in hud.get_node("Root/TopBar").find_children("*", "IconButton", true, false):
-		if (node as IconButton).icon_id == &"sound":
+		if (node as IconButton).icon_id == &"settings":
 			sound_button = node
 	_expect(sound_button != null, "the top bar has a sound button")
 	for i in range(10):
@@ -2241,7 +2325,7 @@ func _input_test_sound(_context: EditorContext) -> void:
 	if sound_button == null:
 		return
 	await _click(to_window * sound_button.get_global_rect().get_center())
-	var panel: Control = hud.get_node("Root/Sound")
+	var panel: Control = hud.get_node("Root/Settings")
 	_expect(panel.visible, "the sound button opens the volume panel")
 	var slider: HSlider = panel.find_child("Effects", true, false)
 	var before: float = Settings.effects

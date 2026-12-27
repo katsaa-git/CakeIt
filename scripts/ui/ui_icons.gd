@@ -144,6 +144,44 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, color: Color, acce
 			ci.draw_polyline(_closed(head), color, w, true)
 			ci.draw_circle(pt(o, s, 0.74, 0.8), s * 0.04, color)
 			ci.draw_circle(pt(o, s, 0.84, 0.68), s * 0.03, color)
+		&"cakes":
+			# Two cakes on a shelf.
+			_cake(ci, o, s, 0.12, 0.44, 0.34, 0.6, color, w, Color(accent, 0.45))
+			_cake(ci, o, s, 0.52, 0.88, 0.22, 0.6, color, w, Color(accent, 0.25))
+			ci.draw_line(pt(o, s, 0.06, 0.68), pt(o, s, 0.94, 0.68), color, w * 1.3, true)
+			ci.draw_line(pt(o, s, 0.2, 0.7), pt(o, s, 0.2, 0.84), color, w, true)
+			ci.draw_line(pt(o, s, 0.8, 0.7), pt(o, s, 0.8, 0.84), color, w, true)
+			ci.draw_circle(pt(o, s, 0.7, 0.14), s * 0.045, accent)
+		&"settings":
+			# Three little sliders.
+			for i in range(3):
+				var y: float = 0.26 + 0.24 * float(i)
+				var knob: float = [0.66, 0.34, 0.56][i]
+				ci.draw_line(pt(o, s, 0.14, y), pt(o, s, 0.86, y), color, w, true)
+				ci.draw_circle(pt(o, s, knob, y), s * 0.095, color, true, -1.0, true)
+				ci.draw_circle(pt(o, s, knob, y), s * 0.055, accent.lightened(0.3), true, -1.0, true)
+		&"copy":
+			for shift: float in [0.0, 0.2]:
+				var sheet := Rect2(pt(o, s, 0.36 - shift, 0.16 + shift), Vector2(s * 0.44, s * 0.48))
+				ci.draw_rect(sheet, UiTheme.PANEL_SOLID, true)
+				ci.draw_rect(sheet, Color(accent, 0.25 if shift > 0.0 else 0.0), true)
+				ci.draw_rect(sheet, color, false, w)
+		&"bin":
+			var can := PackedVector2Array([pt(o, s, 0.24, 0.3), pt(o, s, 0.76, 0.3), pt(o, s, 0.7, 0.88), pt(o, s, 0.3, 0.88)])
+			ci.draw_colored_polygon(can, Color(accent, 0.25))
+			ci.draw_polyline(_closed(can), color, w, true)
+			ci.draw_line(pt(o, s, 0.16, 0.28), pt(o, s, 0.84, 0.28), color, w * 1.2, true)
+			ci.draw_line(pt(o, s, 0.42, 0.17), pt(o, s, 0.58, 0.17), color, w * 1.2, true)
+			for x: float in [0.42, 0.58]:
+				ci.draw_line(pt(o, s, x, 0.42), pt(o, s, x, 0.76), color, w * 0.8, true)
+		&"folder":
+			var flap := PackedVector2Array([pt(o, s, 0.12, 0.8), pt(o, s, 0.12, 0.24), pt(o, s, 0.4, 0.24), pt(o, s, 0.48, 0.34), pt(o, s, 0.88, 0.34), pt(o, s, 0.88, 0.8)])
+			ci.draw_colored_polygon(flap, Color(accent, 0.3))
+			ci.draw_polyline(_closed(flap), color, w, true)
+			ci.draw_line(pt(o, s, 0.12, 0.46), pt(o, s, 0.88, 0.46), color, w, true)
+		&"close":
+			ci.draw_line(pt(o, s, 0.25, 0.25), pt(o, s, 0.75, 0.75), color, w * 1.3, true)
+			ci.draw_line(pt(o, s, 0.75, 0.25), pt(o, s, 0.25, 0.75), color, w * 1.3, true)
 		&"save":
 			# A recipe card with a heart.
 			var card := Rect2(pt(o, s, 0.2, 0.16), Vector2(s * 0.6, s * 0.7))

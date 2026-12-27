@@ -15,9 +15,20 @@ var tools: ToolController
 var hud: Hud
 var lighting: StudioLighting
 var audio: AudioManager
+var store: CakeStore
+var cake_camera: CakeCamera
+var photo_mode: PhotoMode
+var curtain: Curtain
+
+## A cake is on its way to the stand.
+var _changing: bool = false
+var _quitting: bool = false
+## Started by a developer tool: hands off the player's cakes and settings.
+var _automated: bool = false
 
 
 func _ready() -> void:
+	_automated = not OS.get_cmdline_user_args().is_empty()
 	lighting = StudioLighting.new()
 	add_child(lighting)
 	add_child(BakerySet.new())
@@ -73,11 +84,11 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(context, tools)
-	hud.photo_requested.connect(take_photo)
 	hud.clear_confirmed.connect(func() -> void: commands.run(TierCommands.ClearAll.new(model)))
 	tools.help_requested.connect(hud.toggle_help)
-	tools.photo_requested.connect(take_photo)
 	piping.stroke_finished.connect(func(_s: StrokeData) -> void: hud.hide_first_hint())
+
+	_setup_keeping()
 
 	# Juice and sound (milestone F).
 	var juice := Juice.new()
@@ -88,10 +99,13 @@ func _ready() -> void:
 	audio.attach(self)
 	# A short cream fade hides the first second of shader warm-up (not in
 	# automated runs, which take their own pictures and timings).
-	if OS.get_cmdline_user_args().is_empty():
+	if not _automated:
+		Settings.apply_window(get_window())
 		var fade := FadeIn.new()
+		fade.wait_for = func() -> bool: return _changing
 		add_child(fade)
 		fade.start(self)
+		_fetch_last_cake()
 
 	DevRunner.attach_if_requested(self)
 	print("CakeGame decorating scene ready")
@@ -106,18 +120,158 @@ func add_tier() -> void:
 	(tools.tools[&"tiers"] as TierTool).add_tier()
 
 
-## Saves a picture of the cake (without the interface) to the screenshots folder.
-func take_photo() -> void:
+# --- Keeping cakes and taking photos ---------------------------------------------------
+
+func _setup_keeping() -> void:
+	store = CakeStore.new()
+	if _automated:
+		store.folder = "user://dev_cakes"
+		store.use_recycle_bin = false
+		store.set_process(false)
+	add_child(store)
+	store.setup(model, commands)
+	store.is_busy = func() -> bool: return _changing or (tools.active != null and tools.active.is_busy())
+	cake_camera = CakeCamera.new()
+	add_child(cake_camera)
+	cake_camera.setup(context, tools)
+	store.take_picture = cake_camera.take_card
+	photo_mode = PhotoMode.new()
+	if _automated:
+		photo_mode.folder = ProjectSettings.globalize_path("user://dev_photos")
+	add_child(photo_mode)
+	photo_mode.setup(context, tools, lighting, cake_camera)
+	photo_mode.cake_name = func() -> String: return store.current.cake_name
+	photo_mode.closed.connect(func() -> void: hud.set_interface_visible(true))
+	curtain = Curtain.new()
+	add_child(curtain)
+	hud.attach_store(store, photo_mode.folder)
+	hud.photo_requested.connect(open_photo_mode)
+	hud.gallery_requested.connect(open_gallery)
+	hud.quit_requested.connect(quit_game)
+	hud.gallery.cake_chosen.connect(open_cake)
+	hud.gallery.new_cake_wanted.connect(new_cake)
+	hud.gallery.closed.connect(_resume)
+	tools.photo_requested.connect(open_photo_mode)
+	tools.gallery_requested.connect(open_gallery)
+	tools.fullscreen_requested.connect(hud.toggle_fullscreen)
+	tools.save_requested.connect(func() -> void:
+		if tools.active != null and tools.active.is_busy():
+			return
+		if store.save_now() == OK:
+			context.toast("Saved  ·  it also saves by itself"))
+	store.opened.connect(func(file: CakeFile) -> void:
+		if not _automated:
+			Settings.last_cake = store.current.id
+			Settings.save_settings()
+		if file.from_backup:
+			context.toast("That cake was damaged, so here is the version before"))
+	# The game asks before it closes, so the cake can be put away first.
+	if not _automated:
+		get_tree().auto_accept_quit = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _automated:
+		quit_game()
+
+
+## Puts the cake from last time back on the stand (behind the first fade).
+func _fetch_last_cake() -> void:
+	if Settings.last_cake.is_empty() or not FileAccess.file_exists(store.path_of(Settings.last_cake)):
+		return
+	_changing = true
+	var file: CakeFile = await store.open(Settings.last_cake)
+	if file.problem == CakeFile.Problem.NONE:
+		await _wait_until_built()
+	_changing = false
+
+
+func open_photo_mode() -> void:
+	if _changing or hud.is_modal_open() or photo_mode.is_open():
+		return
+	_finish_tool()
 	hud.set_interface_visible(false)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var image: Image = get_viewport().get_texture().get_image()
-	hud.set_interface_visible(true)
-	var folder: String = "user://screenshots"
-	DirAccess.make_dir_recursive_absolute(folder)
-	var stamp: String = Time.get_datetime_string_from_system().replace(":", "-")
-	var path: String = "%s/cake_%s.png" % [folder, stamp]
-	if image.save_png(path) == OK:
-		context.toast("Saved to " + ProjectSettings.globalize_path(path))
+	photo_mode.open()
+
+
+func open_gallery() -> void:
+	if _changing or hud.is_modal_open() or photo_mode.is_open():
+		return
+	_changing = true
+	_finish_tool()
+	tools.set_enabled(false)
+	tools.paused = true
+	await _put_away()
+	_changing = false
+	hud.gallery.open()
+
+
+func _finish_tool() -> void:
+	if tools.active != null and tools.active.is_busy():
+		tools.active.finish_now()
+
+
+## Saves the cake on the stand, with a fresh picture for its card.
+func _put_away() -> Error:
+	if not store.is_dirty():
+		return OK
+	store.current.picture = await cake_camera.take_card()
+	return store.save_now()
+
+
+func _resume() -> void:
+	tools.paused = false
+	tools.set_enabled(true)
+
+
+func open_cake(id: String) -> void:
+	if _changing:
+		return
+	if id == store.current.id:
+		hud.gallery.close()
+		return
+	_changing = true
+	await curtain.close("Fetching your cake…")
+	hud.gallery.close()
+	context.turntable.stop()
+	var file: CakeFile = await store.open(id)
+	if file.problem == CakeFile.Problem.NONE:
+		await _wait_until_built()
 	else:
-		context.toast("Could not save the photo")
+		context.toast("That cake could not be opened")
+	curtain.open()
+	_changing = false
+
+
+func new_cake() -> void:
+	if _changing:
+		return
+	hud.gallery.close()
+	store.start_new()
+	# The bare cake lands on the stand like any new tier.
+	var view: TierView = cake_view.view_for(model.tiers[0].id)
+	view.play_drop_in()
+	cake_view.tier_added_visual.emit(view)
+
+
+func _wait_until_built() -> void:
+	var start: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 15000:
+		await get_tree().process_frame
+		if not cake_view.is_building():
+			break
+	await get_tree().process_frame
+
+
+func quit_game() -> void:
+	if _quitting or _changing:
+		return
+	_quitting = true
+	if photo_mode.is_open():
+		photo_mode.close()
+	_finish_tool()
+	if await _put_away() == OK or _automated:
+		get_tree().quit()
+		return
+	_quitting = false
+	hud.ask("Close without saving?", "The cake could not be saved. Is the disk full?\nChanges since the last save would be lost.", "Close anyway", func() -> void: get_tree().quit())

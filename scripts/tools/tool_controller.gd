@@ -15,19 +15,28 @@ extends Node
 ##   (decorations)      , .  turn   [ ]  size   Shift+wheel  turn
 ##   (arrange)          the same, arrows, Delete, Ctrl+D, Ctrl+A, Esc
 ##   E                  straight-down view on / off
-##   H  P               help, photo
+##   H  P               help, photo      Ctrl+O  Ctrl+S  cakes, save now
+##   F11                full screen
 
 signal undo_performed(command: CakeCommand)
 signal redo_performed(command: CakeCommand)
 signal spin_toggled(enabled: bool)
 signal help_requested
 signal photo_requested
+signal gallery_requested
+signal save_requested
+signal fullscreen_requested
 
 const TOOL_KEYS: Dictionary = {KEY_B: &"pipe", KEY_C: &"coat", KEY_F: &"spatula", KEY_V: &"decorate", KEY_M: &"arrange", KEY_L: &"dust", KEY_T: &"tiers"}
 
 var context: EditorContext
 var tools: Dictionary = {}
 var active: DecoratingTool
+
+## A big window (gallery, a question) is open: no keys, no mouse.
+var paused: bool = false
+## Only the camera and the turntable: any drag looks around.
+var photo_mode: bool = false
 
 var _orbiting: bool = false
 var _panning: bool = false
@@ -183,6 +192,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if paused:
+		return
 	var button := event as InputEventMouseButton
 	if button != null:
 		_handle_button(button)
@@ -216,6 +227,8 @@ func _handle_button(button: InputEventMouseButton) -> void:
 			else:
 				context.camera.zoom(direction * button.factor if button.factor > 0.0 else direction)
 		MOUSE_BUTTON_LEFT:
+			if photo_mode:
+				_orbiting = button.pressed
 			if not _enabled:
 				return
 			if button.pressed:
@@ -262,7 +275,7 @@ func _handle_key(key: InputEventKey) -> void:
 		if not key.ctrl_pressed or not key.pressed:
 			_keys_spin[key.keycode] = key.pressed
 		return
-	if not key.pressed:
+	if not key.pressed or (photo_mode and not key.keycode in [KEY_R, KEY_E]):
 		return
 	var ctrl: bool = key.ctrl_pressed or key.meta_pressed
 	var handled: bool = true
@@ -310,6 +323,19 @@ func _handle_key(key: InputEventKey) -> void:
 		KEY_E:
 			if not key.echo and not ctrl:
 				context.camera.toggle_top_view()
+		KEY_S:
+			if ctrl and not key.echo:
+				save_requested.emit()
+			else:
+				handled = false
+		KEY_O:
+			if ctrl and not key.echo:
+				gallery_requested.emit()
+			else:
+				handled = false
+		KEY_F11:
+			if not key.echo:
+				fullscreen_requested.emit()
 		KEY_H:
 			if not key.echo:
 				help_requested.emit()

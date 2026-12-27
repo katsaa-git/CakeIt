@@ -312,6 +312,23 @@ static func scrape_loop() -> PackedFloat32Array:
 
 
 ## A gentle two-note sparkle (a coat polished to silk).
+## A small camera: two soft clicks with a breath of the shutter between.
+static func shutter() -> PackedFloat32Array:
+	var n: int = samples(0.22, RATE)
+	var out: PackedFloat32Array = click(n, 3800.0, 0.012, RATE, 71)
+	out = mix(out, tone(n, 420.0, 300.0, 0.014, RATE), 0.5)
+	out = mix(out, scale(envelope(band(noise(n, 72), 900.0, 4200.0, RATE), 0.01, 0.04, RATE), 1.0), 0.35, samples(0.015, RATE))
+	out = mix(out, click(n, 3000.0, 0.016, RATE, 73), 0.8, samples(0.085, RATE))
+	out = mix(out, tone(n, 300.0, 230.0, 0.018, RATE), 0.45, samples(0.085, RATE))
+	return normalize(out, 0.5)
+
+
+## A page of the album turning.
+static func page() -> PackedFloat32Array:
+	var n: int = samples(0.32, RATE)
+	return normalize(swell(sweep_band(noise(n, 81), 900.0, 2600.0, 0.6, RATE), 0.09, 0.18, RATE), 0.3)
+
+
 static func chime() -> PackedFloat32Array:
 	var n: int = samples(1.5, RATE)
 	var out := PackedFloat32Array()

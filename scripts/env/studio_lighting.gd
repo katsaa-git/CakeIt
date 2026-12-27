@@ -184,6 +184,32 @@ func _build_vignette() -> void:
 	add_child(layer)
 
 
+## A photo look: name, brightness, contrast, saturation, darkest and lightest
+## tint (see PhotoMode.LOOKS).
+func set_look(look: Array) -> void:
+	environment.adjustment_brightness = look[1]
+	environment.adjustment_contrast = look[2]
+	environment.adjustment_saturation = look[3]
+	if look[4] == Color(0.0, 0.0, 0.0) and look[5] == Color(1.0, 1.0, 1.0):
+		environment.adjustment_color_correction = null
+		return
+	var ramp := Gradient.new()
+	ramp.set_color(0, look[4])
+	ramp.set_color(1, look[5])
+	var map := GradientTexture1D.new()
+	map.gradient = ramp
+	environment.adjustment_color_correction = map
+
+
+## The light through the window: name, sun colour, sun, fill and ambient
+## energy (see PhotoMode.LIGHTS).
+func set_light(light: Array) -> void:
+	sun.light_color = light[1]
+	sun.light_energy = light[2]
+	fill.light_energy = light[3]
+	environment.ambient_light_energy = light[4]
+
+
 static func _soft_dot() -> ImageTexture:
 	var size: int = 32
 	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)

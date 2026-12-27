@@ -1,14 +1,21 @@
 class_name Settings
 extends RefCounted
-## Player settings kept between sessions in user://settings.cfg: for now the
-## sound volumes (0..1). Read once at start-up; saved whenever they change.
+## Player settings kept between sessions in user://settings.cfg:
+## sound volumes (0..1), the window and the last cake. Read once at start-up; saved whenever they change.
 
 const PATH: String = "user://settings.cfg"
+const MIN_UI_SCALE: float = 0.8
+const MAX_UI_SCALE: float = 1.3
 
 ## Defaults: effects fairly present, the seaside ambience barely there.
 static var master: float = 0.8
 static var effects: float = 0.8
 static var ambience: float = 0.45
+static var fullscreen: bool = false
+## Size of the interface (1 = normal).
+static var ui_scale: float = 1.0
+## The cake that was on the stand when the game closed.
+static var last_cake: String = ""
 
 static var _loaded: bool = false
 
@@ -21,6 +28,9 @@ static func load_settings(path: String = PATH) -> void:
 	master = clampf(float(file.get_value("sound", "master", master)), 0.0, 1.0)
 	effects = clampf(float(file.get_value("sound", "effects", effects)), 0.0, 1.0)
 	ambience = clampf(float(file.get_value("sound", "ambience", ambience)), 0.0, 1.0)
+	fullscreen = bool(file.get_value("window", "fullscreen", fullscreen))
+	ui_scale = clampf(float(file.get_value("window", "ui_scale", ui_scale)), MIN_UI_SCALE, MAX_UI_SCALE)
+	last_cake = String(file.get_value("cakes", "last", last_cake))
 
 
 static func save_settings(path: String = PATH) -> void:
@@ -29,7 +39,19 @@ static func save_settings(path: String = PATH) -> void:
 	file.set_value("sound", "master", snappedf(master, 0.01))
 	file.set_value("sound", "effects", snappedf(effects, 0.01))
 	file.set_value("sound", "ambience", snappedf(ambience, 0.01))
+	file.set_value("window", "fullscreen", fullscreen)
+	file.set_value("window", "ui_scale", snappedf(ui_scale, 0.01))
+	file.set_value("cakes", "last", last_cake)
 	file.save(path)
+
+
+## Puts the window settings into effect.
+static func apply_window(window: Window) -> void:
+	ensure_loaded()
+	var wanted: Window.Mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+	if fullscreen != (window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN):
+		window.mode = wanted
+	window.content_scale_factor = ui_scale
 
 
 static func ensure_loaded() -> void:

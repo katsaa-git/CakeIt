@@ -28,8 +28,11 @@ var current := CakeFile.new()
 var use_recycle_bin: bool = true
 ## Asked before saving; true while a tool is in the middle of something.
 var is_busy: Callable
+## Makes the picture for the card of a cake that has none yet (awaited).
+var take_picture: Callable
 
 var _dirty: bool = false
+var _picturing: bool = false
 var _quiet: float = 0.0
 var _waited: float = 0.0
 var _job: int = -1
@@ -77,8 +80,16 @@ func _process(delta: float) -> void:
 		return
 	_quiet += delta
 	_waited += delta
-	if (_quiet > QUIET or _waited > LONGEST) and _job < 0 and not (is_busy.is_valid() and is_busy.call()):
-		save_soon()
+	if _picturing or _job >= 0 or (_quiet <= QUIET and _waited <= LONGEST) or (is_busy.is_valid() and is_busy.call()):
+		return
+	if current.picture == null and take_picture.is_valid():
+		_picturing = true
+		var whose: CakeFile = current
+		whose.picture = await take_picture.call()
+		_picturing = false
+		if whose != current or not _dirty:
+			return
+	save_soon()
 
 
 # --- Saving ----------------------------------------------------------------------

@@ -91,6 +91,8 @@ func _synthesize() -> void:
 	built[&"thunk"] = [Synth.to_stream(Synth.thunk(), Synth.RATE)]
 	built[&"coat"] = [Synth.to_stream(Synth.coat_swoosh(), Synth.RATE)]
 	built[&"chime"] = [Synth.to_stream(Synth.chime(), Synth.RATE)]
+	built[&"shutter"] = [Synth.to_stream(Synth.shutter(), Synth.RATE)]
+	built[&"page"] = [Synth.to_stream(Synth.page(), Synth.RATE)]
 	built[&"undo"] = [Synth.to_stream(Synth.whoosh(false), Synth.RATE)]
 	built[&"redo"] = [Synth.to_stream(Synth.whoosh(true), Synth.RATE)]
 	built[&"twinkle"] = []
@@ -255,6 +257,12 @@ func attach(main: Node) -> void:
 		get_tree().create_timer(0.36).timeout.connect(func() -> void: play(&"thunk", -2.0, 1.0, 0.03)))
 	var turntable: Turntable = main.get("turntable")
 	set_meta("turntable", turntable)
+	var photo := main.get("photo_mode") as PhotoMode
+	if photo != null:
+		photo.opened.connect(func() -> void: play(&"page", -6.0))
+		photo.closed.connect(func() -> void: play(&"page", -8.0, 0.85))
+		photo.photo_taken.connect(func(_i: Image, _p: String) -> void: play(&"shutter", -4.0, 1.0, 0.02))
+		_attach_buttons(photo)
 	var hud: Node = main.get("hud")
 	if hud != null:
 		_attach_buttons(hud)
