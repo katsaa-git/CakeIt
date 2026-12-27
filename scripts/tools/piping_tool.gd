@@ -421,7 +421,12 @@ func _continue(delta: float, hit: CakePicker.Hit) -> void:
 	# Normals settle with time or distance, whichever is quicker, so a fast
 	# line stays upright on the surface as it goes round the curve.
 	var settle: float = maxf(delta / 0.03, moved / context.size)
-	_last_normal = _last_normal.slerp(hit.cake_normal, 1.0 - exp(-settle)).normalized()
+	var share: float = 1.0 - exp(-settle)
+	# Between two nearly equal directions there is no axis to turn round.
+	if _last_normal.dot(hit.cake_normal) > 0.999:
+		_last_normal = _last_normal.lerp(hit.cake_normal, share).normalized()
+	else:
+		_last_normal = _last_normal.slerp(hit.cake_normal, share).normalized()
 	var quick: float = smoothstep(15.0, 60.0, _speed / context.size)
 	if point.distance_to(_last_sample) >= context.size * lerpf(MIN_STEP, MIN_STEP_FAST, quick):
 		_builder.add_sample(point, _last_normal, _pressure())
@@ -476,6 +481,9 @@ func _finish() -> void:
 	bag.set_squeeze(0.0)
 	bag.pulse(-0.6)
 	builder.finish()
+	if not is_instance_valid(live):
+		# The cake was changed for another one while the button was down.
+		return
 	if builder.pieces.is_empty():
 		live.free()
 		return

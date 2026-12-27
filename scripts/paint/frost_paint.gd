@@ -14,6 +14,10 @@ enum Part { SIDE, TOP }
 
 const SIZES: Array[Vector2i] = [Vector2i(2048, 256), Vector2i(512, 512)]
 
+## The furthest the frosting can stand out (or be cut in): 8 mm. The twin of
+## HEIGHT_RANGE in the paint program.
+const HEIGHT_RANGE: float = 0.08
+
 var color: Array[Image] = []
 var surface: Array[Image] = []
 
@@ -91,6 +95,25 @@ func is_empty() -> bool:
 		if not color[i].is_invisible() or not surface[i].is_invisible():
 			return false
 	return true
+
+
+## How far the frosting stands out at a point of the tier (tier space).
+func height_at(p: Vector3, tier_radius: float, tier_height: float, edge: float) -> float:
+	var r: float = Vector2(p.x, p.z).length()
+	var part: int = Part.TOP if p.y - tier_height + edge > r - tier_radius + edge else Part.SIDE
+	var size: Vector2i = SIZES[part]
+	var uv: Vector2 = Vector2(p.x, p.z) / tier_radius * 0.5 + Vector2(0.5, 0.5) if part == Part.TOP else Vector2(atan2(p.z, p.x) / TAU + 0.5, p.y / tier_height)
+	var at := Vector2i(uv * Vector2(size))
+	var sum: float = 0.0
+	# A few pixels round it, so one drag line does not make a piece jump.
+	for step: Vector2i in [Vector2i.ZERO, Vector2i(5, 0), Vector2i(-5, 0), Vector2i(0, 5), Vector2i(0, -5)]:
+		var q: Vector2i = at + step
+		q.x = posmod(q.x, size.x) if part == Part.SIDE else clampi(q.x, 0, size.x - 1)
+		q.y = clampi(q.y, 0, size.y - 1)
+		var pixel: Color = surface[part].get_pixelv(q)
+		if pixel.a8 > 0:
+			sum += (float(((pixel.r8 << 8 | pixel.g8) ^ 0x8000) >> 4) - 2048.0) / 2047.0 * HEIGHT_RANGE
+	return sum / 5.0
 
 
 func patch(part: int, rect: Rect2i) -> Patch:

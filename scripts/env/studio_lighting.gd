@@ -41,10 +41,18 @@ func _build_environment() -> void:
 	environment.tonemap_exposure = 1.3
 	environment.tonemap_agx_contrast = 1.12
 	environment.ssao_enabled = true
-	environment.ssao_radius = 0.7
-	environment.ssao_intensity = 1.5
-	environment.ssao_power = 1.3
-	environment.ssao_light_affect = 0.15
+	# Contact shade between things that touch: piping, petals, sprinkles, folds
+	# of frosting. The wide soft shade round whole tiers is worked out in the
+	# coat's shader (`closed_in`), so this can stay small and crisp.
+	environment.ssao_radius = 0.42
+	environment.ssao_intensity = 3.0
+	environment.ssao_power = 1.45
+	environment.ssao_detail = 0.9
+	environment.ssao_horizon = 0.05
+	environment.ssao_sharpness = 0.985
+	environment.ssao_light_affect = 0.45
+	environment.ssao_ao_channel_affect = 1.0
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, false, 0.5, 3, 20.0, 60.0)
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.18
 	environment.glow_strength = 0.9

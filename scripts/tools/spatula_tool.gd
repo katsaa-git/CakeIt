@@ -2,7 +2,7 @@ class_name SpatulaTool
 extends DecoratingTool
 ## The spatula works the frosting that is already on the cake:
 ##   Dabs     a palette knife lays flat ovals and strokes of colour
-##   Blend    drags and rubs the colours together (ombre)
+##   Blend    drags the colours into each other, streak by streak (ombre)
 ##   Texture  a comb leaves ridges, waves or swirls
 ##   Smooth   a bench scraper takes marks away again; keep going and the whole
 ##            coat turns glass smooth
@@ -23,6 +23,11 @@ const MAX_RADIUS: float = 0.6
 const PRESETS: Array = [[0.09, 0.15, 0.25], [0.15, 0.24, 0.38], [0.2, 0.32, 0.5], [0.25, 0.4, 0.55]]
 ## Smoothness of the whole coat gained per unit of surface under the blade.
 const SMOOTH_PER_UNIT: float = 0.065
+## A dab squashes out over this many seconds while the blade is pressed.
+const PRESS_SECONDS: float = 0.13
+## Blending works in steps of this many blade sizes. Shorter ones would blur
+## the streaks away by copying them too often.
+const BLEND_STEP: float = 0.2
 ## Moving this far (in blade sizes) turns a dab into a stroke.
 const STROKE_AFTER: float = 0.45
 
@@ -44,6 +49,8 @@ var _along: float = 0.0
 var _seed: float = 0.0
 ## True while the press is still a single dab.
 var _is_oval: bool = false
+var _oval_dab: PaintCanvas.Dab
+var _pressed_for: float = 0.0
 var _direction := Vector3.RIGHT
 var _spin: float = 0.0
 var _painted: bool = false
@@ -195,6 +202,7 @@ func _start(tier: TierData) -> bool:
 func release() -> void:
 	if not _pressing:
 		return
+	_finish_oval()
 	_pressing = false
 	var tier: TierData = context.model.tier_by_id(_tier_id)
 	if tier == null:
@@ -219,6 +227,7 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 	_show_cursor(delta, hit)
 	if not _pressing:
 		return
+	_press_down(delta)
 	var before: Vector3 = _last
 	var travelled: float = _follow(hit, screen_position)
 	if travelled <= 0.0:
@@ -272,15 +281,16 @@ func _step_to(point: Vector3) -> float:
 			return 0.0
 		# It is a stroke after all: start it again from where it was pressed.
 		_is_oval = false
+		_oval_dab = null
 		_canvas.rewind()
 		_last = _press_point
 	var distance: float = _last.distance_to(goal)
-	if distance < 0.004:
+	if distance < (radius() * BLEND_STEP if mode() == Mode.BLEND else 0.004):
 		return 0.0
 	if distance > 1.6:
 		_last = goal
 		return 0.0
-	var longest: float = radius() * (0.3 if mode() == Mode.BLEND else 0.45)
+	var longest: float = radius() * (0.28 if mode() == Mode.BLEND else 0.45)
 	var steps: int = maxi(ceili(distance / longest), 1)
 	var start: Vector3 = _last
 	var travelled: float = 0.0
@@ -325,9 +335,33 @@ func _oval(at: Vector3, tier: TierData, edge: float) -> void:
 	# No two presses are quite alike.
 	way = way.rotated(normal, sin(_seed * 12.9) * 0.16)
 	dab.direction = (way - normal * way.dot(normal)).normalized()
+	dab.strength = 0.0
+	_oval_dab = dab
+	_pressed_for = 0.0
 	_canvas.paint([dab] as Array[PaintCanvas.Dab])
 	_painted = true
 	dabbed.emit(context.picker.to_world(at + Vector3(0.0, context.model.tier_base_y(_tier_id), 0.0)), context.color)
+
+
+## The frosting gives way under the blade: a dab spreads for a moment.
+func _press_down(delta: float) -> void:
+	if not _is_oval or _oval_dab == null:
+		return
+	_pressed_for += delta
+	_oval_dab.strength = ease(minf(_pressed_for / PRESS_SECONDS, 1.0), 0.45)
+	_canvas.rewind()
+	_canvas.paint([_oval_dab] as Array[PaintCanvas.Dab])
+	_show_live()
+	if _pressed_for >= PRESS_SECONDS:
+		_oval_dab = null
+
+
+## A quick click still gives the whole dab.
+func _finish_oval() -> void:
+	if _is_oval and _oval_dab != null:
+		_press_down(PRESS_SECONDS)
+	_oval_dab = null
+	_is_oval = false
 
 
 func _new_dab(from: Vector3, to: Vector3) -> PaintCanvas.Dab:
@@ -340,13 +374,13 @@ func _new_dab(from: Vector3, to: Vector3) -> PaintCanvas.Dab:
 	dab.shine = context.shine
 	dab.strength = strength()
 	dab.seed_value = _seed
-	dab.height = lerpf(0.008, 0.026, strength())
+	dab.height = lerpf(0.022, 0.062, strength())
 	if mode() == Mode.TEXTURE:
 		var pattern: FrostTexture = Content.texture(context.spatula_texture)
 		dab.pattern = pattern.pattern
 		dab.spacing = pattern.spacing
 		dab.turns = float(pattern.turns)
-		dab.height = pattern.height * lerpf(0.35, 1.35, strength())
+		dab.height = pattern.height * lerpf(0.6, 2.2, strength())
 		# One pattern for the whole tier, whichever stroke it came with.
 		dab.seed_value = float(_tier_id)
 	return dab

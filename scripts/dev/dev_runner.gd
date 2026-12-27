@@ -139,6 +139,10 @@ func _run() -> void:
 		"tiers":
 			await _build_tiers(context)
 		"input_test":
+			# Somebody may be using the computer meanwhile: their clicks and keys
+			# go to their own windows, not into the test.
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH, true)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 			await _wait_for_cake(context)
 			await _input_test(context)
 		"fast_strokes":
@@ -1804,6 +1808,9 @@ func _spatula_shots(context: EditorContext) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var part: String = args.get("part", "all")
 	var hud: Hud = main.get("hud")
+	if part == "3":
+		await _blend_shots(context, folder)
+		return
 	if part != "2":
 		build_spatula_cake(context)
 		tools.select_tool(&"spatula")
@@ -1827,6 +1834,48 @@ func _spatula_shots(context: EditorContext) -> void:
 		hud.set_interface_visible(false)
 		tools.set_enabled(false)
 		await _spatula_views(context, folder, "spatula_4_texture")
+
+
+## The same three bands of colour after 0, 1, 3 and 8 passes of the blade, and
+## a few long strokes of frosting.
+func _blend_shots(context: EditorContext, folder: String) -> void:
+	var tools: ToolController = main.get("tools")
+	var spatula: SpatulaTool = tools.tools[&"spatula"]
+	var tier: TierData = context.model.tiers[0]
+	(main.get("hud") as Hud).set_interface_visible(false)
+	tools.set_enabled(false)
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+	context.set_spatula_size(0.2)
+	var bands: Array[Color] = [Color(0.9, 0.45, 0.56), Color(0.98, 0.8, 0.5), Color(0.6, 0.78, 0.88)]
+	for i in range(3):
+		context.set_color(bands[i])
+		spatula.work_path(tier.id, _round_side(tier, 0.17 + 0.32 * float(i)))
+	for i in range(5):
+		context.set_color(bands[i % 3])
+		context.set_spatula_size(0.12 + 0.03 * float(i % 3))
+		var a: float = float(i) * 1.25
+		var way := PackedVector3Array()
+		for k in range(12):
+			way.append(Vector3(cos(a), 0.0, sin(a)) * tier.radius * 0.72 + Vector3(-sin(a), 0.0, cos(a)) * (float(k) - 6.0) * 0.07 + Vector3(0.0, tier.height, 0.0))
+		spatula.work_path(tier.id, way)
+	context.set_spatula_mode(SpatulaTool.Mode.BLEND)
+	context.set_spatula_size(0.28)
+	context.set_spatula_strength(0.7)
+	var camera: OrbitCamera = context.camera
+	camera.pitch_goal = 0.3
+	camera.distance_goal = 4.4
+	var passes: Array[int] = [0, 1, 3, 8]
+	for i in range(4):
+		var middle: float = TAU * float(i) / 4.0
+		for n in range(passes[i]):
+			for level: float in [0.33, 0.66]:
+				var arc: PackedVector3Array = _round_side(tier, level, 1.35, middle - 0.67)
+				if n % 2 == 1:
+					arc.reverse()
+				spatula.work_path(tier.id, arc)
+		camera.yaw_goal = atan2(cos(middle), sin(middle))
+		await _wait_frames(70)
+		_save_shot(folder, "blend_%d" % passes[i])
 
 
 func _spatula_views(context: EditorContext, folder: String, shot_name: String) -> void:
@@ -2052,6 +2101,12 @@ func _input_test_spatula(context: EditorContext) -> void:
 	_expect(red.a > 0.9 and absf(red.r - 0.85) < 0.06 and red.g < 0.3, "the dab has the chosen colour (%s)" % red)
 	_expect(_paint_at(tier, _front_angle(context) + 1.2, 0.4).a < 0.01, "and stays where it was put")
 	var one_dab: int = _painted_pixels(tier)
+	var front: float = _front_angle(context)
+	var on_dab := Vector3(cos(front) * tier.radius, tier.height * 0.4, sin(front) * tier.radius)
+	var stands: float = tier.paint.height_at(on_dab, tier.radius, tier.height, 0.085)
+	_expect(stands > 0.015, "the dab has real thickness (%.3f)" % stands)
+	var touch: CakePicker.Hit = context.picker.pick_ray(on_dab + Vector3(cos(front), 0.0, sin(front)) * 2.0, -Vector3(cos(front), 0.0, sin(front)))
+	_expect(touch != null and Vector2(touch.local_position.x, touch.local_position.z).length() > tier.radius + stands * 0.6, "what is put there lies on top of it")
 
 	context.set_color(Color(0.2, 0.3, 0.85))
 	var way: Array[Vector2] = []
@@ -2102,6 +2157,25 @@ func _input_test_spatula(context: EditorContext) -> void:
 	await _drag(way)
 	_expect(_relief(tier) < ridged * 0.35, "the scraper flattens them again (%.4f)" % _relief(tier))
 
+	# Blending is work: one pass leaves most of the colours, more passes less.
+	context.set_spatula_mode(SpatulaTool.Mode.BLEND)
+	context.set_spatula_size(0.3)
+	context.set_spatula_strength(0.5)
+	var spatula: SpatulaTool = tools.tools[&"spatula"]
+	var bands: Array[Color] = [Color(0.9, 0.2, 0.2), Color(0.2, 0.2, 0.9)]
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+	for i in range(2):
+		context.set_color(bands[i])
+		spatula.work_path(tier.id, _round_side(tier, 0.3 + 0.36 * float(i), 1.6, 3.0))
+	context.set_spatula_mode(SpatulaTool.Mode.BLEND)
+	var contrast: Array[float] = [_band_contrast(tier)]
+	for i in range(8):
+		spatula.work_path(tier.id, _round_side(tier, 0.48, 1.6, 3.0))
+		contrast.append(_band_contrast(tier))
+	print("INPUT_TEST info blending pass by pass %s" % [contrast])
+	_expect(contrast[1] > contrast[0] * 0.7, "one pass does not blend it all (%.2f of %.2f)" % [contrast[1], contrast[0]])
+	_expect(contrast[8] < contrast[1] * 0.85, "going over it again does (%.2f)" % contrast[8])
+
 	# Over the edge from the top down the side, in one stroke.
 	context.set_spatula_mode(SpatulaTool.Mode.DABS)
 	context.set_color(Color(0.2, 0.7, 0.4))
@@ -2138,6 +2212,16 @@ func _paint_at(tier: TierData, angle: float, height01: float) -> Color:
 		return Color(0, 0, 0, 0)
 	var image: Image = tier.paint.color[FrostPaint.Part.SIDE]
 	return image.get_pixel(posmod(int((angle / TAU + 0.5) * image.get_width()), image.get_width()), int(height01 * image.get_height()))
+
+
+## How different the test's red and blue bands still are near their border.
+func _band_contrast(tier: TierData) -> float:
+	var sum: float = 0.0
+	for i in range(24):
+		for k in range(8):
+			var angle: float = 3.3 + 0.04 * float(i)
+			sum += _paint_at(tier, angle, 0.36 + 0.01 * float(k)).r - _paint_at(tier, angle, 0.53 + 0.01 * float(k)).r
+	return sum / 192.0
 
 
 func _painted_pixels(tier: TierData) -> int:
@@ -2186,6 +2270,11 @@ func _same_as_canvas(context: EditorContext, tier: TierData) -> bool:
 				if c[i] != d[i]:
 					colors += 1
 					first = i if first < 0 else first
+			var shown_off: int = 0
+			for i in range(0, a.size(), 4):
+				if a.slice(i, i + 4) != b.slice(i, i + 4) and shown_off < 6:
+					shown_off += 1
+					print("INPUT_TEST info surface at %d: shown %s saved %s" % [i / 4, a.slice(i, i + 4), b.slice(i, i + 4)])
 			print("INPUT_TEST info part %d differs, %d surface bytes, %d colour bytes, first at %d: shown %s saved %s" % [part, off, colors, first, c.slice(maxi(first / 4 * 4, 0), maxi(first / 4 * 4, 0) + 4), d.slice(maxi(first / 4 * 4, 0), maxi(first / 4 * 4, 0) + 4)])
 			return false
 	return true

@@ -39,6 +39,14 @@ uniform sampler2D paint_color_top : hint_default_transparent, filter_linear_mipm
 uniform sampler2D paint_surface_side : hint_default_transparent, filter_linear_mipmap, repeat_enable;
 uniform sampler2D paint_surface_top : hint_default_transparent, filter_linear_mipmap, repeat_disable;
 
+// The dense mesh: vertices say where on the profile they are (FineTierMesh).
+uniform bool fine_mesh = false;
+uniform float tier_edge = 0.085;
+// What stands close by and keeps light off: the tier on top (radius, height;
+// 0 = none) and how far the surface below reaches (the plate or a wider tier).
+uniform vec2 above = vec2(0.0);
+uniform float ground_radius = 2.0;
+
 varying vec3 obj_pos;
 varying vec3 obj_nrm;
 
@@ -53,9 +61,46 @@ float n3(vec3 p) {
 	return texture(noise3d, p).r;
 }
 
-void vertex() {
-	obj_pos = VERTEX;
-	obj_nrm = NORMAL;
+// How far the frosting stands out at p.
+float paint_height(vec3 p) {
+	float r = length(p.xz);
+	float to_top = smoothstep(-0.012, 0.012, (p.y - tier_height + tier_edge) - (r - tier_radius + tier_edge));
+	float side = 0.0;
+	float top = 0.0;
+	if (to_top < 1.0) {
+		vec2 uv = vec2(atan(p.z, p.x) / 6.2831853 + 0.5, clamp(p.y / tier_height, 0.004, 0.996));
+		side = textureLod(paint_surface_side, uv, 1.3).r;
+	}
+	if (to_top > 0.0) {
+		top = textureLod(paint_surface_top, p.xz / (2.0 * tier_radius) + 0.5, 2.3).r;
+	}
+	return mix(side, top, to_top);
+}
+
+void place_fine(inout vec3 position, inout vec3 normal) {
+	float angle = (position.x - 0.5) * 6.2831853;
+	float along = position.y;
+	const float FOOT = 0.03;
+	vec2 at;
+	vec2 out_way;
+	if (along < 1.0) {
+		float a = (along - 1.0) * 1.5707963;
+		out_way = vec2(cos(a), sin(a));
+		at = vec2(tier_radius - FOOT, FOOT) + out_way * FOOT;
+	} else if (along < 2.0) {
+		out_way = vec2(1.0, 0.0);
+		at = vec2(tier_radius, mix(FOOT, tier_height - tier_edge, along - 1.0));
+	} else if (along < 3.0) {
+		float a = (along - 2.0) * 1.5707963;
+		out_way = vec2(cos(a), sin(a));
+		at = vec2(tier_radius - tier_edge, tier_height - tier_edge) + out_way * tier_edge;
+	} else {
+		out_way = vec2(0.0, 1.0);
+		at = vec2((tier_radius - tier_edge) * (4.0 - along), tier_height);
+	}
+	vec3 outward = vec3(cos(angle), 0.0, sin(angle));
+	position = outward * at.x + vec3(0.0, at.y, 0.0);
+	normal = outward * out_way.x + vec3(0.0, out_way.y, 0.0);
 }
 
 // 0 at the top centre, about 0.35 at the top edge, 1 at the bottom of the side.
@@ -64,6 +109,18 @@ float spread_coord(vec3 p, float top_w) {
 	float top = r / tier_radius * 0.35;
 	float side = 0.35 + clamp((tier_height - p.y) / tier_height, 0.0, 1.0) * 0.65;
 	return mix(side, top, top_w);
+}
+
+void vertex() {
+	if (fine_mesh) {
+		place_fine(VERTEX, NORMAL);
+	}
+	obj_pos = VERTEX;
+	obj_nrm = NORMAL;
+	if (fine_mesh) {
+		float is_new = 1.0 - smoothstep(-0.03, 0.03, spread_coord(VERTEX, smoothstep(0.35, 0.85, NORMAL.y)) - sweep * 1.12 + 0.04);
+		VERTEX += NORMAL * paint_height(VERTEX) * mix(paint_shown.x, paint_shown.y, is_new);
+	}
 }
 
 // Slope of smoothstep(0, 1, t), scaled to peak at a quarter.
@@ -142,7 +199,7 @@ void read_side(vec3 p, float pixel, out vec4 color, out vec4 surface, out vec3 s
 	float up_slope = (textureLod(paint_surface_side, uv + vec2(0.0, d.y), level).r - textureLod(paint_surface_side, uv - vec2(0.0, d.y), level).r) / (2.0 * d.y * tier_height);
 	vec2 outward = p.xz / max(length(p.xz), 0.001);
 	slope = vec3(-outward.y, 0.0, outward.x) * round_slope + vec3(0.0, up_slope, 0.0);
-	hollow = textureLod(paint_surface_side, uv, 3.0).r - surface.r;
+	hollow = (textureLod(paint_surface_side, uv, 3.0).r - surface.r) * 0.55 + (textureLod(paint_surface_side, uv, 4.6).r - surface.r) * 0.45;
 }
 
 void read_top(vec3 p, float pixel, out vec4 color, out vec4 surface, out vec3 slope, out float hollow) {
@@ -156,7 +213,7 @@ void read_top(vec3 p, float pixel, out vec4 color, out vec4 surface, out vec3 sl
 	float x_slope = textureLod(paint_surface_top, uv + vec2(d.x, 0.0), level).r - textureLod(paint_surface_top, uv - vec2(d.x, 0.0), level).r;
 	float z_slope = textureLod(paint_surface_top, uv + vec2(0.0, d.y), level).r - textureLod(paint_surface_top, uv - vec2(0.0, d.y), level).r;
 	slope = vec3(x_slope, 0.0, z_slope) / (2.0 * d.x * across);
-	hollow = textureLod(paint_surface_top, uv, 3.0).r - surface.r;
+	hollow = (textureLod(paint_surface_top, uv, 3.0).r - surface.r) * 0.55 + (textureLod(paint_surface_top, uv, 4.6).r - surface.r) * 0.45;
 }
 
 void read_paint(vec3 p, float r, float pixel, out vec4 color, out vec4 surface, out vec3 slope, out float hollow) {
@@ -178,6 +235,19 @@ void read_paint(vec3 p, float r, float pixel, out vec4 color, out vec4 surface, 
 		slope = mix(slope, g2, to_top);
 		hollow = mix(hollow, h2, to_top);
 	}
+}
+
+// How much of the open sky the neighbours hide from p, worked out exactly
+// (screen effects are too short-sighted for this): 0 open, 1 closed.
+float closed_in(vec3 p, float r, float top_w) {
+	float reach = max(ground_radius - tier_radius, 0.0);
+	float side = reach > 0.001 ? 0.5 * (1.0 - p.y / sqrt(p.y * p.y + reach * reach * 0.6)) : 0.0;
+	float top = 0.0;
+	if (above.x > 0.0) {
+		float away = max(r - above.x, 0.0);
+		top = 0.5 * (1.0 - away / sqrt(away * away + above.y * above.y * 0.45));
+	}
+	return mix(side, top, top_w);
 }
 
 void fragment() {
@@ -254,7 +324,10 @@ void fragment() {
 		// Colours mix the way they look, not as light: that is how frosting blends.
 		albedo = srgb_to_linear(linear_to_srgb(albedo) * (1.0 - paint_color.a) + paint_color.rgb);
 	}
-	albedo *= 1.0 - clamp(paint_hollow * 22.0, -0.06, 0.32);
+	// Light bounces about in the frosting's own hollows, so they turn deeper
+	// and warmer in colour, never grey.
+	float nook = clamp(paint_hollow * 17.0, -0.12, 0.62);
+	albedo = mix(albedo, albedo * mix(vec3(0.5), albedo, 0.75), max(nook, 0.0)) * (1.0 - min(nook, 0.0) * 0.4);
 	// Buttercream glows a little warmer and deeper in its hollows and is paler
 	// on its ridges.
 	float hollow = clamp(0.5 - height * 26.0, 0.0, 1.0) * 0.6 + bubble.w * 0.8;
@@ -277,7 +350,8 @@ void fragment() {
 		}
 	}
 	slope *= mix(frost_mask, 1.0, coated_now);
-	slope += paint_slope;
+	// Steep sides are the mesh's job as well; do not let the light overshoot.
+	slope += paint_slope * min(1.0, 2.2 / max(length(paint_slope), 0.001));
 	slope = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * slope;
 	NORMAL = normalize(NORMAL - (slope - NORMAL * dot(slope, NORMAL)));
 
@@ -289,6 +363,12 @@ void fragment() {
 	vec3 normal = NORMAL;
 	apply_shimmer(obj_pos, mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX), albedo, rough, metal, spec, normal);
 	NORMAL = normal;
+	// Shade in the corners between tiers and plate, and in the frosting's own
+	// folds. Pale frosting passes light on, so its shade stays warm and clear.
+	float shade = clamp(closed_in(p, r, top_w) * 1.25 + max(nook, 0.0) * 0.7, 0.0, 0.92);
+	AO = 1.0 - shade;
+	AO_LIGHT_AFFECT = 0.42;
+	albedo *= mix(vec3(1.0), 0.7 + 0.3 * albedo, shade * 0.5);
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	METALLIC = metal;

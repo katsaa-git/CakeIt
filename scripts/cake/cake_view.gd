@@ -23,6 +23,8 @@ var board_radius: float = 2.0
 
 var _views: Dictionary = {}
 var _board: TierView
+## The soft shade of the cake on its plate.
+var _contact: MeshInstance3D
 var _build_queue: Array[StrokeData] = []
 var _prebuilt: Dictionary = {}
 var _removed_cache: Dictionary = {}
@@ -52,6 +54,18 @@ func setup(cake_model: CakeModel, new_collision_root: Node3D, plate_radius: floa
 	_board.setup(CakeModel.BOARD_ID, collision_root, true, board_radius)
 	_board.decorations.model = model
 	add_child(_board)
+	_contact = MeshInstance3D.new()
+	_contact.name = "ContactShade"
+	var disc := PlaneMesh.new()
+	disc.size = Vector2.ONE * board_radius * 2.0
+	_contact.mesh = disc
+	var shade := ShaderMaterial.new()
+	shade.shader = preload("res://art/shaders/contact_shade.gdshader")
+	shade.set_shader_parameter("plate_radius", board_radius)
+	_contact.material_override = shade
+	_contact.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_contact.position.y = 0.003
+	add_child(_contact)
 	_on_reset()
 
 
@@ -201,10 +215,17 @@ func _sync_tiers(animate: bool) -> void:
 			add_child(view)
 			_views[tier.id] = view
 		view.sync(tier, y, animate and not is_new)
+		var place: int = model.tiers.find(tier)
+		var on_top: TierData = model.tiers[place + 1] if place + 1 < model.tiers.size() else null
+		view.set_neighbours(model.tiers[place - 1].radius if place > 0 else board_radius, on_top.radius if on_top != null else 0.0, on_top.height if on_top != null else 0.0)
 		if is_new and animate:
 			view.play_drop_in()
 			tier_added_visual.emit(view)
 		y += tier.height
+	_contact.visible = not model.tiers.is_empty()
+	if _contact.visible:
+		(_contact.material_override as ShaderMaterial).set_shader_parameter("cake_radius", model.tiers[0].radius)
+		(_contact.material_override as ShaderMaterial).set_shader_parameter("cake_height", y)
 	for id: int in _views.keys():
 		if not alive.has(id):
 			var view: TierView = _views[id]

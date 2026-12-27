@@ -9,7 +9,7 @@ extends RefCounted
 
 enum Mode { DAB, BLEND, TEXTURE, FLATTEN, PACK, UNPACK }
 
-const LEVELS: int = 4
+const LEVELS: int = 6
 const PAINT_SHADER: RDShaderFile = preload("res://art/compute/frost_paint.glsl")
 const HALF_SHADER: RDShaderFile = preload("res://art/compute/half_size.glsl")
 

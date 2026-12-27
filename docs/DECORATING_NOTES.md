@@ -448,10 +448,13 @@ grabs one by accident.
 
 ![An ombre, knife petals and combed ridges](spatula.jpg)
 
-- **Dabs**: a click leaves an oval petal, a drag a stroke with a raised lip.
-  Any colour or metallic. Works on semi-naked tiers too.
-- **Blend**: drags and rubs together what is there. Ombre: lay bands of
-  colour, then hold still between two of them while the cake spins.
+- **Dabs**: a click presses down a thick petal (2 to 6 mm, by strength): fat
+  where the blade lands, thin and torn where it lifts. A drag lays a bed of
+  frosting with squeezed-out ridges and a bank where it stops. Any colour or
+  metallic. Works on semi-naked tiers too.
+- **Blend**: drags colours along in streaks that fold into each other. One
+  pass only smears; about eight mix fully. Ombre: lay bands of colour, then
+  hold still between two of them while the cake spins, several turns.
 - **Texture**: ridges, waves, swirl, or free hand (the comb follows the
   path). The first three are fixed to the tier, so separate strokes line up.
 - **Smooth**: flattens what is under the blade, and the whole coat gets
@@ -465,12 +468,22 @@ How it works:
   is the saved copy, `PaintCanvas` the one on the graphics card. Tiers never
   touched by the spatula have neither.
 - `art/compute/frost_paint.glsl` paints: every pixel knows its point on the
-  cake, so strokes cross the edge without a seam. `tier_frosting.gdshader`
-  lights the height layer; the cake's shape itself does not change.
+  cake, so strokes cross the edge without a seam.
+- **The thickness is real.** A painted tier wears `FineTierMesh`, one dense
+  mesh shared by all round tiers, and `tier_frosting.gdshader` moves it out by
+  the height layer: outline, shadows and occlusion follow. Unpainted tiers keep
+  their light mesh. `CakePicker` lifts its hits by `FrostPaint.height_at`, so
+  what is placed afterwards lies on the frosting.
+- **Blending is not a blur.** Each step pulls colour from behind; every streak
+  of the blade grips differently, and some lay down colour taken from further
+  along the blade. `BLEND_STEP` keeps steps long: very short ones would blur
+  the streaks by copying them too often.
 - `SpatulaTool` turns the hand's path into short steps. On release the
   touched rectangles are read back and become one `PaintFrostingCommand`
-  (before and after, squeezed). Heights are stored in 12 bits, which
-  survive a round trip exactly.
+  (before and after, squeezed). Heights are stored in 12 bits. The
+  pictures hold half floats, which some cards cut off instead of rounding, so
+  from 3 mm up only every second (from 6 mm every fourth) step is used. Without
+  that, saved and shown frosting drift apart.
 - Without a graphics card (headless tests) saving, undo and coats still
   work; only painting does not.
 - **New texture:** copy a file in `data/textures/`, change `id`,
@@ -626,7 +639,7 @@ How it works:
 - Every decoration on a two-tier cake: `... --path . -- --scenario=decorations --shots=C:/some/folder --angles=front,close,high`
 - Arrange tool pictures: `... --path . -- --scenario=arrange --shots=C:/some/folder` (the folder must exist)
 - Arrange tool cost with 2,400 pieces: `... --path . -- --scenario=arrange_bench`
-- Spatula cakes and the tool at work: `... --path . -- --scenario=spatula --shots=C:/some/folder` (`--part=1` ombre and petals, `--part=2` textures and help card)
+- Spatula cakes and the tool at work: `... --path . -- --scenario=spatula --shots=C:/some/folder` (`--part=1` ombre and petals, `--part=2` textures and help card, `--part=3` blending after 0, 1, 3 and 8 passes)
 - Broken frames: `... --path . -- --scenario=steady --shots=C:/some/folder` watches a still picture and saves any frame that jumps
 - Decorated cake benchmark: `... --path . -- --scenario=deco_bench`
 - One tab of decorations up close: `... --path . -- --scenario=gallery --tab=fruit --shots=C:/some/folder --angles=overhead,front`
@@ -672,6 +685,21 @@ Those were throttled. When the laptop recovered, the heavy cake ran at 126 to
 | Opening the gallery (12 cakes) | no slow frames; the first time in a session two of ~100 ms |
 | Opening this cake, curtain and all | 2.1 to 2.3 s |
 | A 3840x2160 photo | 0.16 to 0.25 s |
+
+### Thick frosting and new occlusion (December 2026)
+
+On mains, but the graphics card was hot and throttled, so only compare within
+a row. A clean run is still to be done.
+
+| Graphics time | Before | After |
+| --- | --- | --- |
+| Decorated cake spinning (2 runs each) | 13.1 / 12.7 ms (55 / 57 fps) | 13.8 / 14.9 ms (53 / 50 fps) |
+| Fully painted tier close up, against plain | 10.7 / 10.9 ms | 16.2 / 12.7 ms |
+
+Script while painting 0.1 to 0.2 ms; letting go 33 to 38 ms (before 30 to 34);
+undo 12 to 30 ms (before 11 to 24); 10 full-turn blends keep 40 MB of undo
+(before 16); a painted tier takes 370 ms to pack for saving (before 211) and
+775 kB (before 454). SSAO at high quality cost 3 ms for no visible gain.
 
 ### Spatula (milestone 5)
 
@@ -866,10 +894,12 @@ a long stroke cost ~39 ms. What changed then:
   borders) and only wrap round tiers, not the stand.
 - Decorations are not pickable (you cannot pipe on top of a fondant heart;
   the piping lands on the cake underneath).
-- Spatula work is lit, not modelled: the cake's outline stays perfectly round.
+- Ribbons and pieces placed *before* thick frosting is laid over them can be
+  partly covered by it. Ribbons put on afterwards still wrap the bare tier, so
+  very thick dabs may poke through them.
 - Piping and decorations keep their place when the frosting under them is
   textured or smoothed; the blade passes under them.
-- A painted tier adds roughly 200 kB to a saved cake.
+- A painted tier adds up to about 800 kB to a saved cake.
 - Putting down about 2,000 pieces at once pauses for half a second.
 - One screenshot, once, showed the wrong view with the cake missing. It did
   not come back in 400 watched frames. Screenshots now print the camera
@@ -901,6 +931,15 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **Checkpoint A feedback: the spatula and ambient occlusion.** Frosting from
+  the spatula has real thickness, blending smears and folds in streaks and takes
+  many passes, combs cut deeper. Occlusion in three parts: worked out exactly
+  where tiers and plate meet (`closed_in` in the coat's shader and
+  `contact_shade.gdshader`), warm shade in the frosting's own folds, and
+  smaller, crisper SSAO for contact between pieces. The tag
+  `before-spatula-rework` marks the version before. The input test now
+  ignores the real mouse and keyboard, so the computer can be used meanwhile.
 
 - **6. Keeping, sharing, polish.** Versioned saves with backup and autosave,
   the gallery (name, copy, throw away), photo mode with frames, looks and

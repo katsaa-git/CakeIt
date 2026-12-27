@@ -116,3 +116,27 @@ func test_textures_load() -> void:
 	check(Content.textures().size() == 4, "four textures")
 	for texture in Content.textures():
 		check(not texture.display_name.is_empty() and texture.spacing > 0.0 and texture.turns >= 1, "%s is complete" % texture.id)
+
+
+func test_height_is_read_back() -> void:
+	var model: CakeModel = _model()
+	var tier: TierData = model.tiers[0]
+	var whole := Rect2i(Vector2i.ZERO, FrostPaint.SIZES[FrostPaint.Part.SIDE])
+	var colors := PackedByteArray()
+	colors.resize(whole.get_area() * 4)
+	colors.fill(255)
+	# 5 mm of frosting all round, as the paint program packs it.
+	var height: int = ((roundi(0.05 / FrostPaint.HEIGHT_RANGE * 2047.0) + 2048) * 16) ^ 0x8000
+	var pixel := PackedByteArray([height >> 8, height & 0xff, 0, 255])
+	var heights := PackedByteArray()
+	for i in range(256):
+		heights.append_array(pixel)
+	while heights.size() < colors.size():
+		heights.append_array(heights)
+	var paint := FrostPaint.new()
+	check(is_zero_approx(paint.height_at(Vector3(tier.radius, tier.height * 0.5, 0.0), tier.radius, tier.height, 0.085)), "a bare tier has no thickness")
+	paint.put(FrostPaint.Patch.new(FrostPaint.Part.SIDE, whole, colors, heights.slice(0, colors.size())))
+	for angle: float in [0.0, 1.5, PI, -PI]:
+		var at := Vector3(cos(angle) * tier.radius, tier.height * 0.5, sin(angle) * tier.radius)
+		check(absf(paint.height_at(at, tier.radius, tier.height, 0.085) - 0.05) < 0.0005, "thickness on the side")
+	check(is_zero_approx(paint.height_at(Vector3(0.2, tier.height, 0.1), tier.radius, tier.height, 0.085)), "and none on the bare top")

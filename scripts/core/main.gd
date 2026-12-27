@@ -113,6 +113,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	FrostPaint.Patch.finish_jobs()
+	FineTierMesh.shut_down()
 	PaintCanvas.shut_down()
 
 

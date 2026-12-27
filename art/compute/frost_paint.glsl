@@ -27,7 +27,7 @@ layout(push_constant, std430) uniform Params {
 	vec4 dir;    // the way it moves; w stroke length at a
 	vec4 color;  // sRGB; a shine
 	vec4 tier;   // radius, height, edge radius, part (0 side, 1 top)
-	vec4 misc;   // strength, seed, mode, spacing
+	vec4 misc;   // strength (a dab: how far it is pressed), seed, mode, spacing
 	ivec4 rect;  // first pixel, size
 	vec4 extra;  // height, pattern, 1 = a single oval dab, repeats round
 } pc;
@@ -157,8 +157,34 @@ float texture_height(vec3 p, vec4 mask, bool top) {
 		h = ridge(mask.y / spacing + 0.5 + wobble * 0.3);
 	}
 	// Fine drag lines left by the steel.
-	h += (noise(vec3((top ? r : p.y) * 70.0, angle * 3.0, 4.0)) - 0.5) * 0.07;
+	h += (noise(vec3((top ? r : p.y) * 70.0, angle * 3.0, 4.0)) - 0.5) * 0.035;
 	return h * lively * pc.extra.x;
+}
+
+// The level of the frosting around p: what a stiff blade would rest on.
+float level_around(vec3 p, vec3 u, vec3 v, float reach) {
+	float sum = 0.0;
+	for (int i = 0; i < 10; i++) {
+		float angle = float(i) * 2.399963;
+		vec4 c, s;
+		sample_base(p + (u * cos(angle) + v * sin(angle)) * reach * sqrt((float(i) + 0.5) / 10.0), c, s);
+		sum += s.r;
+	}
+	return sum * 0.1;
+}
+
+// A rounded bead: 1 in the middle, 0 from `width` away.
+float bead(float x, float width) {
+	float k = clamp(1.0 - (x * x) / (width * width), 0.0, 1.0);
+	return k * sqrt(k);
+}
+
+// Lines the blade draws through the frosting: long along the stroke, fine
+// across it. About -1..1.
+float drawn_lines(float across, float along, float seed) {
+	return (noise(vec3(across * 21.0, along * 1.2, seed)) - 0.5) * 1.1
+		+ (noise(vec3(across * 55.0, along * 2.0, seed + 3.0)) - 0.5) * 0.7
+		+ (noise(vec3(across * 120.0, along * 3.0, seed + 6.0)) - 0.5) * 0.3;
 }
 
 void main() {
@@ -184,7 +210,14 @@ void main() {
 		vec4 c = clamp(imageLoad(out_color, px), 0.0, 1.0);
 		vec4 s = imageLoad(out_surface, px);
 		uint worked = uint(clamp(s.a, 0.0, 1.0) * 255.0 + 0.5);
-		uint height = uint(clamp(round(s.r / HEIGHT_RANGE * 2047.0) + 2048.0, 1.0, 4095.0)) * 16u;
+		// The pictures hold half floats, which get coarser from 3 and from 6 mm
+		// up, and graphics cards may cut them off instead of rounding. So higher
+		// frosting is kept in steps wider than one half float: what is kept and
+		// what is shown stay the same however often they are copied.
+		float steps = s.r / HEIGHT_RANGE * 2047.0;
+		float wide = abs(steps) > 1595.0 ? 4.0 : abs(steps) > 797.0 ? 2.0 : 1.0;
+		steps = round(steps / wide) * wide;
+		uint height = uint(clamp(steps + 2048.0, 2.0, 4094.0)) * 16u;
 		height = (height ^ 0x8000u) & 0xffffu;
 		uint shine = uint(clamp(s.g, 0.0, 1.0) * 255.0 + 0.5);
 		packed_pixels.data[slot] = packUnorm4x8(c);
@@ -219,38 +252,54 @@ void main() {
 	float seed = pc.misc.y;
 
 	if (mode == 1) {
-		// Blend: the knife drags what is under it along, and rubs neighbours
-		// together. The base pictures hold the cake as it was a moment ago.
-		float weight = 1.0 - smoothstep(0.45, 1.0, dist / radius);
+		// Blending with a blade, the way frosting really does it. Every streak of
+		// the blade grips differently: some carry their colour a long way, some
+		// barely move, and some lay down what they took from a neighbour. Only a
+		// little truly mixes in one pass; the rest is the work of going over it
+		// again. The base pictures hold the cake as it was one step ago.
+		float weight = 1.0 - smoothstep(0.74, 1.0, dist / radius);
 		if (weight <= 0.0) {
 			return;
 		}
+		weight *= smoothstep(0.0, radius * 0.9, pc.b.w);
+		float gone = length(ab);
+		float press = pc.misc.x;
+		float broad = noise(vec3(across * 16.0, along * 0.9, seed));
+		float fine = noise(vec3(across * 44.0, along * 1.5, seed + 7.0));
+		float grip = smoothstep(0.36, 0.66, broad * 0.55 + fine * 0.45);
+		// Some streaks hardly move at all, others carry their colour far.
+		float carry = radius * mix(0.05, 3.4, grip) * mix(0.5, 1.2, press);
 		vec4 c0, s0, c, s;
 		sample_base(p, c0, s0);
 		sample_base(p - ab, c, s);
-		float drag = weight * mix(0.35, 0.97, pc.misc.x);
-		c0 = mix(c0, c, drag);
-		s0 = mix(s0, s, drag * 0.8);
-		vec4 sum_c = vec4(0.0), sum_s = vec4(0.0);
+		c0 = mix(c0, c, weight * exp(-gone / carry));
+		// Here and there a streak picks up frosting from further along the blade
+		// and lays it down here. That is what folds colours into each other,
+		// while the edge between them stays where it is.
+		float takes = smoothstep(0.5, 0.66, noise(vec3(across * 40.0, along * 1.4, seed + 31.0)) * 0.7 + noise(vec3(across * 95.0, along * 2.2, seed + 37.0)) * 0.3);
+		float from = (noise(vec3(across * 19.0, along * 1.3, seed + 20.0)) - 0.5) * 2.0 * radius * mix(0.45, 0.95, press);
+		sample_base(p + across_dir * from, c, s);
+		c0 = mix(c0, c, takes * weight * (1.0 - exp(-gone / radius * mix(0.2, 0.75, press))));
+		// What truly mixes: a little, between close neighbours.
+		vec4 c1, c2;
+		sample_base(p + across_dir * 0.011, c1, s);
+		sample_base(p - across_dir * 0.011, c2, s);
+		c0 = mix(c0, (c1 + c2) * 0.5, weight * min(gone / radius, 1.0) * mix(0.05, 0.2, press));
+		imageStore(out_color, px, c0);
+
+		// The blade planes the frosting level bit by bit, draws lines in it, and
+		// leaves what it pushed aside as a thin bead along its edges.
 		vec3 n = normal_at(p);
-		vec3 u = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
-		vec3 v = cross(n, u);
-		for (int i = 0; i < 12; i++) {
-			float angle = float(i) * 2.399963;
-			float reach = radius * 0.42 * sqrt((float(i) + 0.5) / 12.0);
-			sample_base(p + (u * cos(angle) + v * sin(angle)) * reach, c, s);
-			sum_c += c;
-			sum_s += s;
-		}
-		float rub = weight * (1.0 - exp(-length(ab) / radius * mix(0.6, 5.0, pc.misc.x)));
-		vec4 color = mix(c0, sum_c / 12.0, rub);
-		vec4 surface = mix(s0, sum_s / 12.0, rub);
-		// It comes out nearly flat, with faint lines from the blade.
-		float streak = noise(vec3(across * 42.0, along * 0.7, seed)) - 0.5;
-		surface.r = mix(surface.r, streak * 0.0035, rub * 0.55);
-		surface.a = mix(surface.a, 1.0, rub * 0.7);
-		imageStore(out_color, px, color);
-		imageStore(out_surface, px, surface);
+		vec3 v = normalize(cross(n, across_dir));
+		float level = level_around(p, across_dir, v, radius * 0.5);
+		float worked = 1.0 - exp(-gone / radius * mix(0.35, 1.1, press));
+		float lines = (fine - 0.5) * 0.016 + (broad - 0.5) * 0.013 + (noise(vec3(across * 90.0, along * 2.2, seed + 12.0)) - 0.5) * 0.005;
+		s0.r = mix(s0.r, level * 0.97 + lines, weight * worked);
+		float side = abs(across) / radius;
+		s0.r += bead(side - 0.86, 0.09) * worked * 0.016 * smoothstep(0.35, 0.75, noise(vec3(along * 5.0, sign(across) * 3.0, seed + 40.0))) * weight;
+		s0.r = clamp(s0.r, -0.03, 0.074);
+		s0.a = mix(s0.a, 1.0, weight * worked);
+		imageStore(out_surface, px, s0);
 		return;
 	}
 
@@ -259,18 +308,24 @@ void main() {
 	vec4 base_s = top ? texelFetch(base_surface_top, px, 0) : texelFetch(base_surface_side, px, 0);
 
 	if (mode == 0) {
-		// A dab: flat in the middle, with a soft lip pushed up all round.
+		// Laying frosting on. The blade presses a thick bed of it flat, squeezes
+		// some out along its sides, and leaves a bank where it stops or lifts.
+		bool single = pc.extra.z > 0.5;
 		float d;
-		if (pc.extra.z > 0.5) {
-			// One press of a rounded blade: an oval, fuller toward its far end.
-			float lengthwise = along / (radius * 1.5);
-			float wide = radius * (0.86 + 0.2 * lengthwise);
-			d = length(vec2(lengthwise, across / wide)) + max(dist - length(vec2(along, across)), 0.0) / radius;
+		if (single) {
+			// Pressed at the far end and drawn back: fat and round there, thin and
+			// torn into streaks at the near end.
+			float grown = mix(0.62, 1.0, pc.misc.x);
+			float l = along / (radius * 1.5 * grown);
+			float torn = noise(vec3(across / radius * 2.6, 1.0, seed)) * 0.65 + noise(vec3(across / radius * 7.0, 2.0, seed)) * 0.2;
+			float back = l < 0.0 ? 1.0 + torn * smoothstep(0.1, 0.9, -l) * 0.42 : 1.0;
+			float wide = radius * (0.94 + 0.1 * l) * grown;
+			d = length(vec2(l * back, across / wide)) + max(dist - length(vec2(along, across)), 0.0) / radius;
+			d += (noise(p * 6.0 + seed) - 0.5) * 0.2 + (noise(p * 21.0 + seed) - 0.5) * 0.08;
 		} else {
-			float full = 0.74 + 0.26 * smoothstep(0.0, radius * 1.6, mix(pc.dir.w, pc.b.w, t));
-			d = dist / (radius * full);
+			d = dist / (radius * 0.95);
+			d += (noise(p * 5.0 + seed) - 0.5) * 0.17 + (noise(p * 19.0 + seed) - 0.5) * 0.09;
 		}
-		d += (noise(p * 9.0 + seed) - 0.5) * 0.17 + (noise(p * 27.0 + seed) - 0.5) * 0.06;
 		bool newer = d < 1.0 && along - mask.z > radius * 3.0;
 		if (d < mask.x || newer) {
 			mask = vec4(d, across, along, 1.0);
@@ -280,15 +335,47 @@ void main() {
 		if (d >= 1.0) {
 			return;
 		}
-		float cover = 1.0 - smoothstep(0.93, 1.0, d);
-		float lip = exp(-pow((d - 0.83) / 0.095, 2.0));
-		float lines = (noise(vec3(mask.y * 24.0, mask.z * 1.1, seed)) - 0.5) * 0.5 + (noise(vec3(mask.y * 64.0, mask.z * 1.6, seed + 3.0)) - 0.5) * 0.24;
-		float h = pc.extra.x * (0.5 + 0.62 * lip * (0.75 + 0.5 * noise(p * 7.0 + seed + 5.0)) + lines * (1.0 - 0.6 * lip)) * (1.0 - smoothstep(0.86, 1.0, d));
-		// Here and there the colour underneath is dragged into it.
-		float through = smoothstep(0.66, 0.9, noise(vec3(mask.y * 19.0, mask.z * 1.3, seed + 11.0))) * 0.22 * (1.0 - lip);
-		vec4 paint = mix(vec4(pc.color.rgb, 1.0), base_c, through);
+		float side = abs(mask.y) / radius;
+		float lines = drawn_lines(mask.y, mask.z, seed);
+		// Round shoulders and steep sides, like something with a body.
+		float shoulder = sqrt(clamp(1.0 - pow(clamp((d - 0.74) / 0.26, 0.0, 1.0), 2.0), 0.0, 1.0));
+		float lumpy = noise(p * 8.0 + seed + 5.0);
+		float bed, ridges, thin;
+		if (single) {
+			float l = mask.z / (radius * 1.5);
+			float fat = smoothstep(-0.95, 0.6, l);
+			thin = 1.0 - fat;
+			// The blade's belly leaves the face a little hollow.
+			bed = mix(0.2, 0.86, fat) - 0.1 * fat * (1.0 - smoothstep(0.0, 0.7, d));
+			// More comes out on one side than on the other, never a neat rim.
+			float lean = 0.5 + 0.5 * sin(seed * 7.7) * sign(mask.y) * smoothstep(0.0, 0.5, side);
+			ridges = bead(d - 0.8, 0.24) * fat * (0.05 + 0.5 * lean * smoothstep(0.25, 0.8, lumpy));
+			ridges += bead(d - 0.66, 0.5) * smoothstep(-0.1, 0.95, l) * (0.32 + 0.3 * lumpy);
+		} else {
+			thin = 0.0;
+			bed = 0.5 + 0.24 * (noise(vec3(mask.y * 5.0, mask.z * 2.4, seed + 9.0)) - 0.5);
+			float squeezed = noise(vec3(mask.z * 4.5, mask.y > 0.0 ? 2.0 : 7.0, seed + 15.0));
+			ridges = bead(side - 0.8, 0.17) * (0.1 + 0.85 * smoothstep(0.25, 0.85, squeezed)) * (0.7 + 0.6 * lumpy);
+			// The bank in front of the blade: it travels along and stays where
+			// the stroke ends.
+			vec3 ahead = p - b;
+			float to_front = length(ahead) / (radius * 0.95);
+			float front = dot(ahead, dir) / radius;
+			ridges += bead(to_front - 0.8, 0.26) * smoothstep(0.1, 0.7, front) * (0.45 + 0.5 * lumpy);
+		}
+		float face = 1.0 - clamp(ridges * 1.6, 0.0, 0.75);
+		float h = pc.extra.x * mix(0.45, 1.0, single ? pc.misc.x : 1.0) * (bed + ridges + lines * 0.2 * face) * shoulder;
+		// Where it is thin, it tears open into streaks and shows what is below.
+		float open = thin * smoothstep(0.7, 1.0, thin) * smoothstep(0.05, 0.6, -lines) * 0.8;
+		float cover = (1.0 - smoothstep(0.95, 1.0, d)) * (1.0 - open);
+		// Never one flat colour: folds of the bowl's lighter and deeper frosting,
+		// and in the thin end a little of the colour underneath.
+		vec3 tint = pc.color.rgb * (1.0 + 0.055 * lines + 0.04 * (lumpy - 0.5));
+		vec4 paint = mix(vec4(clamp(tint, 0.0, 1.0), 1.0), base_c, thin * 0.4 * smoothstep(-0.2, 0.7, lines) * base_c.a);
 		imageStore(out_color, px, mix(base_c, paint, cover));
-		vec4 surface = vec4(base_s.r * 0.3 + h, pc.color.a, 0.0, 1.0);
+		// On top of what is there; the blade presses the lower layer flatter.
+		float under = max(base_s.r, 0.0) * 0.6;
+		vec4 surface = vec4(min(under + max(h, 0.0), 0.078), pc.color.a, 0.0, 1.0);
 		imageStore(out_surface, px, mix(base_s, surface, cover));
 		return;
 	}
@@ -317,7 +404,17 @@ void main() {
 		// Calm at the very edges, where the comb cannot reach.
 		float room = top ? pc.tier.x - pc.tier.z * 0.6 - length(p.xz) : min(p.y, pc.tier.y - pc.tier.z * 0.6 - p.y);
 		h = texture_height(p, mask, top) * smoothstep(-0.01, 0.07, room);
+		// Crests are a little torn, as when the comb drags cold buttercream.
+		h += (noise(p * vec3(13.0, 22.0, 13.0) + 3.0) - 0.5) * pc.extra.x * 0.09 * smoothstep(0.0, 0.5, h / pc.extra.x);
+	} else {
+		// The scraper leaves its own faint lines.
+		h = (noise(vec3((top ? length(p.xz) : p.y) * 46.0, atan(p.z, p.x) * 1.5, seed)) - 0.5) * 0.0022;
 	}
+	// A thick layer stays a layer: the comb works its top, and the scraper
+	// takes about half of it away each time.
+	vec3 n = normal_at(p);
+	h += max(level_around(p, across_dir, normalize(cross(n, across_dir)), 0.1), 0.0) * (mode == 2 ? 0.75 : 0.45);
+	h = clamp(h, -0.05, 0.078);
 	vec4 surface = vec4(h, base_s.g, 0.0, 1.0);
 	imageStore(out_color, px, base_c);
 	imageStore(out_surface, px, mix(base_s, surface, shown));

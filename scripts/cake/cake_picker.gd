@@ -81,6 +81,15 @@ func pick_ray(origin: Vector3, direction: Vector3, exclude: Array[RID] = []) -> 
 	if normal.dot(direction) > 0.0:
 		normal = -normal
 	hit.cake_normal = normal.normalized()
+	if hit.kind == &"tier":
+		# Thick spatula frosting stands out from the tier: point at its surface,
+		# so whatever is put there lies on it and not in it.
+		var tier: TierData = model.tier_by_id(hit.tier_id)
+		if tier != null and tier.paint != null:
+			var from_tier: Vector3 = hit.cake_position - Vector3(0.0, model.tier_base_y(hit.tier_id), 0.0)
+			var stands_out: float = tier.paint.height_at(from_tier, tier.radius, tier.height, TierShape.get_shape(tier.shape_id).edge_radius(tier))
+			if stands_out > 0.0:
+				hit.cake_position += hit.cake_normal * stands_out
 	hit.local_position = hit.cake_position - Vector3(0.0, model.tier_base_y(hit.tier_id), 0.0)
 	hit.world_position = spin_root.global_transform * hit.cake_position
 	hit.world_normal = (spin_root.global_transform.basis * hit.cake_normal).normalized()

@@ -32,6 +32,9 @@ var _dust_base: float = 0.0
 var _canvas: PaintCanvas
 var _canvas_source: FrostPaint
 var _paint_shown: bool = false
+## The tier's own light mesh, and whether the dense one is on.
+var _plain_mesh: Mesh
+var _is_fine: bool = false
 
 
 func setup(id: int, collision_root: Node3D, board: bool = false, board_radius: float = 2.0) -> void:
@@ -95,6 +98,13 @@ func sync(tier: TierData, base_y: float, animate: bool) -> void:
 	apply_coat(tier, false)
 	materials.set_frame(tier.radius, tier.height, base_y)
 	apply_shimmer(tier)
+
+
+## Tells the coat what stands around it, for the shade in the corners.
+func set_neighbours(ground_radius: float, above_radius: float, above_height: float) -> void:
+	if material != null:
+		material.set_shader_parameter("ground_radius", ground_radius)
+		material.set_shader_parameter("above", Vector2(above_radius, above_height))
 
 
 ## Shows the tier's lustre dust (`rect` is the part of the mask that changed).
@@ -161,16 +171,29 @@ func _sync_paint(tier: TierData) -> void:
 func _show_paint(under: bool, over: bool) -> void:
 	_paint_shown = over
 	material.set_shader_parameter("paint_shown", Vector2(1.0 if under else 0.0, 1.0 if over else 0.0))
+	_use_mesh(under or over)
+
+
+## Worked frosting stands out from the tier, which takes the dense mesh.
+func _use_mesh(fine: bool) -> void:
+	_is_fine = fine
+	if mesh_instance == null or _plain_mesh == null:
+		return
+	mesh_instance.mesh = FineTierMesh.get_mesh() if fine else _plain_mesh
+	mesh_instance.custom_aabb = AABB(Vector3(-_built_radius, 0.0, -_built_radius), Vector3(_built_radius * 2.0, _built_height, _built_radius * 2.0)).grow(FrostPaint.HEIGHT_RANGE) if fine else AABB()
+	material.set_shader_parameter("fine_mesh", fine)
 
 
 func _rebuild_shape(tier: TierData) -> void:
 	var shape: TierShape = TierShape.get_shape(tier.shape_id)
-	mesh_instance.mesh = shape.build_mesh(tier)
+	_plain_mesh = shape.build_mesh(tier)
 	mesh_instance.material_override = material
 	material.set_shader_parameter("tier_radius", tier.radius)
 	material.set_shader_parameter("tier_height", tier.height)
 	_built_radius = tier.radius
 	_built_height = tier.height
+	material.set_shader_parameter("tier_edge", shape.edge_radius(tier))
+	_use_mesh(_is_fine)
 	if _body != null:
 		_body.queue_free()
 	_body = _new_body(&"tier")

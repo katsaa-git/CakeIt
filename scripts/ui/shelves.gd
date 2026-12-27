@@ -319,10 +319,10 @@ class CoatShelf extends HBoxContainer:
 
 ## Spatula: what it does, how big and how strong, and the patterns.
 class SpatulaShelf extends HBoxContainer:
-	const MODE_HINTS: Array[String] = ["Lay flat dabs and strokes of colour", "Drag and rub colours together", "Comb ridges, waves or swirls into the frosting", "Scrape it smooth again"]
+	const MODE_HINTS: Array[String] = ["Lay thick dabs and strokes of frosting", "Drag colours into each other, a little more each pass", "Comb ridges, waves or swirls into the frosting", "Scrape it smooth again"]
 	const HINTS: Array[String] = [
 		"Click for a petal, drag for a\nstroke. Colours are on the right.",
-		"Rub where two colours meet.\nSpin the cake for an even ombre.",
+		"Go over the join again and again.\nSpin the cake for an even ombre.",
 		"Brush the pattern on, or hold\nstill and spin the cake (A / D).",
 		"Hold still and spin the cake.\nKeep going for a silky coat."]
 	const STRENGTH_NAMES: Array[String] = ["Thickness", "Strength", "Depth", ""]
