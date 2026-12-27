@@ -9,7 +9,7 @@ path = PackedVector3Array(0.95, 0.35, 0.5, 0.6, 0.62, 0.52, 0.2, 0.3, 0.52, 0.45
 thickness = PackedFloat32Array(0.5, 0.55, 0.62, 0.72, 0.8, 0.8, 0.74, 0.66, 0.55, 0.48, 0.42, 0.4)
 alternate = true
 twist = 0.0
-detail = 6
+detail = 5
 
 [resource]
 script = ExtResource("1_technique")

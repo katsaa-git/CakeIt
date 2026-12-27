@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="Profile_french_star"]
 script = ExtResource("2_profile")
 points = 14
-depth = 0.22
+depth = 0.27
 ridge_fullness = 2.0
 squash = 0.95
 sides = 96

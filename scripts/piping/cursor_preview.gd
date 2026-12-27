@@ -11,6 +11,7 @@ var _ghost := MeshInstance3D.new()
 var _outline_material := StandardMaterial3D.new()
 var _ghost_material := StandardMaterial3D.new()
 var _key: String = ""
+var _upright: bool = false
 
 
 func _ready() -> void:
@@ -23,6 +24,8 @@ func _ready() -> void:
 	_outline_material.no_depth_test = false
 	_outline.material_override = _outline_material
 	_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The ghost faces the way a click does; the opening stays upright.
+	_outline.rotation.y = -PI * 0.5
 	add_child(_outline)
 
 	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
@@ -44,6 +47,7 @@ func configure(tip: TipDefinition, size: float, color: Color, stripe: Color = Co
 	if key == _key:
 		return
 	_key = key
+	_upright = tip.stamp is MotifStamp and tip.behavior == TipDefinition.Behavior.STAMP
 	_outline.mesh = _build_outline(tip, size)
 	var builder := StrokeBuilder.new(tip, size, color, 1, stripe, 0.0, false, stripe2)
 	builder.spacing_scale = spacing
@@ -60,11 +64,15 @@ func configure(tip: TipDefinition, size: float, color: Color, stripe: Color = Co
 	_outline_material.albedo_color = outline_color
 
 
-## Places the preview on the surface (world space).
-func show_at(world_position: Vector3, world_normal: Vector3, forward_hint: Vector3) -> void:
+## Places the preview on the surface (world space). `forward` is the way a
+## single click would point.
+func show_at(world_position: Vector3, world_normal: Vector3, forward: Vector3) -> void:
 	visible = true
 	var y: Vector3 = world_normal.normalized()
-	var z: Vector3 = forward_hint - y * forward_hint.dot(y)
+	if _upright and y.y <= 0.6:
+		# Motifs stand up on the side of a cake (see MotifStamp).
+		forward = Vector3.UP.cross(y)
+	var z: Vector3 = y * forward.dot(y) - forward
 	if z.length_squared() < 0.0001:
 		z = TubeBuilder.any_perpendicular(y)
 	z = z.normalized()

@@ -96,6 +96,7 @@ var _stamps_done: int = 0
 # Stamp index -> [origin, normal, radius, forward, geometry] for pending stamps.
 var _stamp_cache: Dictionary = {}
 var _smooth_half: int = SMOOTH_HALF
+var _chunk_rings: int = CHUNK_RINGS
 
 # Tips with several openings (tip.openings): one child builder per line.
 # Samples are held back until the drag direction is known (so every line
@@ -119,13 +120,16 @@ func _init(new_tip: TipDefinition, new_radius: float, new_color: Color, new_seed
 	shine = new_shine
 	rng_seed = new_seed
 	_shape = tip.shape()
-	_colors = TubeBuilder.bag_colors(_shape, Finish.tone(color, shine), stripe, 0.22, stripe2)
+	_colors = TubeBuilder.bag_colors(_shape, Finish.tone(color, shine), stripe, 0.3, stripe2)
 	_spacing = radius * tip.ring_spacing
 	_to_next = _spacing
 	_smooth_half = tip.smoothing if tip.smoothing > 0 else SMOOTH_HALF
 	if is_strand and tip.pattern != null:
 		# A pattern's own turns are tight: smooth them less than a hand's path.
 		_smooth_half = 2
+		# Its line grows quickly, so it is sealed in shorter lengths: less to
+		# show again every frame.
+		_chunk_rings = CHUNK_RINGS / 2
 	var sigma: float = float(_smooth_half) * 0.5
 	for i in range(-_smooth_half, _smooth_half + 1):
 		_weights.append(exp(-float(i * i) / (2.0 * sigma * sigma)))
@@ -350,7 +354,7 @@ func _feed_pattern(i: int, strands: Array[StrokeBuilder], start_direction: Vecto
 func _feed_pattern_point(strands: Array[StrokeBuilder], waves: float, p: Vector3, n: Vector3, along: Vector3, pressure: float) -> void:
 	var side: Vector3 = n.cross(along).normalized()
 	for k in range(strands.size()):
-		var offset: Vector3 = tip.pattern.offset(waves, k) * radius
+		var offset: Vector3 = tip.pattern.offset(waves, k) * radius * (pressure if tip.pattern.swells else 1.0)
 		strands[k].add_sample(p + along * offset.x + side * offset.y + n * offset.z, n, pressure)
 
 
@@ -516,7 +520,7 @@ func _emit_committed_rings() -> void:
 		_last_ring = args
 		_open_rings += 1
 		_emit_coarse(args)
-		if _open_rings >= CHUNK_RINGS:
+		if _open_rings >= _chunk_rings:
 			_seal_chunk()
 
 
@@ -542,7 +546,7 @@ func _seal_chunk() -> void:
 
 
 ## Ring parameters for smoothed point `k` (global index) of a path stored
-## from `base` on: [center, side, up, tangent, scale, dscale, twist, u, wave, wave_slope].
+## from `base` on: [center, side, up, tangent, scale, dscale, twist, u, wave, wave_slope, wave_lean].
 func _ring_args(k: int, p: PackedVector3Array, n: PackedVector3Array, w: PackedFloat32Array, a: PackedFloat32Array,
 		base: int, prev_tangent: Vector3, prev_up: Vector3) -> Array:
 	var local: int = k - base
@@ -576,21 +580,26 @@ func _ring_args(k: int, p: PackedVector3Array, n: PackedVector3Array, w: PackedF
 	var twist: float = arc / radius * tip.twist_rate
 	var wave: float = 0.0
 	var wave_slope: float = 0.0
+	var wave_lean: float = 0.0
 	if tip.wave_amplitude > 0.0:
 		var wave_length: float = tip.wave_length * radius
-		var folds: Vector2 = _fold(arc / wave_length, tip.wave_variety)
+		var folds: Vector4 = _fold(arc / wave_length, tip.wave_variety)
 		wave = tip.wave_amplitude * scale * folds.x
 		wave_slope = tip.wave_amplitude * scale * folds.y / wave_length
-	return [center, side, up, tangent, scale, dscale, twist, arc / radius, wave, wave_slope]
+		wave_lean = tip.wave_curl * tip.wave_length * scale * folds.z
+		# The edge runs back on itself in the folds, which steepens it there.
+		wave_slope /= maxf(1.0 + tip.wave_curl * folds.w, 0.3)
+	return [center, side, up, tangent, scale, dscale, twist, arc / radius, wave, wave_slope, wave_lean]
 
 
-## Height and slope (per wave) of a frilly edge `waves` wavelengths along. With
-## `variety` the folds bunch up, spread out and differ in depth.
-static func _fold(waves: float, variety: float) -> Vector2:
+## A frilly edge `waves` wavelengths along: its height, slope (per wave), and
+## how far it leans along the line, with that slope. With `variety` the folds
+## bunch up, spread out and differ in depth.
+static func _fold(waves: float, variety: float) -> Vector4:
 	var phase: float = TAU * waves + variety * 0.9 * sin(waves * 2.3)
 	var phase_slope: float = TAU + variety * 0.9 * 2.3 * cos(waves * 2.3)
 	var depth: float = 1.0 - variety * 0.3 * (0.5 + 0.5 * sin(waves * 3.7 + 1.0))
-	return Vector2(depth * sin(phase), depth * cos(phase) * phase_slope)
+	return Vector4(depth * sin(phase), depth * cos(phase) * phase_slope, -depth * sin(phase * 2.0) / TAU, -depth * cos(phase * 2.0) * phase_slope * 2.0 / TAU)
 
 
 func _emit_ring_with_caps(out: MeshArrays, k: int, args: Array) -> void:
@@ -602,7 +611,7 @@ func _emit_ring_with_caps(out: MeshArrays, k: int, args: Array) -> void:
 
 
 func _emit_ring_args(out: MeshArrays, args: Array) -> void:
-	TubeBuilder.emit_ring(out, _shape, _colors, args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9])
+	TubeBuilder.emit_ring(out, _shape, _colors, args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9], args[10])
 
 
 ## Rounded start: a half-dome behind the first ring, closed with a point.
@@ -612,7 +621,7 @@ func _emit_start_cap(out: MeshArrays, args: Array) -> void:
 	var up: Vector3 = args[2]
 	var tangent: Vector3 = args[3]
 	var scale: float = args[4]
-	var cap_length: float = 0.85
+	var cap_length: float = _cap_length()
 	var ring_size: int = _shape.size()
 	var pole: int = TubeBuilder.add_pole_vertex(out, center - tangent * scale * cap_length, -tangent, _colors[0], args[7] - 1.0)
 	for i in range(CAP_RINGS):
@@ -620,11 +629,17 @@ func _emit_start_cap(out: MeshArrays, args: Array) -> void:
 		var c: Vector3 = center - tangent * scale * cos(phi) * cap_length
 		var dscale: float = clampf(cos(phi) / (sin(phi) * cap_length), -25.0, 25.0)
 		var ring0: int = out.vertex_count()
-		TubeBuilder.emit_ring(out, _shape, _colors, c, side, up, tangent, scale * sin(phi), dscale, args[6], args[7] - cos(phi), args[8] * sin(phi), args[9])
+		TubeBuilder.emit_ring(out, _shape, _colors, c, side, up, tangent, scale * sin(phi), dscale, args[6], args[7] - cos(phi), args[8] * sin(phi), args[9], args[10] * sin(phi))
 		if i == 0:
 			TubeBuilder.fan(out, pole, ring0, ring_size, true)
 		else:
 			TubeBuilder.bridge_last(out, ring_size)
+
+
+## Rounded ends reach this far, in line widths. Ruffles taper away gently
+## instead of ending in a wall.
+func _cap_length() -> float:
+	return 2.0 if tip.wave_amplitude > 0.3 else 0.85
 
 
 func _emit_end_cap(out: MeshArrays, args: Array) -> void:
@@ -656,7 +671,7 @@ func _emit_end_cap(out: MeshArrays, args: Array) -> void:
 				scales.append(scale * pow(1.0 - v, 0.85))
 			pole = center + tangent * length - up * scale * tip.lift * 0.7
 		_:
-			var cap_length: float = 0.85
+			var cap_length: float = _cap_length()
 			for i in range(1, CAP_RINGS + 1):
 				var phi: float = (PI * 0.5) * (1.0 - float(i) / float(CAP_RINGS + 1))
 				centers.append(center + tangent * scale * cos(phi) * cap_length)
@@ -672,7 +687,7 @@ func _emit_end_cap(out: MeshArrays, args: Array) -> void:
 		var span: float = maxf((next_center - previous_center).dot(tangent), 1e-6)
 		var dscale: float = clampf((next_scale - previous_scale) / span, -25.0, 25.0)
 		var fade: float = scales[i] / maxf(scale, 1e-6)
-		TubeBuilder.emit_ring(out, _shape, _colors, centers[i], side, up, tangent, scales[i], dscale, args[6], args[7] + float(i + 1) * 0.2, args[8] * fade, args[9] * fade)
+		TubeBuilder.emit_ring(out, _shape, _colors, centers[i], side, up, tangent, scales[i], dscale, args[6], args[7] + float(i + 1) * 0.2, args[8] * fade, args[9] * fade, args[10] * fade)
 		TubeBuilder.bridge_last(out, ring_size)
 		previous_center = centers[i]
 		previous_scale = scales[i]
@@ -893,6 +908,9 @@ func _emit_stamp(out: MeshArrays, index: int, s: float) -> StampContext:
 	context.origin = sample[0]
 	context.normal = sample[1]
 	context.radius = radius * float(sample[2])
+	if tip.stamp.varies():
+		# No two squeezes of a real bag are quite the same.
+		context.radius *= 1.0 + 0.035 * sin(float(index) * 2.4 + float(rng_seed % 89)) + 0.02 * sin(float(index) * 5.3)
 	context.color = Finish.tone(color, shine)
 	context.stripe = stripe
 	context.stripe2 = stripe2

@@ -12,6 +12,10 @@ extends StampShape
 const RINGS: int = 12
 
 
+func varies() -> bool:
+	return false
+
+
 func follows_direction() -> bool:
 	return true
 

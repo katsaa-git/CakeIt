@@ -76,6 +76,8 @@ enum EndStyle {
 @export_range(0.0, 1.0) var wave_amplitude: float = 0.0
 ## Ruffle: length of one wobble, in tip radii.
 @export_range(0.5, 8.0) var wave_length: float = 2.0
+## How much each fold curls over along the line (0 = a plain up and down).
+@export_range(0.0, 1.0) var wave_curl: float = 0.0
 ## How unevenly the frills fall: 0 = a regular wave, 1 = loose fabric folds.
 @export_range(0.0, 1.0) var wave_variety: float = 0.0
 ## A slight swell and ease along the line, as a hand squeezes the bag (0 = a

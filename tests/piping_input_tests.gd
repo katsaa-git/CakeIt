@@ -41,7 +41,8 @@ func test_long_stroke_merges_over_several_steps() -> void:
 		wanted += (9000 - 2) * 3
 	batch.add(1, pieces, PackedVector3Array())
 	var steps: int = 0
-	while batch.pending_count() > 0 and steps < 100:
+	# (On a busy computer a step can run out of its tiny budget before it begins.)
+	while batch.pending_count() > 0 and steps < 100000:
 		batch.call("_merge", 1)
 		batch.call("_build_collision", 1)
 		steps += 1

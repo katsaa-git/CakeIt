@@ -38,7 +38,7 @@ func _spine(s: float) -> Array:
 
 
 func _width(s: float) -> float:
-	return lerpf(thick_end, thin_end, pow(s, 0.85))
+	return lerpf(thick_end, thin_end, pow(s, 0.55))
 
 
 ## The outline, with how far up the petal each point sits (x, y, s).

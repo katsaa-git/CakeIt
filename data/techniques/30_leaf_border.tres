@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/curve_stamp.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+path = PackedVector3Array(-0.3, 0, 0.3, 0.5, 0.3, 0.55, 1.5, 0.85, 0.6, 2.4, 1.45, 0.45, 3.1, 1.75, 0.3)
+thickness = PackedFloat32Array(0.5, 0.95, 0.85, 0.5, 0.05)
+alternate = true
+detail = 6
+
+[resource]
+script = ExtResource("1_technique")
+id = &"leaf_border"
+display_name = "Leaf Border"
+description = "Leaves to the left and right, one tucked under the next."
+sort_order = 63
+tags = PackedStringArray("border", "floral", "leaf")
+families = PackedStringArray("leaf")
+stamp = SubResource("Shape")
+stamp_spacing = 1.25
+overrides = {
+"dwell_growth": 0.4
+}

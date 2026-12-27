@@ -107,6 +107,13 @@ func setup(new_context: EditorContext) -> void:
 	context.size_changed.connect(func(_size: float, _index: int) -> void: _refresh_looks())
 	context.color_changed.connect(func(_color: Color) -> void: _refresh_looks())
 	context.stripe_changed.connect(func(_on: bool, _color: Color) -> void: _refresh_looks())
+	context.route_changed.connect(_let_go_of_line)
+	context.guide_changed.connect(func(_mode: int) -> void: _let_go_of_line())
+
+
+func _let_go_of_line() -> void:
+	if _builder == null:
+		_line = null
 
 
 func activate() -> void:
@@ -116,6 +123,7 @@ func activate() -> void:
 func deactivate() -> void:
 	finish_now()
 	_guide_ring.visible = false
+	_guide_ring.hide_spots()
 	bag.set_shown(false)
 	preview.visible = false
 
@@ -184,8 +192,7 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 		_lean = _lean.lerp(lean_goal, 1.0 - exp(-6.0 * delta))
 		bag.aim(hit.world_position, hit.world_normal, context.camera, context.size, _lean)
 		bag.set_shown(true)
-		var forward: Vector3 = context.camera.global_basis.y
-		preview.show_at(hit.world_position, hit.world_normal, forward)
+		preview.show_at(hit.world_position, hit.world_normal, context.camera.global_basis.x)
 		preview.set_ghost_visible(_builder == null)
 	else:
 		bag.set_shown(_builder != null)
@@ -204,16 +211,24 @@ func _guided(hit: CakePicker.Hit) -> CakePicker.Hit:
 	if hit == null or context.guide != PipingGuides.Mode.GUIDED:
 		_line = null
 		return hit
-	_line = PipingGuides.find(hit, context.model, context.recipe(), context.size, context.spacing, _line if _builder != null else null)
-	return PipingGuides.moved_to(hit, _line, context.model, context.turntable.spin_root) if _line != null else hit
+	var recipe: TipDefinition = context.recipe()
+	var held: PipingGuides.Line = _line if _builder != null else null
+	_line = PipingGuides.find(hit, context.model, recipe, context.size, context.spacing, held, context.route)
+	if _line == null and context.route.is_curved():
+		# Swags can hang from anywhere: this one goes through the pointer.
+		_line = PipingGuides.line_through(hit, context.model, PipingGuides.half_width(recipe, context.size, context.spacing), context.route)
+	if _line == null:
+		return hit
+	var snap: float = maxf(context.size * 1.2, 0.07) if _builder == null else 0.0
+	return PipingGuides.moved_to(hit, _line, context.model, context.turntable.spin_root, snap)
 
 
 ## The line a full ring from `hit` would follow (null: too near the middle).
 func _ring_line(hit: CakePicker.Hit) -> PipingGuides.Line:
 	var recipe: TipDefinition = context.recipe()
-	var line: PipingGuides.Line = PipingGuides.find(hit, context.model, recipe, context.size, context.spacing)
+	var line: PipingGuides.Line = PipingGuides.find(hit, context.model, recipe, context.size, context.spacing, null, context.route)
 	if line == null:
-		line = PipingGuides.line_through(hit, context.model, PipingGuides.half_width(recipe, context.size, context.spacing))
+		line = PipingGuides.line_through(hit, context.model, PipingGuides.half_width(recipe, context.size, context.spacing), context.route)
 	return line
 
 
@@ -223,11 +238,12 @@ func _show_guide(hit: CakePicker.Hit) -> CakePicker.Hit:
 	if hit != null and context.guide == PipingGuides.Mode.RING and _builder == null:
 		line = _ring_line(hit)
 		if line != null:
-			hit = PipingGuides.moved_to(hit, line, context.model, context.turntable.spin_root)
+			hit = PipingGuides.moved_to(hit, line, context.model, context.turntable.spin_root, INF)
 	elif hit != null:
 		hit = _guided(hit)
 		line = _line
 	_guide_ring.show_line(line, context.model.tier_base_y(line.tier_id) if line != null else 0.0, context.turntable.spin_root)
+	_guide_ring.show_spots(context.copies() if _builder == null else 1, hit, context.turntable.spin_root)
 	return hit
 
 
@@ -236,13 +252,14 @@ func _begin_ring(hit: CakePicker.Hit) -> bool:
 	var line: PipingGuides.Line = _ring_line(hit)
 	if line == null:
 		return false
-	var start: CakePicker.Hit = PipingGuides.moved_to(hit, line, context.model, context.turntable.spin_root)
+	# (Swags begin at a point.)
+	var start: CakePicker.Hit = PipingGuides.moved_to(hit, line, context.model, context.turntable.spin_root, INF)
 	var angle: float = atan2(hit.cake_position.z, hit.cake_position.x)
 	# Set off toward the right of the screen.
 	var right: Vector3 = context.turntable.spin_root.global_basis.inverse() * context.camera.global_basis.x
 	var way: float = 1.0 if right.dot(Vector3(-sin(angle), 0.0, cos(angle))) >= 0.0 else -1.0
 	var ring: Dictionary = PipingGuides.ring(line, angle, way, context.recipe(), context.size, context.spacing)
-	_begin(start, ring["spacing"], 1.0)
+	_begin(start, ring["spacing"], (ring["pressures"] as PackedFloat32Array)[0])
 	if _builder == null:
 		return false
 	_ring = ring
@@ -275,9 +292,10 @@ func _update_ring(delta: float) -> void:
 func _feed_ring(amount: float) -> void:
 	var points: PackedVector3Array = _ring["points"]
 	var normals: PackedVector3Array = _ring["normals"]
+	var pressures: PackedFloat32Array = _ring["pressures"]
 	var until: int = clampi(ceili(amount * float(points.size())), _ring_fed, points.size())
 	while _ring_fed < until:
-		_builder.add_sample(points[_ring_fed], normals[_ring_fed], 1.0)
+		_builder.add_sample(points[_ring_fed], normals[_ring_fed], pressures[_ring_fed])
 		_ring_fed += 1
 
 
@@ -308,6 +326,8 @@ func _begin(hit: CakePicker.Hit, spacing: float = -1.0, pressure: float = -1.0) 
 	_live = LiveStroke.new()
 	_live.setup(_builder, view.strokes.material)
 	view.add_child(_live)
+	if _ring.is_empty() and pressure <= 0.0:
+		_live.repeat(context.copies())
 	_press_time = 0.0
 	_speed = 0.0
 	_dwell_time = 0.0
@@ -468,7 +488,10 @@ func _pressure() -> float:
 	if _builder != null:
 		var relative_speed: float = _speed / maxf(context.size * 25.0, 0.001)
 		thinning = _builder.tip.speed_thinning * smoothstep(0.3, 2.0, relative_speed)
-	return pop * (1.0 - thinning) * (1.0 + _dwell_extra)
+	var swell: float = 1.0
+	if _line != null and _line.is_curved():
+		swell = _line.pressure(atan2(_path_point.z, _path_point.x))
+	return pop * (1.0 - thinning) * (1.0 + _dwell_extra) * swell
 
 
 func _finish() -> void:
@@ -504,6 +527,24 @@ func _finish() -> void:
 	builder.export_samples(stroke)
 	# The batch adopts the live stroke node itself, so nothing is rebuilt and
 	# nothing pops when the button is released.
+	var copies: Array[StrokeData] = _offer_copies(stroke, builder, live)
 	context.view.offer_prebuilt(stroke.id, builder, live)
-	context.commands.run(AddStrokeCommand.new(stroke))
+	context.commands.run(AddStrokeCommand.new(stroke, copies))
 	stroke_finished.emit(stroke)
+
+
+## The stroke's copies round the cake, each handed over with the nodes already
+## showing it. The geometry is the same, turned.
+func _offer_copies(stroke: StrokeData, builder: StrokeBuilder, live: LiveStroke) -> Array[StrokeData]:
+	var out: Array[StrokeData] = []
+	var nodes: Array[Node3D] = live.copy_nodes()
+	for i in range(nodes.size()):
+		var turn: float = TAU * float(i + 1) / float(nodes.size() + 1)
+		var copy: StrokeData = stroke.turned(turn)
+		copy.id = context.model.new_id()
+		var pieces: Array[MeshArrays] = []
+		for piece in builder.pieces:
+			pieces.append(piece.turned(turn))
+		context.view.offer_geometry(copy.id, pieces, PipingGuides.turned(builder.collision_faces, turn), nodes[i])
+		out.append(copy)
+	return out

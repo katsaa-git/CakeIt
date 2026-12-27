@@ -10,11 +10,13 @@ extends RefCounted
 
 ## Adds one ring of vertices. `scale` is the ring radius in game units and
 ## `dscale` is how fast that radius changes per unit of path, which tilts the
-## normals so swelling and tapering parts shade correctly.
+## normals so swelling and tapering parts shade correctly. `wave_amount` swings
+## a frilly edge to the side and `wave_lean` along the path, so its folds curl
+## over instead of zigzagging.
 static func emit_ring(out: MeshArrays, shape: ProfileShape, colors: PackedColorArray,
 		center: Vector3, side: Vector3, up: Vector3, tangent: Vector3,
 		scale: float, dscale: float, twist: float, u: float,
-		wave_amount: float = 0.0, wave_slope: float = 0.0) -> void:
+		wave_amount: float = 0.0, wave_slope: float = 0.0, wave_lean: float = 0.0) -> void:
 	var count: int = shape.points.size()
 	var c: float = cos(twist)
 	var s: float = sin(twist)
@@ -28,15 +30,21 @@ static func emit_ring(out: MeshArrays, shape: ProfileShape, colors: PackedColorA
 		var m: Vector2 = nrm[j]
 		var n2 := Vector2(m.x * c - m.y * s, m.x * s + m.y * c)
 		var offset: Vector2 = q * scale
+		var lean: float = 0.0
+		var tone: float = 1.0
 		var along: float = -dscale * q.dot(n2)
 		if has_wave:
 			var w: Vector2 = shape.wave[j]
 			var wr := Vector2(w.x * c - w.y * s, w.x * s + w.y * c)
 			offset += wr * wave_amount
 			along -= wave_slope * wr.dot(n2)
-		out.verts.append(center + side * offset.x + up * offset.y)
+			var edge: float = w.length()
+			lean = wave_lean * edge
+			# A fold turned away from the light keeps a deeper colour.
+			tone = 1.0 - 0.13 * edge * smoothstep(0.1, -1.0, wave_amount / maxf(scale, 1e-6))
+		out.verts.append(center + side * offset.x + up * offset.y + tangent * lean)
 		out.normals.append((side * n2.x + up * n2.y + tangent * along).normalized())
-		out.colors.append(colors[j])
+		out.colors.append(colors[j] if tone == 1.0 else Color(colors[j].r * tone, colors[j].g * tone, colors[j].b * tone, colors[j].a))
 		out.uvs.append(Vector2(u, around[j]))
 
 

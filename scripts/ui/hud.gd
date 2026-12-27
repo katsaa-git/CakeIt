@@ -32,6 +32,7 @@ var _shelves: Dictionary = {}
 var _tool_buttons: Dictionary = {}
 var _palette: PalettePanel
 var _toast: Label
+var _route_bar: RouteBar
 var _toast_tween: Tween
 var _hint: Label
 var _help: PanelContainer
@@ -220,6 +221,16 @@ func _build_shelf() -> void:
 	thumbnails.rendered.connect(pipe.set_thumbnail)
 	thumbnails.render_tips.call_deferred(Content.shelf_tips())
 	pipe.thumbnails = thumbnails
+	_route_bar = RouteBar.new()
+	_route_bar.name = "RouteBar"
+	_route_bar.setup(context)
+	_route_bar.anchor_left = 0.5
+	_route_bar.anchor_right = 0.5
+	_route_bar.anchor_top = 1.0
+	_route_bar.anchor_bottom = 1.0
+	_route_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_route_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_root.add_child(_route_bar)
 	if tools.tools.has(&"decorate"):
 		var decorate := Shelves.DecorationShelf.new()
 		decorate.setup(context)
@@ -344,8 +355,9 @@ func _build_toast_and_hint() -> void:
 	_hint.anchor_bottom = 1.0
 	_hint.offset_left = 0.0
 	_hint.offset_right = 0.0
-	_hint.offset_top = -190.0
-	_hint.offset_bottom = -190.0
+	# Above the shelf and the little bar over it.
+	_hint.offset_top = -248.0
+	_hint.offset_bottom = -248.0
 	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -395,6 +407,7 @@ func _build_help() -> void:
 		["Delete  ·  Ctrl+D", "Remove or copy the chosen decoration"],
 		["Tab  ·  Q", "Next tip  ·  next technique, or spatula mode"],
 		["G  ·  ,  .", "Free, guided or full-ring piping  ·  closer or further apart"],
+		["N  ·  X  ·  -  =", "Straight, swags or waves  ·  repeat round the cake  ·  fewer or more"],
 		["(Spatula)  ,  .  ·  Shift + wheel", "Thickness, strength or depth"],
 		["Ctrl+Z  ·  Ctrl+Y", "Undo  ·  redo"],
 		["P  ·  Ctrl+O  ·  F11", "Photo mode  ·  my cakes  ·  full screen"],
@@ -464,6 +477,7 @@ func _on_tool_changed(tool_id: StringName) -> void:
 	for id: StringName in _shelves:
 		(_shelves[id] as Control).visible = id == tool_id
 	_shelf_panel.visible = _shelves.has(tool_id)
+	_route_bar.visible = tool_id == &"pipe"
 	_refresh_palette()
 	_fit_shelf()
 	if _shelf_panel.visible:
@@ -486,6 +500,10 @@ func _fit_shelf() -> void:
 	_shelf_panel.offset_left = -64.0
 	_shelf_panel.offset_right = -64.0
 	# Between the left edge and the turntable ring, whatever the window.
+	_route_bar.offset_left = -64.0
+	_route_bar.offset_right = -64.0
+	_route_bar.offset_bottom = -22.0 - _shelf_panel.get_combined_minimum_size().y - 8.0
+	_route_bar.offset_top = _route_bar.offset_bottom
 	UiMotion.fit_width(_shelf_panel, 2.0 * minf(_root.size.x * 0.5 - 64.0 - 22.0, _root.size.x * 0.5 + 64.0 - 164.0), Vector2(0.5, 1.0))
 
 

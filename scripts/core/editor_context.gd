@@ -13,6 +13,9 @@ signal technique_changed(technique: TechniqueDefinition)
 signal spacing_changed(spacing: float)
 ## Free, guided or full ring (PipingGuides.Mode).
 signal guide_changed(mode: int)
+## The line's course (straight, swags, waves), how many, how deep, or whether
+## what is piped repeats round the cake.
+signal route_changed
 signal size_changed(size: float, preset_index: int)
 signal color_changed(color: Color)
 signal decoration_changed(definition: Resource)
@@ -45,6 +48,9 @@ var technique: TechniqueDefinition
 ## How far apart shells, dots and waves fall: 1 = normal.
 var spacing: float = 1.0
 var guide: int = PipingGuides.Mode.GUIDED
+var route := PipingGuides.Route.new()
+## True: whatever is piped by hand appears `route.count` times round the cake.
+var repeat_around: bool = false
 ## Current tip radius in game units.
 var size: float = 0.06
 ## 0..2 for a named preset, -1 after fine-tuning.
@@ -155,6 +161,35 @@ func set_spacing(value: float) -> void:
 func set_guide(mode: int) -> void:
 	guide = posmod(mode, PipingGuides.MODE_NAMES.size())
 	guide_changed.emit(guide)
+
+
+## Chooses a course. Swags and waves need a guiding hand, so they switch free
+## piping to guided.
+func set_course(course: int) -> void:
+	route.course = posmod(course, PipingGuides.COURSE_NAMES.size())
+	if route.is_curved() and guide == PipingGuides.Mode.FREE:
+		set_guide(PipingGuides.Mode.GUIDED)
+	route_changed.emit()
+
+
+func set_route_count(count: int) -> void:
+	route.count = clampi(count, PipingGuides.MIN_COUNT, PipingGuides.MAX_COUNT)
+	route_changed.emit()
+
+
+func set_route_depth(depth: float) -> void:
+	route.depth = clampf(depth, 0.1, 0.6)
+	route_changed.emit()
+
+
+func set_repeat_around(on: bool) -> void:
+	repeat_around = on
+	route_changed.emit()
+
+
+## How many times a stroke piped by hand appears.
+func copies() -> int:
+	return route.count if repeat_around and guide != PipingGuides.Mode.RING else 1
 
 
 func set_size_index(index: int) -> void:

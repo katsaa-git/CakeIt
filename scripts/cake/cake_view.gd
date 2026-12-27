@@ -88,7 +88,11 @@ func tier_views() -> Array[TierView]:
 ## appears with the exact geometry (and the very meshes) the player watched
 ## being piped. `display` is the node showing it; the batch adopts it.
 func offer_prebuilt(stroke_id: int, builder: StrokeBuilder, display: Node3D = null) -> void:
-	_prebuilt[stroke_id] = [builder, display]
+	offer_geometry(stroke_id, builder.pieces, builder.collision_faces, display)
+
+
+func offer_geometry(stroke_id: int, pieces: Array[MeshArrays], faces: PackedVector3Array, display: Node3D = null) -> void:
+	_prebuilt[stroke_id] = [pieces, faces, display]
 
 
 func is_building() -> bool:
@@ -258,8 +262,7 @@ func _on_stroke_added(stroke: StrokeData) -> void:
 	var offered: Array = _prebuilt.get(stroke.id, [])
 	if not offered.is_empty():
 		_prebuilt.erase(stroke.id)
-		var builder: StrokeBuilder = offered[0]
-		view.strokes.add(stroke.id, builder.pieces, builder.collision_faces, offered[1])
+		view.strokes.add(stroke.id, offered[0], offered[1], offered[2])
 		return
 	var cached: Array = _removed_cache.get(stroke.id, [])
 	if not cached.is_empty() and cached[2] == stroke:

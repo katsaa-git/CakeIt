@@ -10,6 +10,8 @@ extends Node
 ##   1 2 3              size presets          [ ]          fine-tune size
 ##   Tab / Shift+Tab    next / previous tip   Ctrl+Z, Ctrl+Y  undo, redo
 ##   Q / Shift+Q        next / previous technique
+##   N                  straight, swags, waves   X   repeat round the cake
+##   - =                fewer, more swags or repeats
 ##   G                  free, guided, full ring   , .   closer, further apart
 ##   B C F V M L T      pipe, coat, spatula, decorate, arrange, dust, tiers
 ##   (decorations)      , .  turn   [ ]  size   Shift+wheel  turn
@@ -314,6 +316,18 @@ func _handle_key(key: InputEventKey) -> void:
 			if not key.echo and not ctrl and context.tool_id == &"pipe":
 				context.set_guide(context.guide + 1)
 				context.toast("Piping help: %s" % PipingGuides.MODE_NAMES[context.guide].to_lower())
+		KEY_N:
+			if not key.echo and not ctrl and context.tool_id == &"pipe":
+				context.set_course(context.route.course + 1)
+				context.toast("Piping line: %s" % PipingGuides.COURSE_NAMES[context.route.course].to_lower())
+		KEY_X:
+			if not key.echo and not ctrl and context.tool_id == &"pipe":
+				context.set_repeat_around(not context.repeat_around)
+				context.toast("Repeats %d times round the cake" % context.route.count if context.repeat_around else "Repeat off")
+		KEY_MINUS, KEY_EQUAL:
+			if context.tool_id == &"pipe":
+				context.set_route_count(context.route.count + (1 if key.keycode == KEY_EQUAL else -1))
+				context.toast("%d round the cake" % context.route.count)
 		KEY_COMMA:
 			context.set_spacing(context.spacing - 0.05)
 		KEY_PERIOD:

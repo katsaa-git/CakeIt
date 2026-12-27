@@ -11,6 +11,9 @@ var material: Material
 var _shown: int = 0
 var _tail_mesh := ArrayMesh.new()
 var _tail: MeshInstance3D
+## The same stroke again, further round the cake: nodes turned about the
+## tier's middle that share the meshes, so copies cost next to nothing.
+var _copies: Array[Node3D] = []
 
 
 func setup(new_builder: StrokeBuilder, new_material: Material) -> void:
@@ -22,6 +25,23 @@ func setup(new_builder: StrokeBuilder, new_material: Material) -> void:
 	add_child(_tail)
 
 
+## Shows the stroke `count` times round the cake in all.
+func repeat(count: int) -> void:
+	for i in range(1, count):
+		var copy := Node3D.new()
+		copy.name = "Copy%d" % i
+		copy.basis = Basis(Vector3.UP, TAU * float(i) / float(count))
+		var tail := MeshInstance3D.new()
+		tail.mesh = _tail_mesh
+		copy.add_child(tail)
+		add_child(copy)
+		_copies.append(copy)
+
+
+func copy_nodes() -> Array[Node3D]:
+	return _copies
+
+
 ## Call once per frame after feeding the builder.
 func refresh() -> void:
 	while _shown < builder.pieces.size():
@@ -29,5 +49,9 @@ func refresh() -> void:
 		var instance := MeshInstance3D.new()
 		instance.mesh = piece.to_mesh(material)
 		add_child(instance)
+		for copy in _copies:
+			var again := MeshInstance3D.new()
+			again.mesh = instance.mesh
+			copy.add_child(again)
 		_shown += 1
 	builder.preview().commit_to(_tail_mesh, material)

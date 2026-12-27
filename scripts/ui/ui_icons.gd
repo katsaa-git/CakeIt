@@ -280,6 +280,29 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, color: Color, acce
 				ci.draw_line(pt(o, s, 0.5, 0.5), end, color, w * 1.3, true)
 				ci.draw_line(end, end - Vector2(way * s * 0.24, 0.0), color, w * 1.3, true)
 				ci.draw_line(end, end - Vector2(0.0, way * s * 0.24), color, w * 1.3, true)
+		&"line_straight":
+			ci.draw_line(pt(o, s, 0.1, 0.5), pt(o, s, 0.9, 0.5), color, w * 1.6, true)
+		&"line_swags":
+			for i in range(2):
+				var swag := PackedVector2Array()
+				for k in range(13):
+					var t: float = float(k) / 12.0
+					swag.append(pt(o, s, 0.08 + (float(i) + t) * 0.42, 0.34 + 1.4 * t * (1.0 - t)))
+				ci.draw_polyline(swag, color, w * 1.6, true)
+			for i in range(3):
+				ci.draw_circle(pt(o, s, 0.08 + float(i) * 0.42, 0.33), s * 0.07, accent)
+		&"line_waves":
+			var wave := PackedVector2Array()
+			for k in range(25):
+				var t: float = float(k) / 24.0
+				wave.append(pt(o, s, 0.08 + t * 0.84, 0.5 - cos(t * TAU * 1.5) * 0.17))
+			ci.draw_polyline(wave, color, w * 1.6, true)
+		&"repeat":
+			# The same dab all the way round a cake.
+			ci.draw_arc(pt(o, s, 0.5, 0.5), s * 0.32, 0.0, TAU, 32, Color(color, 0.35), w * 0.8, true)
+			for i in range(6):
+				var a: float = TAU * float(i) / 6.0 - PI * 0.5
+				ci.draw_circle(pt(o, s, 0.5 + cos(a) * 0.32, 0.5 + sin(a) * 0.32), s * 0.09, accent if i == 0 else color)
 		&"plus":
 			ci.draw_line(pt(o, s, 0.5, 0.22), pt(o, s, 0.5, 0.78), color, w * 1.3, true)
 			ci.draw_line(pt(o, s, 0.22, 0.5), pt(o, s, 0.78, 0.5), color, w * 1.3, true)

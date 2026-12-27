@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="Profile_open_star"]
 script = ExtResource("2_profile")
 points = 8
-depth = 0.27
+depth = 0.34
 ridge_fullness = 2.0
 squash = 0.95
 sides = 48
@@ -33,4 +33,4 @@ size_names = PackedStringArray("Small", "Medium", "Large")
 size_presets = PackedFloat32Array(0.05, 0.085, 0.125)
 min_size = 0.025
 max_size = 0.18
-wobble = 0.025
+wobble = 0.04

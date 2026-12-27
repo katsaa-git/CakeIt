@@ -37,7 +37,7 @@ extends StampShape
 ## Points round one petal's cross-section.
 @export_range(8, 24) var petal_sides: int = 12
 
-const RINGS: int = 9
+const RINGS: int = 11
 
 var _petal: ProfileShape
 var _dot: ProfileShape
@@ -100,11 +100,11 @@ func _add_petal(out: MeshArrays, context: StampContext, outward: Vector3, row: i
 	for k in range(RINGS + 1):
 		var t: float = float(k) / float(RINGS)
 		var shape: float
-		if t < 0.6:
-			shape = lerpf(0.35, 1.0, sin(t / 0.6 * PI * 0.5))
+		if t < 0.5:
+			shape = lerpf(0.4, 1.0, sin(t / 0.5 * PI * 0.5))
 		else:
-			var u: float = (t - 0.6) / 0.4
-			var round_top: float = sqrt(maxf(1.0 - u * u, 0.0))
+			var u: float = (t - 0.5) / 0.5
+			var round_top: float = pow(maxf(1.0 - pow(u, 2.6), 0.0), 0.5)
 			shape = lerpf(round_top, 1.0 - u, pointed)
 		var p: Vector3 = base + up_dir * height * t - face * curl * r * t * t + face * belly * r * sin(PI * minf(t * 1.1, 1.0))
 		centers.append(p)

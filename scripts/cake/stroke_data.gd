@@ -64,6 +64,16 @@ func duplicate_data() -> StrokeData:
 	return copy
 
 
+## The same stroke `turn` radians further round the cake (its id still to be set).
+func turned(turn: float) -> StrokeData:
+	var copy: StrokeData = duplicate_data()
+	var spin := Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)
+	copy.points = spin * points
+	copy.normals = spin * normals
+	copy.forward = spin * forward
+	return copy
+
+
 ## Path length along the raw samples, in units.
 func length() -> float:
 	var total: float = 0.0

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/path_pattern.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+kind = 3
+amplitude = 2.9
+wave_length = 5.2
+line_size = 0.75
+click_waves = 1.5
+
+[resource]
+script = ExtResource("1_technique")
+id = &"cornelli"
+display_name = "Cornelli Lace"
+description = "One long squiggle that wanders everywhere and never crosses itself. Lovely over a whole tier."
+sort_order = 49
+tags = PackedStringArray("lace", "elegant", "vintage")
+families = PackedStringArray("round")
+pattern = SubResource("Shape")
+overrides = {
+"speed_thinning": 0.0
+}

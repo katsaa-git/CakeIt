@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/path_pattern.gd" id="2_shape"]
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+kind = 0
+amplitude = 0.95
+wave_length = 1.15
+line_size = 0.62
+crown = 0.55
+swells = true
+click_waves = 3.0
+
+[resource]
+script = ExtResource("1_technique")
+id = &"garland"
+display_name = "Garland"
+description = "A plump, tightly wound garland, fat in the middle and thin at the ends when it hangs in swags."
+sort_order = 39
+tags = PackedStringArray("border", "swag", "vintage")
+families = PackedStringArray("round", "star")
+pattern = SubResource("Shape")
+overrides = {
+"speed_thinning": 0.0,
+"ring_spacing": 0.4
+}

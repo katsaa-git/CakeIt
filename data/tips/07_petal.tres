@@ -5,9 +5,9 @@
 
 [sub_resource type="Resource" id="Profile_petal"]
 script = ExtResource("2_profile")
-tilt_degrees = 42.0
-length = 2.1
-thick_end = 0.36
+tilt_degrees = 58.0
+length = 2.3
+thick_end = 0.3
 thin_end = 0.045
 sides = 44
 curl_degrees = -60.0
@@ -27,13 +27,14 @@ profile = SubResource("Profile_petal")
 lift = 0.5
 end_style = 0
 click_length = 2.2
-ring_spacing = 0.25
+ring_spacing = 0.22
 speed_thinning = 0.1
 dwell_growth = 0.3
 size_names = PackedStringArray("Small", "Medium", "Large")
 size_presets = PackedFloat32Array(0.045, 0.065, 0.09)
 min_size = 0.025
 max_size = 0.14
-wave_amplitude = 0.34
-wave_length = 4.2
+wave_amplitude = 0.6
+wave_curl = 0.4
+wave_length = 3.6
 wave_variety = 1.0

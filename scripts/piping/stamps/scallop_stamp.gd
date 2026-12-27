@@ -22,6 +22,10 @@ const RINGS: int = 18
 var _round: ProfileShape
 
 
+func varies() -> bool:
+	return false
+
+
 func follows_direction() -> bool:
 	return true
 

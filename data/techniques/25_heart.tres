@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/motif_stamp.gd" id="2_shape"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/curve_stamp.gd" id="3_curve"]
+
+[sub_resource type="Resource" id="Stroke0"]
+script = ExtResource("3_curve")
+path = PackedVector3Array(-0.62, 0.7, 0.5, -0.68, 0.3, 0.6, -0.42, -0.55, 0.5, 0, -1.6, 0.3)
+thickness = PackedFloat32Array(0.82, 0.95, 0.66, 0.14)
+twist = -0
+detail = 5
+
+[sub_resource type="Resource" id="Stroke1"]
+script = ExtResource("3_curve")
+path = PackedVector3Array(0.62, 0.7, 0.5, 0.68, 0.3, 0.6, 0.42, -0.55, 0.5, 0, -1.6, 0.3)
+thickness = PackedFloat32Array(0.82, 0.95, 0.66, 0.14)
+twist = 0
+detail = 5
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+strokes = Array[ExtResource("3_curve")]([SubResource("Stroke0"), SubResource("Stroke1")])
+
+[resource]
+script = ExtResource("1_technique")
+id = &"heart"
+display_name = "Heart"
+description = "Two fat teardrops that meet in a point."
+sort_order = 52
+tags = PackedStringArray("motif", "heart", "romantic")
+families = PackedStringArray("round", "star")
+stamp = SubResource("Shape")
+stamp_spacing = 3.7
+overrides = {
+"dwell_growth": 0.3
+}

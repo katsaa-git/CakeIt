@@ -22,6 +22,11 @@ func repeats_every() -> int:
 	return 1
 
 
+## Override: false for shapes that must meet their neighbours exactly.
+func varies() -> bool:
+	return true
+
+
 ## Override: true when one stamp on its own shows the tip best (flowers and
 ## rosettes); false for stamps that read as a row (shells, grass, scallops).
 ## Used for the shelf picture.

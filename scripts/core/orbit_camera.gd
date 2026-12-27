@@ -112,8 +112,14 @@ func _process(delta: float) -> void:
 	# Critically damped spring back to rest.
 	var stiffness: float = 120.0
 	var damping: float = 2.0 * sqrt(stiffness)
-	_nudge_velocity += (-_nudge * stiffness - _nudge_velocity * damping) * delta
-	_nudge += _nudge_velocity * delta
+	# In small steps: after one long frame a single big step overshoots, and
+	# the camera would fly off.
+	var left: float = minf(delta, 0.5)
+	while left > 0.0:
+		var step: float = minf(left, 0.02)
+		_nudge_velocity += (-_nudge * stiffness - _nudge_velocity * damping) * step
+		_nudge += _nudge_velocity * step
+		left -= step
 	_apply()
 	_update_focus()
 

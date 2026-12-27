@@ -8,8 +8,8 @@ script = ExtResource("2_shape")
 kind = 2
 amplitude = 3.0
 wave_length = 6.0
-rise = 0.5
-line_size = 0.5
+rise = 0.42
+line_size = 0.38
 click_waves = 1.0
 
 [resource]
@@ -22,5 +22,7 @@ tags = PackedStringArray("lattice", "lace", "texture")
 families = PackedStringArray("round", "star")
 pattern = SubResource("Shape")
 overrides = {
-"speed_thinning": 0.0
+"speed_thinning": 0.0,
+"ring_spacing": 0.62,
+"end_style": 0
 }

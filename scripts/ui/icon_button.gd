@@ -55,8 +55,10 @@ func _process(delta: float) -> void:
 		_hover = move_toward(_hover, _hover_goal, delta * 8.0)
 		changed = true
 	if absf(_bounce) > 0.0005 or absf(_bounce_velocity) > 0.0005:
-		_bounce_velocity += (-_bounce * 320.0 - _bounce_velocity * 16.0) * delta
-		_bounce += _bounce_velocity * delta
+		# (Small steps only: a spring flies apart when one frame takes too long.)
+		var step: float = minf(delta, 1.0 / 60.0)
+		_bounce_velocity += (-_bounce * 320.0 - _bounce_velocity * 16.0) * step
+		_bounce += _bounce_velocity * step
 		changed = true
 	if changed:
 		queue_redraw()

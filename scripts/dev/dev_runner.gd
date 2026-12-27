@@ -74,6 +74,21 @@ func _run() -> void:
 			_build_tip_sampler(context)
 		"rings":
 			_build_ring_cake(context)
+		"vintage":
+			_build_vintage_cake(context)
+		"piping_ui":
+			await _wait_for_cake(context)
+			await _piping_ui_shots(context)
+			get_tree().quit()
+			return
+		"vintage_bench":
+			_build_vintage_cake(context)
+			await _wait_for_cake(context)
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			Engine.max_fps = 0
+			context.turntable.auto_spin = true
+			await _measure(context, 1.0, func(_t: float) -> void: pass)
+			print("BENCH vintage cake, spinning: %s" % _describe(await _measure(context, 5.0, func(_t: float) -> void: pass)))
 		"ring_bench":
 			_build_ring_cake(context)
 			await _wait_for_cake(context)
@@ -1178,6 +1193,121 @@ func _build_ring_cake(context: EditorContext) -> void:
 		_add(context, stroke)
 
 
+## A whole ring on `tier`: tip, technique, size preset (or an exact size),
+## which border line (or a height as a share of the tier, or -r for a ring on
+## the top at r of the radius), colours, and the swags it hangs in.
+func _pipe_ring(context: EditorContext, tier: TierData, tip_id: StringName, technique: StringName, size_choice: Variant, where: Variant,
+		colors: Array, route: PipingGuides.Route = null, spacing: float = 1.0) -> void:
+	var tip: TipDefinition = Content.tip(tip_id)
+	var recipe: TipDefinition = Content.recipe(tip_id, technique)
+	var size: float = tip.preset_size(size_choice) if size_choice is int else float(size_choice)
+	var line: PipingGuides.Line
+	if where is int:
+		line = PipingGuides.lines_for(tier, recipe, size, spacing, route)[where]
+	else:
+		var hit := CakePicker.Hit.new()
+		hit.kind = &"tier"
+		hit.tier_id = tier.id
+		var angle: float = PipingGuides.FIRST_POINT
+		var out := Vector3(cos(angle), 0.0, sin(angle))
+		hit.cake_normal = out if where >= 0.0 else Vector3.UP
+		hit.cake_position = out * tier.radius * (1.0 if where >= 0.0 else -float(where)) + Vector3.UP * (context.model.tier_base_y(tier.id) + tier.height * (float(where) if where >= 0.0 else 1.0))
+		line = PipingGuides.line_through(hit, context.model, PipingGuides.half_width(recipe, size, spacing), route)
+	var ring: Dictionary = PipingGuides.ring(line, PipingGuides.FIRST_POINT, 1.0, recipe, size, spacing)
+	var stroke := StrokeData.new()
+	stroke.id = context.model.new_id()
+	stroke.tier_id = tier.id
+	stroke.tip_id = tip_id
+	stroke.technique_id = technique
+	stroke.spacing = ring["spacing"]
+	stroke.radius = size
+	stroke.rng_seed = stroke.id * 7919
+	stroke.color = colors[0]
+	if colors.size() > 1:
+		stroke.stripe = colors[1]
+	if colors.size() > 2:
+		stroke.stripe2 = colors[2]
+	for i in range(ring["points"].size()):
+		stroke.add_sample(ring["points"][i], ring["normals"][i], ring["pressures"][i])
+	_add(context, stroke)
+
+
+## One click of a tip at the points of the swags (or, with `half`, under their
+## middles), `count` times round the side at a share of the tier's height.
+func _pipe_points(context: EditorContext, tier: TierData, tip_id: StringName, technique: StringName, size: float, at: float, count: int, colors: Array, half: bool = false, out_by: float = 0.0) -> void:
+	for i in range(count):
+		var angle: float = PipingGuides.FIRST_POINT + TAU * (float(i) + (0.5 if half else 0.0)) / float(count)
+		var out := Vector3(cos(angle), 0.0, sin(angle))
+		var stroke := StrokeData.new()
+		stroke.id = context.model.new_id()
+		stroke.tier_id = tier.id
+		stroke.tip_id = tip_id
+		stroke.technique_id = technique
+		stroke.radius = size
+		stroke.rng_seed = 77
+		stroke.color = colors[0]
+		if colors.size() > 1:
+			stroke.stripe = colors[1]
+		stroke.forward = Vector3(-sin(angle), 0.0, cos(angle))
+		stroke.add_sample(out * (tier.radius + out_by) + Vector3.UP * tier.height * at, out, 1.0)
+		_add(context, stroke)
+
+
+## Two tiers in the vintage (Lambeth) way: swags in layers, ruffles, garlands,
+## bows, shells and scrolls. Everything the piping shelf can do together.
+func _build_vintage_cake(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	context.commands.run(TierCommands.ResizeTier.new(model, model.tiers[0].id, 1.5, 1.3))
+	var upper := TierData.new()
+	upper.id = model.new_id()
+	upper.radius = 0.95
+	upper.height = 1.1
+	context.commands.run(TierCommands.AddTier.new(upper, 1))
+	var cream := Color(1.0, 0.97, 0.92)
+	var pink := Color(0.97, 0.76, 0.81)
+	var rose := Color(0.9, 0.52, 0.62)
+	context.commands.run(TierCommands.CoatTier.new(model, model.tiers[0].id, Color(0.98, 0.84, 0.86), true, 0.9, false))
+	context.commands.run(TierCommands.CoatTier.new(model, model.tiers[1].id, Color(0.98, 0.84, 0.86), true, 0.9, false))
+	var low: TierData = model.tiers[0]
+	var high: TierData = model.tiers[1]
+	var wide := PipingGuides.Route.new()
+	wide.course = PipingGuides.Course.SWAGS
+	wide.count = 10
+	wide.depth = 0.3
+	var small := PipingGuides.Route.new()
+	small.course = PipingGuides.Course.SWAGS
+	small.count = 8
+	small.depth = 0.3
+	# Bottom tier.
+	_pipe_ring(context, low, &"open_star", &"shell", 2, 0, [cream])
+	_pipe_ring(context, low, &"ruffle", &"ruffle", 0.08, 0.76, [cream], wide)
+	_pipe_ring(context, low, &"open_star", &"garland", 0.07, 0.82, [pink], wide)
+	_pipe_ring(context, low, &"writing", &"line", 0.03, 0.88, [cream], wide)
+	_pipe_ring(context, low, &"writing", &"line", 0.03, 0.5, [rose], wide)
+	_pipe_points(context, low, &"round", &"bow", 0.045, 0.83, 10, [rose], false, 0.07)
+	_pipe_points(context, low, &"open_star", &"fleur_de_lis", 0.05, 0.3, 10, [cream])
+	_pipe_ring(context, low, &"open_star", &"reverse_shell", 1, 2, [cream])
+	# Top tier.
+	_pipe_ring(context, high, &"open_star", &"shell", 1, 0, [cream])
+	_pipe_ring(context, high, &"petal", &"ruffle", 0.07, 0.74, [pink], small)
+	_pipe_ring(context, high, &"open_star", &"shell", 0.045, 0.84, [cream], small)
+	_pipe_points(context, high, &"open_star", &"rosette", 0.055, 0.84, 8, [cream, rose])
+	_pipe_points(context, high, &"round", &"heart", 0.05, 0.34, 8, [rose], true)
+	_pipe_ring(context, high, &"jumbo_star", &"swirl", 0.1, 2, [cream, pink])
+	for i in range(3):
+		var rose_stroke := StrokeData.new()
+		rose_stroke.id = model.new_id()
+		rose_stroke.tier_id = high.id
+		rose_stroke.tip_id = &"petal"
+		rose_stroke.technique_id = &"rose"
+		rose_stroke.radius = 0.12
+		rose_stroke.color = [rose, cream, pink][i]
+		rose_stroke.rng_seed = i + 5
+		var angle: float = TAU * float(i) / 3.0 + 0.4
+		rose_stroke.add_sample(Vector3(cos(angle) * 0.17, high.height + 0.12, sin(angle) * 0.17), Vector3(cos(angle) * 0.35, 1.0, sin(angle) * 0.35).normalized(), 1.0)
+		_add(context, rose_stroke)
+
+
 ## Every technique one tip can do (`--tip=open_star`), in rows on a big flat
 ## tier: a line of it, and a single click beside it.
 func _build_technique_sampler(context: EditorContext) -> void:
@@ -1802,6 +1932,36 @@ func _spatula_bench(context: EditorContext) -> void:
 
 ## Two cakes made with the spatula, and the tool at work (--part=1 or 2 for
 ## just one of the cakes).
+## The piping interface at work: a swag about to be piped, one half way, and a
+## little motif repeating round the cake.
+func _piping_ui_shots(context: EditorContext) -> void:
+	var folder: String = args.get("shots", "user://")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var tier: TierData = context.model.tiers[0]
+	context.set_tip(Content.tip(&"open_star"))
+	context.set_technique(Content.technique(&"garland"))
+	context.set_color(Color(0.96, 0.62, 0.7))
+	context.set_course(PipingGuides.Course.SWAGS)
+	await _wait_frames(40)
+	await _point_at(_front_of(context, tier, 0.72))
+	_save_shot(folder, "piping_1_swag_guide")
+	context.set_guide(PipingGuides.Mode.RING)
+	await _click(_front_of(context, tier, 0.72))
+	await get_tree().create_timer(0.5).timeout
+	_save_shot(folder, "piping_2_swags_half_way")
+	await get_tree().create_timer(2.0).timeout
+	context.set_course(PipingGuides.Course.STRAIGHT)
+	context.set_guide(PipingGuides.Mode.GUIDED)
+	context.set_repeat_around(true)
+	context.set_technique(Content.technique(&"bow"))
+	context.set_size_index(0)
+	await _point_at(_front_of(context, tier, 0.35))
+	_save_shot(folder, "piping_3_repeat_guide")
+	await _click(_front_of(context, tier, 0.35))
+	await _wait_frames(10)
+	_save_shot(folder, "piping_4_repeated")
+
+
 func _spatula_shots(context: EditorContext) -> void:
 	var tools: ToolController = main.get("tools")
 	var folder: String = args.get("shots", "user://")
@@ -2542,6 +2702,60 @@ func _input_test_e2(context: EditorContext) -> void:
 
 
 ## Techniques: choosing one, guided piping, a full ring from one click.
+## Swags, waves and repeats, with the bar above the shelf.
+func _input_test_swags(context: EditorContext, tier: TierData, to_window: Transform2D) -> void:
+	var model: CakeModel = context.model
+	var bar: RouteBar = (main.get("hud") as Hud).get_node("Root/RouteBar")
+	_expect(bar.is_visible_in_tree(), "the line bar is there while piping")
+	await _click(to_window * (bar.get("_courses") as Array)[1].get_global_rect().get_center())
+	_expect(context.route.course == PipingGuides.Course.SWAGS, "clicking swags picks them")
+	_send_key(KEY_EQUAL, false)
+	await _wait_frames(2)
+	_expect(context.route.count == 9, "= makes it nine (%d)" % context.route.count)
+	context.set_route_count(8)
+	context.set_guide(PipingGuides.Mode.RING)
+	var before: int = model.strokes.size()
+	await _click(_front_of(context, tier, 0.8))
+	for i in range(600):
+		await get_tree().process_frame
+		if model.strokes.size() > before:
+			break
+	_expect(model.strokes.size() == before + 1, "one click pipes all the swags")
+	if model.strokes.size() > before:
+		var low: float = INF
+		var high: float = -INF
+		for p in model.strokes[model.strokes.size() - 1].points:
+			low = minf(low, p.y)
+			high = maxf(high, p.y)
+		_expect(high - low > 0.08, "and they really hang (%.2f)" % (high - low))
+	_send_key(KEY_Z, true)
+	await _wait_frames(2)
+	context.set_guide(PipingGuides.Mode.GUIDED)
+	var path: Array[Vector2] = []
+	for i in range(20):
+		path.append(_front_of(context, tier, 0.7, -0.3 + float(i) * 0.03))
+	await _drag(path)
+	_expect(model.strokes.size() == before + 1, "a swag by hand is one stroke")
+	_send_key(KEY_Z, true)
+	context.set_course(PipingGuides.Course.STRAIGHT)
+	context.set_guide(PipingGuides.Mode.FREE)
+	_send_key(KEY_X, false)
+	await _wait_frames(2)
+	_expect(context.repeat_around, "X turns repeat on")
+	var undo_before: int = context.commands.undo_count()
+	path.clear()
+	for i in range(10):
+		path.append(_front_of(context, tier, 0.4 + float(i) * 0.02, -0.1 + float(i) * 0.02))
+	await _drag(path)
+	_expect(model.strokes.size() == before + 8, "a repeated stroke appears eight times (%d)" % (model.strokes.size() - before))
+	_expect(context.commands.undo_count() == undo_before + 1, "and is one step")
+	_send_key(KEY_Z, true)
+	await _wait_frames(2)
+	_expect(model.strokes.size() == before, "undo takes all eight off")
+	context.set_repeat_around(false)
+	context.set_guide(PipingGuides.Mode.RING)
+
+
 func _input_test_techniques(context: EditorContext) -> void:
 	var model: CakeModel = context.model
 	var tier: TierData = model.tiers[model.tiers.size() - 1]
@@ -2610,6 +2824,7 @@ func _input_test_techniques(context: EditorContext) -> void:
 	_send_key(KEY_Z, true)
 	await _wait_frames(4)
 	_expect(model.strokes.size() == before, "undo during a ring takes off just that ring")
+	await _input_test_swags(context, tier, to_window)
 	# Three colours in the bag.
 	context.set_bag_colors(3)
 	await _click(_front_of(context, tier, 0.45))

@@ -13,7 +13,7 @@ var normals := PackedVector2Array()
 var shade := PackedFloat32Array()
 ## Per-point sideways offset used by ruffled tips (zero for most tips).
 var wave := PackedVector2Array()
-## Fraction of the way around the loop, for texture coordinates.
+## Way around the loop for texture coordinates: 0 to 1 and back to 0.
 var around := PackedFloat32Array()
 ## A low-detail copy of the loop, used for collision shapes.
 var coarse := PackedVector2Array()
@@ -38,7 +38,8 @@ static func from_points(loop: PackedVector2Array, wave_offsets: PackedVector2Arr
 		var tangent: Vector2 = next - prev
 		var n := Vector2(tangent.y, -tangent.x)
 		shape.normals[j] = n.normalized() if n.length_squared() > 0.0 else Vector2.UP
-		shape.around[j] = float(j) / float(count)
+		# There and back again, so there is no seam where the loop closes.
+		shape.around[j] = 1.0 - absf(2.0 * float(j) / float(count) - 1.0)
 
 	# Concavity: how far a point sits inside the line between its neighbours.
 	var reach: int = maxi(count / 16, 1)

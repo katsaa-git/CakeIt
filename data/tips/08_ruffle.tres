@@ -6,12 +6,12 @@
 [sub_resource type="Resource" id="Profile_ruffle"]
 script = ExtResource("2_profile")
 tilt_degrees = 68.0
-length = 2.0
-thick_end = 0.32
+length = 2.5
+thick_end = 0.26
 thin_end = 0.06
 frill = 1.0
 sides = 44
-curl_degrees = 40.0
+curl_degrees = 55.0
 fold_shade = 0.8
 
 [resource]
@@ -30,10 +30,11 @@ click_length = 2.6
 ring_spacing = 0.17
 speed_thinning = 0.1
 dwell_growth = 0.3
-wave_amplitude = 0.55
-wave_length = 1.9
+wave_amplitude = 0.92
+wave_curl = 0.5
+wave_length = 2.5
 size_names = PackedStringArray("Small", "Medium", "Large")
 size_presets = PackedFloat32Array(0.045, 0.065, 0.09)
 min_size = 0.025
 max_size = 0.14
-wave_variety = 0.8
+wave_variety = 0.9

@@ -32,5 +32,5 @@ func side() -> Vector3:
 
 ## Vertex colours for `profile` in this stamp's colour (and stripe, if the
 ## bag is two-tone).
-func colors_for(profile: ProfileShape, groove_darkening: float = 0.22) -> PackedColorArray:
+func colors_for(profile: ProfileShape, groove_darkening: float = 0.3) -> PackedColorArray:
 	return TubeBuilder.bag_colors(profile, color, stripe, groove_darkening, stripe2)

@@ -64,6 +64,43 @@ and taking photos" (milestone 6).
 - Known limits: patterns and wide stamps are laid flat from the drag line, so
   a wide lattice on a very small tier stands off a little at its ends.
 
+### Swags, repeats and vintage piping (checkpoint A feedback)
+
+![A vintage cake](vintage_cake.jpg)
+
+**What the audit found**, worst first: nothing could hang in swags, so no
+vintage (Lambeth) cake; ruffles and petals looked like bars and tape; anything
+symmetrical had to be piped by hand again and again; star ridges were shallow
+and every shape identical, like plastic; no motifs. Already good: swirls,
+ropes, shells, scrolls, pearl borders, striped bags, full rings.
+
+- **The course of the line is a third choice**, beside tip and technique:
+  `PipingGuides.Route` (straight, swags, waves; how many; how deep), kept in
+  `EditorContext.route`, set in the bar above the shelf (`RouteBar`). It bends
+  the guide lines (`Line.drop`, `swing()`), for guided piping and full rings,
+  so it works with every tip and technique. What is saved is ordinary samples.
+- Swags always start at `FIRST_POINT`, so rows and tiers line up. A ring puts
+  the same number of shapes in every swag. `Line.pressure()` makes them thin
+  at the points and full in the middle. Away from the border lines a swag goes
+  through the pointer. Near a point the bag snaps onto it (bows, rosettes).
+  On a tier's top, swags scallop inward. The plate only has straight lines.
+- **Repeat** (X): a stroke piped by hand appears `route.count` times round the
+  cake while it is piped. `LiveStroke.repeat` shares the meshes; on release
+  each copy becomes a stroke of its own (`StrokeData.turned`), all in one
+  `AddStrokeCommand`, so one undo. The see-through copy of a single dot can
+  have its ridges turned differently after a reload.
+- **New techniques:** Garland, Cornelli Lace, Bow, Heart, Fleur-de-lis
+  (`MotifStamp`: a few `CurveStamp` strokes that always stand upright on a
+  side), Rose, Leaf Border. `PathPattern` has `crown` and `swells`.
+- **Look:** ruffle folds curl over (`wave_curl`) and shade themselves; deeper
+  star ridges and grooves; stamps vary a little in size (`varies()`); fine drag
+  marks and small tears along the frosting in `buttercream.gdshader`, from the
+  mesh's UV (which runs there and back round the tip, so it has no seam).
+  Older cakes load as before and take on the new look.
+- Keys: N line, X repeat, - and = how many.
+- Pictures: `--scenario=vintage`, `--scenario=piping_ui`; speed:
+  `--scenario=vintage_bench`.
+
 The sections below describe the older milestones A to F, all finished.
 
 **What E2 added** (details in the sections below):
@@ -194,6 +231,7 @@ photo mode, and a bundled cosy font (an outside asset: ask first).
 | 1, 2, 3 | Size presets of whatever is in hand: tip, decoration, spatula or dust brush |
 | Ctrl + wheel, or [ and ] | Fine-tune that size |
 | Tab / Shift + Tab | Next / previous tip |
+| N, X, - and = (piping) | Straight, swags or waves / repeat round the cake / fewer or more |
 | B, C, F, V, M, L, T | Tools: piping bag, frosting coat, spatula, decorations, arrange, lustre dust, tiers |
 | Turntable ring (bottom right) | Drag round to spin; click the middle for auto-spin |
 | H | Controls card |
@@ -665,6 +703,14 @@ vsync off, on mains power).
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
 
+### Vintage piping (December 2026): still to be measured
+
+The four game windows that were open used the whole graphics card, so frame
+times said nothing (the same old build gave 36 and 146 ms). What can be compared:
+the ring cake draws 1.92 million primitives (before 1.71), shadows included, in
+657 draw calls (before 610); the vintage cake draws 2.79 million. Its scripts
+take 0.3 ms per frame. Piping live costs 0.1 to 6 ms a step, lattice 4.6.
+
 ### Milestone 6 (December 2026)
 
 On battery (no clean mains run yet). Milestone 5 and 6 alternated:
@@ -901,9 +947,13 @@ a long stroke cost ~39 ms. What changed then:
   textured or smoothed; the blade passes under them.
 - A painted tier adds up to about 800 kB to a saved cake.
 - Putting down about 2,000 pieces at once pauses for half a second.
-- One screenshot, once, showed the wrong view with the cake missing. It did
-  not come back in 400 watched frames. Screenshots now print the camera
-  position; `--scenario=steady` looks for it.
+- (Solved) A picture with the cake missing: one very long frame made the
+  camera's spring fly apart. The camera and the buttons now take small steps.
+- With four other game windows open (video memory 5.8 of 6.1 GB) scripted runs
+  sometimes ended right after loading, without a message. Every part passed
+  when it was run again.
+- The input test as a whole takes minutes on a busy computer; run its parts.
+- Petal clicks are still plain little petals.
 - Start-up: the fade-in covers shader warm-up for the main materials; a
   material seen for the first time later can still hitch once.
 - Clicks with the petal and ruffle tips lean one way or the other depending
@@ -931,6 +981,10 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **Checkpoint A feedback: piping.** Swags, waves and repeats for every tip and
+  technique, seven new techniques, fabric-like ruffles, deeper ridges. The tag
+  `before-piping-overhaul` marks the version before.
 
 - **Checkpoint A feedback: the spatula and ambient occlusion.** Frosting from
   the spatula has real thickness, blending smears and folds in streaks and takes

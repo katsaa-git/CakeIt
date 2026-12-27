@@ -67,6 +67,18 @@ func duplicate_arrays() -> MeshArrays:
 	return copy
 
 
+## A copy turned about the upright axis (a tier's middle).
+func turned(turn: float) -> MeshArrays:
+	var spin := Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)
+	var copy := MeshArrays.new()
+	copy.verts = spin * verts
+	copy.normals = spin * normals
+	copy.colors = colors
+	copy.uvs = uvs
+	copy.indices = indices
+	return copy
+
+
 func to_surface_arrays() -> Array:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)

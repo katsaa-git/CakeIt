@@ -14,6 +14,8 @@ uniform float sss : hint_range(0.0, 1.0) = 0.26;
 uniform float sheen : hint_range(0.0, 1.0) = 0.0;
 // Tiny surface ripples.
 uniform float bump_strength : hint_range(0.0, 4.0) = 1.0;
+// How clearly the marks of the tip show along the frosting.
+uniform float drag_amount : hint_range(0.0, 2.0) = 1.0;
 // Multiplies the final colour.
 uniform vec4 tint : source_color = vec4(1.0);
 
@@ -46,10 +48,35 @@ void fragment() {
 	vec4 fine = frost_noise(obj_pos * FINE + 3.7) * frost_visible(FINE, pixel);
 	vec4 bubble = frost_bubbles(obj_pos, 13.0, 0.22, 0.007) * frost_visible(60.0, pixel);
 	vec3 slope = (soft.yzw * SOFT * 0.0013 + fine.yzw * FINE * 0.00034) * bump_strength + bubble.xyz * 0.5;
+	// Drag marks: fine lines the tip leaves along the frosting, and here and
+	// there a ridge that tore a little on its way out.
+	vec3 across_x = dFdx(VERTEX);
+	vec3 across_y = dFdy(VERTEX);
+	vec2 along_x = dFdx(UV);
+	vec2 along_y = dFdy(UV);
+	const vec2 DRAG = vec2(0.7, 17.0);
+	const vec2 TEAR = vec2(3.4, 9.0);
+	float drag_size = max(length(vec2(along_x.y, along_y.y)) * DRAG.y, length(vec2(along_x.x, along_y.x)) * TEAR.x);
+	float drag_seen = drag_amount * (1.0 - smoothstep(0.16, 0.5, drag_size));
+	vec4 drag = vec4(0.0);
+	vec4 tear = vec4(0.0);
+	// (From further away they are too small to see, and cost nothing.)
+	if (drag_seen > 0.0) {
+		drag = frost_noise(vec3(UV * DRAG, 2.3));
+		tear = frost_noise(vec3(UV * TEAR, 7.9));
+	}
+	float torn = smoothstep(0.32, 0.75, tear.x);
+	vec2 drag_slope = (drag.yz * DRAG * 0.00075 + tear.yz * TEAR * 0.0016 * torn) * drag_seen;
+	vec3 facing = cross(across_x, across_y);
+	float area = dot(facing, facing);
+	if (area > 1e-16) {
+		vec3 lean = (cross(across_y, facing) * dot(drag_slope, along_x) + cross(facing, across_x) * dot(drag_slope, along_y)) / area;
+		NORMAL = normalize(NORMAL - lean * min(1.0, 0.45 / max(length(lean), 1e-5)));
+	}
 	slope = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * slope;
 	NORMAL = normalize(NORMAL - (slope - NORMAL * dot(slope, NORMAL)));
 
-	vec3 albedo = base * (1.0 + 0.025 * soft.x);
+	vec3 albedo = base * (1.0 + 0.025 * soft.x + drag_seen * (0.02 * drag.x - 0.05 * torn));
 	albedo = mix(albedo, albedo * albedo * 0.35 + albedo * 0.6, bubble.w * 0.35);
 	float rough = roughness + 0.05 * fine.x;
 	float metal = 0.0;

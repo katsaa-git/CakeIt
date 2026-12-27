@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="TechniqueDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/technique_definition.gd" id="1_technique"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/motif_stamp.gd" id="2_shape"]
+[ext_resource type="Script" path="res://scripts/piping/stamps/curve_stamp.gd" id="3_curve"]
+
+[sub_resource type="Resource" id="Stroke0"]
+script = ExtResource("3_curve")
+path = PackedVector3Array(0.1, -0.1, 0.55, 0.6, -1.1, 0.5, 0.85, -2.2, 0.45, 1.5, -3.3, 0.42)
+thickness = PackedFloat32Array(0.5, 0.62, 0.66, 0.3)
+twist = 0.4
+detail = 5
+
+[sub_resource type="Resource" id="Stroke1"]
+script = ExtResource("3_curve")
+path = PackedVector3Array(-0.1, -0.1, 0.55, -0.6, -1.1, 0.5, -0.85, -2.2, 0.45, -1.5, -3.3, 0.42)
+thickness = PackedFloat32Array(0.5, 0.62, 0.66, 0.3)
+twist = -0.4
+detail = 5
+
+[sub_resource type="Resource" id="Stroke2"]
+script = ExtResource("3_curve")
+path = PackedVector3Array(0.1, 0.1, 0.6, 1, 1.15, 0.62, 2.3, 1.55, 0.62, 3.05, 0.55, 0.6, 2.4, -0.5, 0.6, 1.05, -0.35, 0.66, 0.1, -0.05, 0.8)
+thickness = PackedFloat32Array(0.4, 0.58, 0.68, 0.7, 0.64, 0.54, 0.4)
+twist = 0
+detail = 5
+
+[sub_resource type="Resource" id="Stroke3"]
+script = ExtResource("3_curve")
+path = PackedVector3Array(-0.1, 0.1, 0.6, -1, 1.15, 0.62, -2.3, 1.55, 0.62, -3.05, 0.55, 0.6, -2.4, -0.5, 0.6, -1.05, -0.35, 0.66, -0.1, -0.05, 0.8)
+thickness = PackedFloat32Array(0.4, 0.58, 0.68, 0.7, 0.64, 0.54, 0.4)
+twist = -0
+detail = 5
+
+[sub_resource type="Resource" id="Stroke4"]
+script = ExtResource("3_curve")
+path = PackedVector3Array(0, 0.38, 0.75, 0, 0, 1, 0, -0.38, 0.75)
+thickness = PackedFloat32Array(0.6, 0.72, 0.45)
+twist = 0
+detail = 5
+
+[sub_resource type="Resource" id="Shape"]
+script = ExtResource("2_shape")
+strokes = Array[ExtResource("3_curve")]([SubResource("Stroke0"), SubResource("Stroke1"), SubResource("Stroke2"), SubResource("Stroke3"), SubResource("Stroke4")])
+
+[resource]
+script = ExtResource("1_technique")
+id = &"bow"
+display_name = "Bow"
+description = "A ribbon bow with two loops and two tails. It hides the joins between swags beautifully."
+sort_order = 51
+tags = PackedStringArray("motif", "bow", "elegant")
+families = PackedStringArray("round", "star")
+stamp = SubResource("Shape")
+stamp_spacing = 8
+overrides = {
+"dwell_growth": 0.3
+}
