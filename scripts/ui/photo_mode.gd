@@ -141,6 +141,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			close()
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			shoot()
+		KEY_G:
+			_frame.show_thirds = not _frame.show_thirds
+			_frame.queue_redraw()
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -194,7 +197,7 @@ func _build_bar() -> void:
 	_blur.tooltip_text = "How soft everything behind the cake is"
 	_blur.value_changed.connect(func(value: float) -> void: context.camera.dof.dof_blur_amount = value)
 	blur_box.add_child(_blur)
-	_shutter = IconButton.make(&"photo", "Take the picture  (Space)", "", "", 76.0)
+	_shutter = IconButton.make(&"photo", "Take the picture  (Space)  ·  G shows guide lines", "", "", 76.0)
 	_shutter.name = "Shutter"
 	_shutter.set_meta("silent", true)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:

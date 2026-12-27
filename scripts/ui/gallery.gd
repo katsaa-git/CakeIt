@@ -123,6 +123,7 @@ func close() -> void:
 
 func show_tab(index: int) -> void:
 	_showing = index
+	_tabs[index].button_pressed = true
 	(find_child("OpenFolder", true, false) as Control).visible = index == 1
 	if index == 0:
 		_fill_cakes()
@@ -151,9 +152,17 @@ func _fill_cakes() -> void:
 	var cakes: Array[CakeFile] = await store.list_soon()
 	if now != _round:
 		return
+	# A few cards a frame, so a full shelf opens as smoothly as an empty one.
+	var began: int = Time.get_ticks_usec()
 	for i in range(cakes.size()):
-		_grid.add_child(_cake_card(cakes[i]))
-		_arrive(_grid.get_child(-1), i)
+		var card: GalleryCard = _cake_card(cakes[i])
+		_grid.add_child(card)
+		_arrive(card, 0)
+		if Time.get_ticks_usec() - began > 5000:
+			await get_tree().process_frame
+			if now != _round:
+				return
+			began = Time.get_ticks_usec()
 
 
 func _cake_card(file: CakeFile) -> GalleryCard:
@@ -209,6 +218,7 @@ func _fill_photos() -> void:
 			continue
 		var card := GalleryCard.new()
 		card.setup_picture(box[0], when(FileAccess.get_modified_time(path)), false)
+		card.show_whole()
 		card.chosen.connect(func() -> void: OS.shell_open(path))
 		card.tooltip_text = "Open this photo"
 		_grid.add_child(card)

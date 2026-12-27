@@ -98,6 +98,11 @@ func _run() -> void:
 			await _keeping_shots(context)
 			get_tree().quit()
 			return
+		"keep_bench":
+			await _wait_for_cake(context)
+			await _keep_bench(context)
+			get_tree().quit()
+			return
 		"spatula_bench":
 			await _wait_for_cake(context)
 			await _spatula_bench(context)
@@ -1402,8 +1407,17 @@ func _keeping_shots(context: EditorContext) -> void:
 		await main.call("open_gallery")
 		await _wait_frames(70)
 		_save_shot(folder, "keep_1_gallery")
+		var bin: Button = hud.gallery.find_children("Bin", "", true, false)[0]
+		bin.pressed.emit()
+		await _wait_frames(30)
+		_save_shot(folder, "keep_1b_ask")
+		(hud.get_node("Root").find_child("No", true, false) as Button).pressed.emit()
 		hud.gallery.close()
 		await _wait_frames(30)
+		hud.toggle_help()
+		await _wait_frames(30)
+		_save_shot(folder, "keep_2b_help")
+		hud.toggle_help()
 		hud.toggle_settings()
 		await _wait_frames(40)
 		_save_shot(folder, "keep_2_settings")
@@ -1436,6 +1450,10 @@ func _keeping_shots(context: EditorContext) -> void:
 		photo.close()
 		await _wait_frames(30)
 		_save_shot(folder, "keep_6_after")
+		await main.call("open_gallery")
+		hud.gallery.show_tab(1)
+		await _wait_frames(60)
+		_save_shot(folder, "keep_7_photos")
 
 
 ## The interface with the size and window it was started with
@@ -1580,6 +1598,78 @@ func _input_test_keeping(context: EditorContext) -> void:
 	_expect(not photo.is_open() and hud.get_node("Root").visible and tools.is_enabled(), "Esc goes back to decorating")
 	_expect(is_equal_approx(context.camera.yaw_goal, yaw), "with the same view as before")
 	store.start_new()
+
+
+## What keeping cakes costs with a very full cake: the pause of an autosave,
+## putting it back on the stand, its picture, the gallery and a photo.
+func _keep_bench(context: EditorContext) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var store: CakeStore = main.get("store")
+	var hud: Hud = main.get("hud")
+	var photo: PhotoMode = main.get("photo_mode")
+	_empty_folder(store.folder)
+	_empty_folder(photo.folder)
+	build_spatula_cake(context)
+	_build_heavy(context)
+	context.view.flush()
+	await _wait_frames(120)
+	print("KEEP cake: %d strokes, %d decorations" % [context.model.strokes.size(), context.model.decorations.size()])
+	var plain: float = await _worst_frame(60)
+	var pauses: PackedStringArray = []
+	var frames: PackedStringArray = []
+	for i in range(5):
+		store.touch()
+		var start: int = Time.get_ticks_usec()
+		store.save_soon()
+		pauses.append("%.1f" % ((Time.get_ticks_usec() - start) / 1000.0))
+		var worst_after: float = await _worst_frame(10)
+		# The next save only ever starts when this one is written.
+		while store._job >= 0 and not WorkerThreadPool.is_task_completed(store._job):
+			worst_after = maxf(worst_after, await _worst_frame(5))
+		frames.append("%.1f" % worst_after)
+	print("KEEP autosave: main thread %s ms, worst frame after it %s ms (without saving %.1f)" % [" ".join(pauses), " ".join(frames), plain])
+	var id: String = store.current.id
+	print("KEEP file: %d kB" % (FileAccess.get_file_as_bytes(store.path_of(id)).size() / 1024))
+	for i in range(3):
+		var start: int = Time.get_ticks_usec()
+		await (main.get("cake_camera") as CakeCamera).take_card()
+		print("KEEP picture for the card: %.1f ms" % ((Time.get_ticks_usec() - start) / 1000.0))
+	for i in range(11):
+		store.duplicate_cake(id)
+	var began: int = Time.get_ticks_usec()
+	hud.gallery.open()
+	print("KEEP gallery, the click itself: %.1f ms" % ((Time.get_ticks_usec() - began) / 1000.0))
+	var worst: float = 0.0
+	var last: int = began
+	var grid: Node = hud.gallery.find_child("Grid", true, false)
+	while grid.get_child_count() < 13 and Time.get_ticks_usec() - began < 10000000:
+		await get_tree().process_frame
+		worst = maxf(worst, (Time.get_ticks_usec() - last) / 1000.0)
+		last = Time.get_ticks_usec()
+	print("KEEP gallery with 12 cakes: all there after %.0f ms, worst frame %.1f ms" % [(Time.get_ticks_usec() - began) / 1000.0, maxf(worst, await _worst_frame(20))])
+	hud.gallery.close()
+	store.start_new()
+	await _wait_frames(30)
+	began = Time.get_ticks_usec()
+	await main.call("open_cake", id)
+	print("KEEP opening this cake, curtain and all: %.0f ms" % ((Time.get_ticks_usec() - began) / 1000.0))
+	photo.open()
+	await _wait_frames(30)
+	for i in range(3):
+		began = Time.get_ticks_usec()
+		await photo.compose()
+		print("KEEP photo 3840x2160: %.0f ms" % ((Time.get_ticks_usec() - began) / 1000.0))
+
+
+func _worst_frame(count: int) -> float:
+	var worst: float = 0.0
+	var last: int = Time.get_ticks_usec()
+	for i in range(count):
+		await get_tree().process_frame
+		var now: int = Time.get_ticks_usec()
+		worst = maxf(worst, (now - last) / 1000.0)
+		last = now
+	return worst
 
 
 ## Until the gallery shows every saved cake (a worker reads them), 10 s at most.

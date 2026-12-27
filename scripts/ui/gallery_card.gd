@@ -72,6 +72,12 @@ func add_action(icon: StringName, hint: String, action: Callable) -> void:
 	_actions.add_child(button)
 
 
+## Photos are shown whole, frame and all.
+func show_whole() -> void:
+	for picture in find_children("*", "TextureRect", true, false):
+		(picture as TextureRect).stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+
+
 func _picture_button(image: Image) -> void:
 	var clip := Panel.new()
 	clip.custom_minimum_size = Gallery.CARD
