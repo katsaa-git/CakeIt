@@ -234,6 +234,7 @@ func attach(main: Node) -> void:
 	var spatula := tools.tools.get(&"spatula") as SpatulaTool
 	if spatula != null:
 		spatula.smoothing.connect(func(_p: Vector3, speed: float) -> void: hold_loop(&"scrape", clampf(speed * 0.5, 0.15, 0.6), 0.9 + clampf(speed * 0.1, 0.0, 0.2), 5.0))
+		spatula.dabbed.connect(func(_p: Vector3, _c: Color) -> void: play(&"squish", -6.0, 1.1))
 		spatula.fully_smooth.connect(func(_p: Vector3) -> void: play(&"chime", -6.0, 1.0, 0.0))
 	var dust := tools.tools.get(&"dust") as DustTool
 	if dust != null:

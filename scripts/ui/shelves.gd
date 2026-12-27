@@ -309,11 +309,137 @@ class CoatShelf extends HBoxContainer:
 		add_child(Shelves.hint("Pick a colour, then click a tier to coat it."))
 
 
-## Spatula: just a friendly explanation.
+## Spatula: what it does, how big and how strong, and the patterns.
 class SpatulaShelf extends HBoxContainer:
-	func setup(_context: EditorContext) -> void:
+	const MODE_HINTS: Array[String] = ["Lay flat dabs and strokes of colour", "Drag and rub colours together", "Comb ridges, waves or swirls into the frosting", "Scrape it smooth again"]
+	const HINTS: Array[String] = [
+		"Click for a petal, drag for a\nstroke. Colours are on the right.",
+		"Rub where two colours meet.\nSpin the cake for an even ombre.",
+		"Brush the pattern on, or hold\nstill and spin the cake (A / D).",
+		"Hold still and spin the cake.\nKeep going for a silky coat."]
+	const STRENGTH_NAMES: Array[String] = ["Thickness", "Strength", "Depth", ""]
+
+	var context: EditorContext
+	var _modes: Array[IconButton] = []
+	var _patterns: Dictionary = {}
+	var _pattern_box: Control
+	var _sizes: Array[Button] = []
+	var _size: HSlider
+	var _size_label: Label
+	var _strength_box: Control
+	var _strength_title: Label
+	var _strength: HSlider
+	var _strength_label: Label
+	var _hint: Label
+	var _updating: bool = false
+
+	func setup(new_context: EditorContext) -> void:
+		context = new_context
 		add_theme_constant_override("separation", 14)
-		add_child(Shelves.hint("Hold the scraper against a tier and let the cake spin under it\n(A / D, the turntable ring, or drag along the side) to smooth the coat."))
+		var mode_row := HBoxContainer.new()
+		mode_row.add_theme_constant_override("separation", 4)
+		mode_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		add_child(mode_row)
+		var modes := ButtonGroup.new()
+		var icons: Array[StringName] = [&"knife", &"blend", &"comb", &"spatula"]
+		for i in range(icons.size()):
+			var button := IconButton.make(icons[i], MODE_HINTS[i] + "  (Q for the next)", "", SpatulaTool.MODE_NAMES[i], 66.0)
+			button.toggle_mode = true
+			button.button_group = modes
+			button.pressed.connect(func() -> void: context.set_spatula_mode(i))
+			mode_row.add_child(button)
+			_modes.append(button)
+		_pattern_box = HBoxContainer.new()
+		_pattern_box.add_theme_constant_override("separation", 14)
+		add_child(_pattern_box)
+		_pattern_box.add_child(Shelves.divider())
+		var pattern_row := HBoxContainer.new()
+		pattern_row.add_theme_constant_override("separation", 4)
+		pattern_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		_pattern_box.add_child(pattern_row)
+		var patterns := ButtonGroup.new()
+		for texture in Content.textures():
+			var button := IconButton.make(StringName("texture_%s" % texture.id), texture.hint, "", texture.display_name, 66.0)
+			button.toggle_mode = true
+			button.button_group = patterns
+			button.pressed.connect(func() -> void: context.set_spatula_texture(texture.id))
+			pattern_row.add_child(button)
+			_patterns[texture.id] = button
+		add_child(Shelves.divider())
+		var size_box := Shelves.section("Size")
+		size_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		add_child(size_box)
+		var size_row := HBoxContainer.new()
+		size_row.add_theme_constant_override("separation", 4)
+		size_box.add_child(size_row)
+		var sizes := ButtonGroup.new()
+		sizes.allow_unpress = true
+		for i in range(3):
+			var button := Shelves.pill(["Small", "Medium", "Large"][i], "Size %d  (%d)" % [i + 1, i + 1], sizes)
+			button.pressed.connect(func() -> void: context.set_spatula_size(SpatulaTool.PRESETS[context.spatula_mode][i]))
+			size_row.add_child(button)
+			_sizes.append(button)
+		var size_line: Array = _slider_line(size_box, SpatulaTool.MIN_RADIUS, SpatulaTool.MAX_RADIUS, "Fine-tune the size  ( [ and ], or Ctrl + wheel )")
+		_size = size_line[0]
+		_size_label = size_line[1]
+		_size.value_changed.connect(func(value: float) -> void:
+			if not _updating:
+				context.set_spatula_size(value))
+		_strength_box = VBoxContainer.new()
+		(_strength_box as VBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+		_strength_box.add_theme_constant_override("separation", 10)
+		add_child(_strength_box)
+		_strength_title = UiTheme.caption("")
+		_strength_box.add_child(_strength_title)
+		var strength_line: Array = _slider_line(_strength_box, 0.0, 1.0, "More or less  ( , and . or Shift + wheel )")
+		_strength = strength_line[0]
+		_strength_label = strength_line[1]
+		_strength.value_changed.connect(func(value: float) -> void:
+			if not _updating:
+				context.set_spatula_strength(value))
+		add_child(Shelves.divider())
+		_hint = Shelves.hint("")
+		_hint.custom_minimum_size.x = 216.0
+		add_child(_hint)
+		context.spatula_changed.connect(_refresh)
+		_refresh()
+
+	func _slider_line(box: Control, low: float, high: float, tip_text: String) -> Array:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		var slider := HSlider.new()
+		slider.min_value = low
+		slider.max_value = high
+		slider.step = 0.001
+		slider.custom_minimum_size = Vector2(128.0, 24.0)
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.focus_mode = Control.FOCUS_NONE
+		slider.tooltip_text = tip_text
+		row.add_child(slider)
+		var label := UiTheme.caption("")
+		label.custom_minimum_size.x = 54.0
+		row.add_child(label)
+		return [slider, label]
+
+	func _refresh() -> void:
+		var mode: int = context.spatula_mode
+		_updating = true
+		_modes[mode].button_pressed = true
+		_pattern_box.visible = mode == SpatulaTool.Mode.TEXTURE
+		if _patterns.has(context.spatula_texture):
+			(_patterns[context.spatula_texture] as Button).button_pressed = true
+		var radius: float = context.spatula_sizes[mode]
+		for i in range(3):
+			_sizes[i].button_pressed = absf(radius - SpatulaTool.PRESETS[mode][i]) < 0.002
+		_size.value = radius
+		_size_label.text = "%.1f cm" % (radius * 20.0)
+		_strength_box.visible = mode != SpatulaTool.Mode.SMOOTH
+		_strength_title.text = STRENGTH_NAMES[mode]
+		_strength.value = context.spatula_strengths[mode]
+		_strength_label.text = "%d%%" % roundi(context.spatula_strengths[mode] * 100.0)
+		_hint.text = HINTS[mode]
+		_updating = false
 
 
 ## Lustre dust: brush size, how rich the shimmer gets, and brushing it off.

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cjttho0yjscv2"
+path="res://.godot/imported/frost_paint.glsl-ad1ecb5a6fbde21b683e08796d5bdfae.res"
+
+[deps]
+
+source_file="res://art/compute/frost_paint.glsl"
+dest_files=["res://.godot/imported/frost_paint.glsl-ad1ecb5a6fbde21b683e08796d5bdfae.res"]
+
+[params]
+

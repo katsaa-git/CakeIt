@@ -97,6 +97,10 @@ func _ready() -> void:
 	print("CakeGame decorating scene ready")
 
 
+func _exit_tree() -> void:
+	PaintCanvas.shut_down()
+
+
 func add_tier() -> void:
 	(tools.tools[&"tiers"] as TierTool).add_tier()
 

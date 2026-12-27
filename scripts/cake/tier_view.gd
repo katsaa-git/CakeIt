@@ -27,6 +27,11 @@ var _shape_tween: Tween
 var _highlight: float = 0.0
 var _highlight_goal: float = 0.0
 var _dust_base: float = 0.0
+## The spatula's work on the graphics card (made on first use), whose data it
+## shows, and whether it shows anything.
+var _canvas: PaintCanvas
+var _canvas_source: FrostPaint
+var _paint_shown: bool = false
 
 
 func setup(id: int, collision_root: Node3D, board: bool = false, board_radius: float = 2.0) -> void:
@@ -98,6 +103,66 @@ func apply_shimmer(tier: TierData, rect: Rect2i = Rect2i()) -> void:
 		materials.set_dust(tier.shimmer, rect)
 
 
+## This tier's canvas for the spatula, showing its paint as it is now. Null
+## without a graphics card.
+func canvas_for(tier: TierData) -> PaintCanvas:
+	if material == null or not PaintCanvas.available():
+		return null
+	if _canvas == null:
+		_canvas = PaintCanvas.new()
+		var names: Array[StringName] = [&"paint_color_side", &"paint_color_top", &"paint_surface_side", &"paint_surface_top"]
+		for i in range(names.size()):
+			material.set_shader_parameter(names[i], _canvas.textures[i])
+	_canvas.shape = Vector3(tier.radius, tier.height, TierShape.get_shape(tier.shape_id).edge_radius(tier))
+	return _canvas
+
+
+## Call before painting live: ends a coat still spreading, and shows the canvas.
+func begin_painting(tier: TierData) -> PaintCanvas:
+	if _coat_tween != null:
+		apply_coat(tier, false)
+	var canvas: PaintCanvas = canvas_for(tier)
+	if canvas != null:
+		_show_paint(true, true)
+	return canvas
+
+
+## Shows changed pieces of the tier's paint.
+func apply_paint(tier: TierData, patches: Array[FrostPaint.Patch]) -> void:
+	var canvas: PaintCanvas = canvas_for(tier)
+	if canvas == null:
+		return
+	if _canvas_source != null and _canvas_source != tier.paint:
+		_sync_paint(tier)
+		return
+	_canvas_source = tier.paint
+	canvas.write(patches)
+	_show_paint(true, true)
+
+
+## Makes the canvas match the tier's data, if it does not already.
+func _sync_paint(tier: TierData) -> void:
+	if tier.paint == null:
+		if _canvas != null and _canvas_source != null:
+			_canvas.clear()
+		_canvas_source = null
+		_show_paint(false, false)
+		return
+	var canvas: PaintCanvas = canvas_for(tier)
+	if canvas == null:
+		return
+	if _canvas_source != tier.paint:
+		canvas.write(tier.paint.all_patches())
+		_canvas_source = tier.paint
+	_show_paint(true, true)
+
+
+## `under` is for the coat that is there, `over` for the one spreading.
+func _show_paint(under: bool, over: bool) -> void:
+	_paint_shown = over
+	material.set_shader_parameter("paint_shown", Vector2(1.0 if under else 0.0, 1.0 if over else 0.0))
+
+
 func _rebuild_shape(tier: TierData) -> void:
 	var shape: TierShape = TierShape.get_shape(tier.shape_id)
 	mesh_instance.mesh = shape.build_mesh(tier)
@@ -136,9 +201,20 @@ func apply_coat(tier: TierData, animate: bool) -> void:
 		material.set_shader_parameter("smoothness", tier.smoothness)
 		material.set_shader_parameter("coat_shine", tier.coat_shine)
 		material.set_shader_parameter("sweep", 0.0)
+		var was_painted: bool = _paint_shown
+		if tier.paint != null:
+			_sync_paint(tier)
+			_show_paint(was_painted, true)
+		else:
+			# The old work stays until the new coat has covered it.
+			_show_paint(was_painted, false)
 		_coat_tween = create_tween()
 		_coat_tween.tween_method(func(v: float) -> void: material.set_shader_parameter("sweep", v), 0.0, 1.0, COAT_SWEEP_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_coat_tween.tween_callback(func() -> void:
+			_coat_tween = null
+			_sync_paint(tier))
 	else:
+		_sync_paint(tier)
 		material.set_shader_parameter("coat_color", tier.coat_color)
 		material.set_shader_parameter("prev_color", tier.coat_color)
 		material.set_shader_parameter("coated", coated_value)

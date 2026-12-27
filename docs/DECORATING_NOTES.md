@@ -17,8 +17,8 @@ branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.e
 | 2 | Look pass and model overhaul | Done |
 | 3 | Tips and techniques as separate choices | Done |
 | 4 | First decorations: pick up, move, rotate, scale | Done |
-| 5 | Spatula in three stages | **Next.** Only smoothing exists |
-| 6 | Sound, animation, interface polish, photo mode, save/load | Sound done; the rest partly or not started. Then **checkpoint A: stop** |
+| 5 | Spatula in three stages | Done, but **speed not measured or tuned yet** (the user asked to leave that for later) |
+| 6 | Sound, animation, interface polish, photo mode, save/load | **Next.** Sound done; the rest partly or not started. Then **checkpoint A: stop** |
 | 7 | Demo slice | Then **checkpoint B: stop** |
 | 8 | Full town, Steam, release | |
 
@@ -33,7 +33,7 @@ the brighter light is the default.
 **System verdicts:** keep the cake model, undo, camera, turntable,
 interface and decoration system. Piping is refactored (milestone 3) and the
 look is done (milestone 2). Still to build: save/load (only `to_dict` /
-`from_dict` exist), photo mode, gallery, spatula stages.
+`from_dict` exist), photo mode, gallery.
 
 ## Tips and techniques (milestone 3)
 
@@ -182,6 +182,9 @@ autosave. Every data class already has `to_dict` / `from_dict`.
 | Arrange: drag | Slide the chosen pieces over the top, sides, tiers and plate |
 | Arrange: the two knobs on the ring | Turn and resize |
 | , and . or Shift + wheel | Turn the decoration (placing or arranging) |
+| Spatula: click / drag / hold still while the cake spins | One dab (Dabs) / a stroke / an even band all the way round |
+| Spatula: Q | Next mode: Dabs, Blend, Texture, Smooth |
+| Spatula: , and . or Shift + wheel | Thickness, strength or depth |
 | Arrange: Ctrl + D, Delete, Esc | Copy, remove, let go (Esc during a drag puts it back) |
 | Lustre dust: hold and brush | Dust shimmer where you brush; the longer, the richer |
 | Right-drag | Orbit the camera |
@@ -191,10 +194,10 @@ autosave. Every data class already has `to_dict` / `from_dict`.
 | Drag the stand's rim, or Space + left-drag | Spin the turntable (flick it to let it coast) |
 | A / D (hold) | Spin the turntable smoothly |
 | R | Auto-spin on / off |
-| 1, 2, 3 | Size presets of whatever is in hand: tip, decoration or dust brush |
+| 1, 2, 3 | Size presets of whatever is in hand: tip, decoration, spatula or dust brush |
 | Ctrl + wheel, or [ and ] | Fine-tune that size |
 | Tab / Shift + Tab | Next / previous tip |
-| B, C, F, V, M, L, T | Tools: piping bag, frosting coat, smoothing scraper, decorations, arrange, lustre dust, tiers |
+| B, C, F, V, M, L, T | Tools: piping bag, frosting coat, spatula, decorations, arrange, lustre dust, tiers |
 | Turntable ring (bottom right) | Drag round to spin; click the middle for auto-spin |
 | H | Controls card |
 | Speaker button (top right) | Volume, effects and seaside sliders |
@@ -244,9 +247,9 @@ Everything is created from code; there are no hand-made models.
 - **Frosting coat (C)**: pick a colour (and "Smooth buttercream" or
   "Semi-naked"), then click a tier. The new coat spreads from the top centre
   down the sides. A metallic colour gives a painted gold (silver...) coat.
-- **Smoothing scraper (F)**: hold it against a coated tier and let the cake
-  spin under it (A / D or the ring), or drag along the side. Spatula marks fade
-  to a glass-smooth finish; one undo step per press.
+- **Spatula (F)**: works the frosting already on the cake, in four modes:
+  Dabs, Blend, Texture and Smooth (see "The spatula"). One undo step per
+  press.
 - **Decorations (V)**: pick a tab and an item on the shelf, then click,
   drag or hold on the cake (see "The decorations" below). Colours come from
   the palette (a metallic swatch makes them shine; a Mix gives each piece
@@ -440,6 +443,40 @@ grabs one by accident.
 - `PieceHandles` is the ring, knobs and small bar on the cake. The size knob
   moves to the top left when the shelf would cover it.
 
+## The spatula (milestone 5)
+
+![An ombre, knife petals and combed ridges](spatula.jpg)
+
+- **Dabs**: a click leaves an oval petal, a drag a stroke with a raised lip.
+  Any colour or metallic. Works on semi-naked tiers too.
+- **Blend**: drags and rubs together what is there. Ombre: lay bands of
+  colour, then hold still between two of them while the cake spins.
+- **Texture**: ridges, waves, swirl, or free hand (the comb follows the
+  path). The first three are fixed to the tier, so separate strokes line up.
+- **Smooth**: flattens what is under the blade, and the whole coat gets
+  silkier with every turn (as the old scraper did).
+- A **new coat covers** the spatula's work on that tier; undo uncovers it.
+
+How it works:
+
+- Each tier can have two pictures of its surface: the side (2048 x 256) and
+  the top (512 x 512), each a colour layer and a height layer. `FrostPaint`
+  is the saved copy, `PaintCanvas` the one on the graphics card. Tiers never
+  touched by the spatula have neither.
+- `art/compute/frost_paint.glsl` paints: every pixel knows its point on the
+  cake, so strokes cross the edge without a seam. `tier_frosting.gdshader`
+  lights the height layer; the cake's shape itself does not change.
+- `SpatulaTool` turns the hand's path into short steps. On release the
+  touched rectangles are read back and become one `PaintFrostingCommand`
+  (before and after, squeezed). Heights are stored in 12 bits, which
+  survive a round trip exactly.
+- Without a graphics card (headless tests) saving, undo and coats still
+  work; only painting does not.
+- **New texture:** copy a file in `data/textures/`, change `id`,
+  `display_name`, `spacing`, `height` and `turns`, and add an icon
+  `texture_<id>` in `UiIcons`. A new kind of pattern needs a branch in
+  `texture_height` in the paint program.
+
 ## Adding a new decoration
 
 1. Copy a file in `data/decorations/` and change `id`, `display_name`,
@@ -559,6 +596,7 @@ grabs one by accident.
 - Every decoration on a two-tier cake: `... --path . -- --scenario=decorations --shots=C:/some/folder --angles=front,close,high`
 - Arrange tool pictures: `... --path . -- --scenario=arrange --shots=C:/some/folder` (the folder must exist)
 - Arrange tool cost with 2,400 pieces: `... --path . -- --scenario=arrange_bench`
+- Spatula cakes and the tool at work: `... --path . -- --scenario=spatula --shots=C:/some/folder` (`--part=1` ombre and petals, `--part=2` textures and help card)
 - Broken frames: `... --path . -- --scenario=steady --shots=C:/some/folder` watches a still picture and saves any frame that jumps
 - Decorated cake benchmark: `... --path . -- --scenario=deco_bench`
 - One tab of decorations up close: `... --path . -- --scenario=gallery --tab=fruit --shots=C:/some/folder --angles=overhead,front`
@@ -583,6 +621,13 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### Spatula (milestone 5): not measured yet
+
+Still to do, together with the clean run of everything on mains power:
+painting with a large blade, the pause when letting go (reading the pictures
+back), the coat shader's cost on a painted cake, and memory after many
+strokes (each undo step keeps the area it touched).
 
 ### Arranging (milestone 4, December 2026)
 
@@ -771,6 +816,10 @@ a long stroke cost ~39 ms. What changed then:
   borders) and only wrap round tiers, not the stand.
 - Decorations are not pickable (you cannot pipe on top of a fondant heart;
   the piping lands on the cake underneath).
+- Spatula work is lit, not modelled: the cake's outline stays perfectly round.
+- Piping and decorations keep their place when the frosting under them is
+  textured or smoothed; the blade passes under them.
+- A painted tier adds roughly 200 kB to a saved cake.
 - Putting down about 2,000 pieces at once pauses for half a second.
 - One screenshot, once, showed the wrong view with the cake missing. It did
   not come back in 400 watched frames. Screenshots now print the camera
@@ -801,6 +850,12 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **5. The spatula.** Palette-knife dabs and strokes, blending (ombre),
+  four combed textures and smoothing, over top, edge and sides, with size
+  and strength, new shelf, icons, knife and comb. Painted on the graphics
+  card in colour and height layers, saved with the cake, undoable. Speed
+  measuring and tuning are left for later on purpose.
 
 - **4. Arranging decorations.** Pick up, move, turn, resize, recolour, copy
   and remove placed pieces, alone or in groups, each one undo step. Placing:

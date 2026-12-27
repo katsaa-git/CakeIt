@@ -20,6 +20,8 @@ var smoothness: float = 0.45
 var coat_shine: float = 0.0
 ## Lustre dust brushed onto this tier (and everything on it), or null.
 var shimmer: ShimmerMask
+## What the spatula did to this tier's frosting, or null.
+var paint: FrostPaint
 
 
 func duplicate_data() -> TierData:
@@ -33,6 +35,7 @@ func duplicate_data() -> TierData:
 	copy.smoothness = smoothness
 	copy.coat_shine = coat_shine
 	copy.shimmer = shimmer.duplicate_mask() if shimmer != null else null
+	copy.paint = paint.duplicate_paint() if paint != null else null
 	return copy
 
 
@@ -45,6 +48,10 @@ func ensure_shimmer() -> ShimmerMask:
 
 func has_shimmer() -> bool:
 	return shimmer != null and not shimmer.is_empty()
+
+
+func has_paint() -> bool:
+	return paint != null and not paint.is_empty()
 
 
 func to_dict() -> Dictionary:
@@ -61,6 +68,8 @@ func to_dict() -> Dictionary:
 		data["coat_shine"] = snappedf(coat_shine, 0.01)
 	if has_shimmer():
 		data["shimmer"] = shimmer.to_base64()
+	if has_paint():
+		data["paint"] = paint.to_array()
 	return data
 
 
@@ -76,4 +85,6 @@ static func from_dict(data: Dictionary) -> TierData:
 	tier.coat_shine = clampf(float(data.get("coat_shine", 0.0)), 0.0, 1.0)
 	if data.has("shimmer"):
 		tier.shimmer = ShimmerMask.from_base64(String(data["shimmer"]))
+	if data.get("paint") is Array:
+		tier.paint = FrostPaint.from_array(data["paint"])
 	return tier

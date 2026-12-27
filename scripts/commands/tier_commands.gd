@@ -100,6 +100,8 @@ class CoatTier extends CakeCommand:
 	var new_smoothness: float
 	var new_shine: float
 	var animate: bool = true
+	## A new coat covers the spatula work; smoothing the old one does not.
+	var old_paint: FrostPaint
 
 	func _init(model: CakeModel, id: int, color: Color, coated: bool, smoothness: float, with_animation: bool = true, shine: float = -1.0) -> void:
 		animate = with_animation
@@ -109,6 +111,7 @@ class CoatTier extends CakeCommand:
 		old_coated = tier.coated
 		old_smoothness = tier.smoothness
 		old_shine = tier.coat_shine
+		old_paint = tier.paint
 		new_color = color
 		new_coated = coated
 		new_smoothness = smoothness
@@ -117,10 +120,10 @@ class CoatTier extends CakeCommand:
 		label = "Frosting coat" if with_animation else "Smoothing"
 
 	func execute(model: CakeModel) -> void:
-		model.set_coat(tier_id, new_color, new_coated, new_smoothness, animate, new_shine)
+		model.set_fresh_coat(tier_id, new_color, new_coated, new_smoothness, animate, new_shine, null if animate else old_paint)
 
 	func revert(model: CakeModel) -> void:
-		model.set_coat(tier_id, old_color, old_coated, old_smoothness, animate, old_shine)
+		model.set_fresh_coat(tier_id, old_color, old_coated, old_smoothness, animate, old_shine, old_paint)
 
 
 ## One press of the dust brush on one tier: the changed part of its dust
@@ -145,13 +148,15 @@ class PaintShimmer extends CakeCommand:
 		model.set_shimmer(tier_id, rect, before)
 
 
-## Removes all piping, decorations and lustre dust but keeps the tiers and
+## Removes all piping, decorations, spatula work and lustre dust but keeps the tiers and
 ## their coats.
 class ClearAll extends CakeCommand:
 	var strokes: Array[StrokeData] = []
 	var decorations: Array[DecorationData] = []
 	## tier id -> its dust mask before clearing
 	var dust: Dictionary = {}
+	## tier id -> its spatula work before clearing
+	var paint: Dictionary = {}
 
 	func _init(model: CakeModel) -> void:
 		strokes = model.strokes.duplicate()
@@ -159,15 +164,19 @@ class ClearAll extends CakeCommand:
 		for tier in model.tiers:
 			if tier.has_shimmer():
 				dust[tier.id] = tier.shimmer.duplicate_mask()
+			if tier.has_paint():
+				paint[tier.id] = tier.paint
 		label = "Clear all"
 
 	func execute(model: CakeModel) -> void:
 		for tier in model.tiers:
 			tier.shimmer = null
+			tier.paint = null
 		model.replace_all(model.tiers, [] as Array[StrokeData], [] as Array[DecorationData])
 
 	func revert(model: CakeModel) -> void:
 		for tier in model.tiers:
 			var mask: ShimmerMask = dust.get(tier.id)
 			tier.shimmer = mask.duplicate_mask() if mask != null else null
+			tier.paint = paint.get(tier.id)
 		model.replace_all(model.tiers, strokes.duplicate(), decorations.duplicate())

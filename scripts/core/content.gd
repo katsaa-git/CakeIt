@@ -8,6 +8,7 @@ const TIPS_DIR: String = "res://data/tips/"
 const TECHNIQUES_DIR: String = "res://data/techniques/"
 const DECORATIONS_DIR: String = "res://data/decorations/"
 const TIER_PRESETS_DIR: String = "res://data/tiers/"
+const TEXTURES_DIR: String = "res://data/textures/"
 const PALETTES_DIR: String = "res://data/palettes/"
 
 static var _tips: Array[TipDefinition] = []
@@ -19,6 +20,7 @@ static var _decorations: Array[Resource] = []
 static var _decorations_by_id: Dictionary = {}
 static var _tier_presets: Array[Resource] = []
 static var _palettes: Dictionary = {}
+static var _textures: Array[FrostTexture] = []
 
 
 static func tips() -> Array[TipDefinition]:
@@ -44,6 +46,23 @@ static func tip(id: StringName) -> TipDefinition:
 ## The tips on the shelf (without retired ones, which only older cakes use).
 static func shelf_tips() -> Array[TipDefinition]:
 	return tips().filter(func(each: TipDefinition) -> bool: return not each.retired)
+
+
+## The patterns the spatula can comb into frosting.
+static func textures() -> Array[FrostTexture]:
+	if _textures.is_empty():
+		for res in _load_all(TEXTURES_DIR):
+			if res is FrostTexture:
+				_textures.append(res)
+		_textures.sort_custom(func(a: FrostTexture, b: FrostTexture) -> bool: return a.sort_order < b.sort_order)
+	return _textures
+
+
+static func texture(id: StringName) -> FrostTexture:
+	for each in textures():
+		if each.id == id:
+			return each
+	return textures()[0]
 
 
 static func techniques() -> Array[TechniqueDefinition]:

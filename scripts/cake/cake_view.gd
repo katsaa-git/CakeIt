@@ -43,6 +43,7 @@ func setup(cake_model: CakeModel, new_collision_root: Node3D, plate_radius: floa
 	model.tiers_changed.connect(_on_tiers_changed)
 	model.tier_coat_changed.connect(_on_coat_changed)
 	model.tier_shimmer_changed.connect(_on_shimmer_changed)
+	model.tier_paint_changed.connect(_on_paint_changed)
 	model.stroke_added.connect(_on_stroke_added)
 	model.stroke_removed.connect(_on_stroke_removed)
 	model.decoration_added.connect(_on_decoration_added)
@@ -221,6 +222,12 @@ func _on_shimmer_changed(tier: TierData, rect: Rect2i) -> void:
 	var view: TierView = _views.get(tier.id)
 	if view != null:
 		view.apply_shimmer(tier, rect)
+
+
+func _on_paint_changed(tier: TierData, patches: Array[FrostPaint.Patch]) -> void:
+	var view: TierView = _views.get(tier.id)
+	if view != null:
+		view.apply_paint(tier, patches)
 
 
 func _on_stroke_added(stroke: StrokeData) -> void:

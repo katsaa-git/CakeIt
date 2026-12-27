@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FrostTexture" format=3]
+
+[ext_resource type="Script" path="res://scripts/paint/frost_texture.gd" id="1_texture"]
+
+[resource]
+script = ExtResource("1_texture")
+id = &"waves"
+display_name = "Waves"
+hint = "Rolling waves all the way round"
+sort_order = 2
+pattern = 1
+spacing = 0.13
+height = 0.016
+turns = 14

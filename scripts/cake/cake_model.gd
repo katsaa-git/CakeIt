@@ -17,6 +17,8 @@ signal tiers_changed
 signal tier_coat_changed(tier: TierData, animate: bool)
 ## A tier's lustre dust changed (in `rect` of its mask; empty = all of it).
 signal tier_shimmer_changed(tier: TierData, rect: Rect2i)
+## The spatula changed a tier's frosting.
+signal tier_paint_changed(tier: TierData, patches: Array[FrostPaint.Patch])
 signal stroke_added(stroke: StrokeData)
 signal stroke_removed(stroke: StrokeData)
 signal decoration_added(decoration: DecorationData)
@@ -112,6 +114,27 @@ func set_coat(tier_id: int, color: Color, coated: bool, smoothness: float, anima
 	tier_coat_changed.emit(tier, animate)
 
 
+## A fresh coat: what the spatula did before is covered (or, on undo, back).
+func set_fresh_coat(tier_id: int, color: Color, coated: bool, smoothness: float, animate: bool, shine: float, paint: FrostPaint) -> void:
+	var tier: TierData = tier_by_id(tier_id)
+	if tier == null:
+		return
+	tier.paint = paint
+	set_coat(tier_id, color, coated, smoothness, animate, shine)
+
+
+## Puts pieces of a tier's spatula work in place.
+func put_paint(tier_id: int, patches: Array[FrostPaint.Patch]) -> void:
+	var tier: TierData = tier_by_id(tier_id)
+	if tier == null:
+		return
+	if tier.paint == null:
+		tier.paint = FrostPaint.new()
+	for patch in patches:
+		tier.paint.put(patch)
+	tier_paint_changed.emit(tier, patches)
+
+
 ## Puts a piece of a tier's dust mask back (`part` covers `rect`), or
 ## replaces the whole mask when `rect` is empty (`whole` may be null).
 func set_shimmer(tier_id: int, rect: Rect2i, part: Image, whole: ShimmerMask = null) -> void:
@@ -191,6 +214,11 @@ func decorations_on(tier_id: int) -> Array[DecorationData]:
 
 func item_count() -> int:
 	return strokes.size() + decorations.size()
+
+
+## True if there is nothing to clear: no piping, pieces, dust or spatula work.
+func is_bare() -> bool:
+	return item_count() == 0 and not tiers.any(func(tier: TierData) -> bool: return tier.has_shimmer() or tier.has_paint())
 
 
 # --- Whole-cake operations ----------------------------------------------------

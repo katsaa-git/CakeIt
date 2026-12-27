@@ -1,0 +1,15 @@
+#[compute]
+#version 450
+// Half-size copy of a paint picture, so ridges stay calm from a distance.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(set = 0, binding = 0) uniform sampler2D source;
+layout(set = 0, binding = 1, rgba16f) uniform restrict writeonly image2D target;
+
+void main() {
+	ivec2 size = imageSize(target);
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(px, size))) {
+		return;
+	}
+	imageStore(target, px, textureLod(source, (vec2(px) + 0.5) / vec2(size), 0.0));
+}

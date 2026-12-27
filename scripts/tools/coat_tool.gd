@@ -24,7 +24,7 @@ func press(hit: CakePicker.Hit, _screen_position: Vector2) -> bool:
 	if tier == null:
 		return false
 	var coated: bool = not context.coat_naked
-	if tier.coated == coated and tier.coat_color.is_equal_approx(context.color) and is_equal_approx(tier.coat_shine, context.shine):
+	if tier.coated == coated and tier.coat_color.is_equal_approx(context.color) and is_equal_approx(tier.coat_shine, context.shine) and not tier.has_paint():
 		context.toast("That tier already has this coat")
 		return true
 	# A fresh coat starts with soft spatula marks; the spatula smooths it.

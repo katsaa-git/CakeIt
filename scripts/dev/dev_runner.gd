@@ -84,6 +84,10 @@ func _run() -> void:
 			print("BENCH ring cake, spinning: %s" % _describe(await _measure(context, 5.0, func(_t: float) -> void: pass)))
 		"techniques":
 			_build_technique_sampler(context)
+		"spatula":
+			await _spatula_shots(context)
+			get_tree().quit()
+			return
 		"arrange":
 			_build_decorated(context)
 			await _wait_for_cake(context)
@@ -599,6 +603,7 @@ func _input_test(context: EditorContext) -> void:
 	await _input_test_e2(context)
 	await _input_test_techniques(context)
 	await _input_test_arrange(context)
+	await _input_test_spatula(context)
 	await _input_test_sound(context)
 	print("INPUT_TEST %s (%d failures)" % ["PASSED" if _input_failures == 0 else "FAILED", _input_failures])
 
@@ -671,8 +676,10 @@ func _input_test_tools(context: EditorContext) -> void:
 	await get_tree().process_frame
 	_expect(model.tiers.size() == 1, "undo the added tier too")
 
-	# Spatula: hold against the side while the cake spins.
+	# Scraper: hold against the side while the cake spins.
 	_send_key(KEY_F, false)
+	await get_tree().process_frame
+	context.set_spatula_mode(SpatulaTool.Mode.SMOOTH)
 	await get_tree().process_frame
 	tier = model.tiers[0]
 	var smooth_before: float = tier.smoothness
@@ -1358,6 +1365,141 @@ func _print_times(title: String, times: Array[float]) -> void:
 	print("BENCH %s: typical %.2f ms, slowest %.2f ms" % [title, times[times.size() / 2], times[times.size() - 1]])
 
 
+## Two cakes made with the spatula, and the tool at work (--part=1 or 2 for
+## just one of the cakes).
+func _spatula_shots(context: EditorContext) -> void:
+	var tools: ToolController = main.get("tools")
+	var folder: String = args.get("shots", "user://")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var part: String = args.get("part", "all")
+	var hud: Hud = main.get("hud")
+	if part != "2":
+		build_spatula_cake(context)
+		tools.select_tool(&"spatula")
+		await _point_at(Vector2(960.0, 80.0))
+		_save_shot(folder, "spatula_1_ombre_ui")
+		hud.set_interface_visible(false)
+		await _spatula_views(context, folder, "spatula_2_ombre")
+		hud.set_interface_visible(true)
+	if part != "1":
+		_build_texture_cake(context)
+		tools.select_tool(&"spatula")
+		for mode in range(4):
+			context.set_spatula_mode(mode)
+			await _point_at(_front_of(context, context.model.tiers[0], 0.55))
+			_save_shot(folder, "spatula_3_mode_%d" % mode)
+		_send_key(KEY_H, false)
+		for i in range(40):
+			await get_tree().process_frame
+		_save_shot(folder, "spatula_5_help")
+		_send_key(KEY_H, false)
+		hud.set_interface_visible(false)
+		tools.set_enabled(false)
+		await _spatula_views(context, folder, "spatula_4_texture")
+
+
+func _spatula_views(context: EditorContext, folder: String, shot_name: String) -> void:
+	var camera: OrbitCamera = context.camera
+	for view: Array in [["front", 0.35, camera.pitch_goal, 7.0], ["close", 0.6, 0.25, 4.2], ["top", 0.35, 0.95, 5.0]]:
+		camera.yaw_goal = view[1]
+		camera.pitch_goal = view[2]
+		camera.distance_goal = view[3]
+		for i in range(70):
+			await get_tree().process_frame
+		_save_shot(folder, "%s_%s" % [shot_name, view[0]])
+
+
+## Level points round a tier's side, a full turn (or part of one).
+func _round_side(tier: TierData, height01: float, turn: float = TAU + 0.15, start: float = 0.0) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in range(61):
+		var a: float = start + turn * float(i) / 60.0
+		out.append(Vector3(cos(a) * tier.radius, tier.height * height01, sin(a) * tier.radius))
+	return out
+
+
+func _spiral_top(tier: TierData, turns: float, reach: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var count: int = int(turns * 40.0)
+	for i in range(count + 1):
+		var t: float = float(i) / float(count)
+		out.append(Vector3(cos(t * turns * TAU), 0.0, sin(t * turns * TAU)) * reach * t * tier.radius + Vector3(0.0, tier.height, 0.0))
+	return out
+
+
+## An ombre tier under a tier of knife-painted petals.
+func build_spatula_cake(context: EditorContext) -> void:
+	var tools: ToolController = main.get("tools")
+	var spatula: SpatulaTool = tools.tools[&"spatula"]
+	(tools.tools[&"tiers"] as TierTool).add_tier()
+	var bottom: TierData = context.model.tiers[0]
+	var top: TierData = context.model.tiers[1]
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+	context.set_spatula_size(0.24)
+	var shades: Array[Color] = [Color(0.9, 0.48, 0.58), Color(0.95, 0.66, 0.71), Color(0.985, 0.82, 0.82)]
+	for i in range(3):
+		context.set_color(shades[i])
+		spatula.work_path(bottom.id, _round_side(bottom, 0.16 + 0.29 * float(i)))
+	context.set_spatula_mode(SpatulaTool.Mode.BLEND)
+	context.set_spatula_size(0.3)
+	context.set_spatula_strength(0.8)
+	for i in range(2):
+		spatula.work_path(bottom.id, _round_side(bottom, 0.31 + 0.29 * float(i)))
+	spatula.work_path(bottom.id, _round_side(bottom, 0.9))
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+	context.set_spatula_size(0.125)
+	context.set_spatula_strength(0.6)
+	var petals: Array[Color] = [Color(0.56, 0.7, 0.87), Color(0.71, 0.81, 0.93), Color(0.83, 0.88, 0.96), Color(0.97, 0.94, 0.9)]
+	for row in range(4):
+		context.set_color(petals[row])
+		var count: int = 24
+		for i in range(count):
+			var a: float = TAU * (float(i) + 0.5 * float(row % 2)) / float(count)
+			spatula.work_path(top.id, PackedVector3Array([Vector3(cos(a) * top.radius, top.height * (0.14 + 0.225 * float(row)), sin(a) * top.radius)]))
+	context.set_spatula_mode(SpatulaTool.Mode.TEXTURE)
+	context.set_spatula_texture(&"swirl")
+	context.set_spatula_size(0.35)
+	spatula.work_path(top.id, _spiral_top(top, 3.0, 0.88))
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+
+
+## Every texture: ridges below; waves, free-hand lines and a smoothed patch
+## above; rings and a few long strokes on top.
+func _build_texture_cake(context: EditorContext) -> void:
+	context.model.make_default()
+	context.commands.clear_history()
+	var tools: ToolController = main.get("tools")
+	var spatula: SpatulaTool = tools.tools[&"spatula"]
+	(tools.tools[&"tiers"] as TierTool).add_tier()
+	var bottom: TierData = context.model.tiers[0]
+	var top: TierData = context.model.tiers[1]
+	context.commands.run(TierCommands.CoatTier.new(context.model, bottom.id, Color(0.82, 0.77, 0.92), true, 0.45, true))
+	context.set_spatula_mode(SpatulaTool.Mode.TEXTURE)
+	context.set_spatula_size(0.6)
+	context.set_spatula_texture(&"lines")
+	spatula.work_path(bottom.id, _round_side(bottom, 0.5))
+	context.set_spatula_size(0.3)
+	spatula.work_path(bottom.id, _spiral_top(bottom, 4.0, 0.97))
+	context.set_spatula_size(0.6)
+	context.set_spatula_texture(&"waves")
+	spatula.work_path(top.id, _round_side(top, 0.5, PI, 0.3))
+	context.set_spatula_texture(&"swirl")
+	spatula.work_path(top.id, _round_side(top, 0.5, PI * 0.9, PI + 0.45))
+	context.set_spatula_texture(&"freehand")
+	context.set_spatula_size(0.3)
+	var wavy := PackedVector3Array()
+	for i in range(31):
+		var x: float = -0.75 + 0.05 * float(i)
+		wavy.append(Vector3(x, top.height, 0.62 + 0.13 * sin(x * 6.0)))
+	spatula.work_path(top.id, wavy)
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+	context.set_spatula_size(0.15)
+	for i in range(3):
+		context.set_color([Color(0.96, 0.78, 0.42), Color(0.93, 0.55, 0.6), Color(0.55, 0.75, 0.65)][i])
+		var z: float = -0.55 + 0.32 * float(i)
+		spatula.work_path(top.id, PackedVector3Array([Vector3(-0.45, top.height, z), Vector3(0.0, top.height, z + 0.08), Vector3(0.5, top.height, z - 0.03)]))
+
+
 ## Pictures of the Arrange tool at work: hovering, one piece chosen, a group,
 ## a ribbon, and a piece in the hand.
 func _arrange_shots(context: EditorContext) -> void:
@@ -1445,6 +1587,170 @@ func _piece_on_screen(context: EditorContext, piece: DecorationData) -> Vector2:
 ## Arrange with the real mouse and keys: choose, drag from the top down onto
 ## the side, turn and resize with the knobs, recolour, copy, remove, sets, and
 ## one undo for each.
+## The spatula with a real mouse: a dab, a stroke, blending on the turning
+## cake, combing, smoothing, undoing it all, and saving.
+func _input_test_spatula(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tools: ToolController = main.get("tools")
+	context.turntable.stop()
+	context.commands.run(TierCommands.ClearAll.new(model))
+	var tier: TierData = model.tiers[0]
+	_send_key(KEY_F, false)
+	await get_tree().process_frame
+	_expect(context.tool_id == &"spatula", "F picks the spatula")
+	context.set_spatula_mode(SpatulaTool.Mode.BLEND)
+	var count: int = context.commands.undo_count()
+	await _click(_front_of(context, tier, 0.5))
+	_expect(context.commands.undo_count() == count and not tier.has_paint(), "blending a bare tier only gives a hint")
+	_send_key(KEY_Q, false)
+	_send_key(KEY_Q, false)
+	_send_key(KEY_Q, false)
+	await get_tree().process_frame
+	_expect(context.spatula_mode == SpatulaTool.Mode.DABS, "Q goes round the four modes")
+	_send_key(KEY_3, false)
+	await get_tree().process_frame
+	_expect(is_equal_approx(context.spatula_sizes[0], SpatulaTool.PRESETS[0][2]), "3 picks the large knife")
+	_send_key(KEY_BRACKETLEFT, false)
+	await get_tree().process_frame
+	_expect(context.spatula_sizes[0] < SpatulaTool.PRESETS[0][2], "[ makes it a little smaller")
+
+	context.set_color(Color(0.85, 0.2, 0.3))
+	await _click(_front_of(context, tier, 0.4))
+	_expect(context.commands.undo_count() == count + 1 and tier.has_paint(), "a click leaves a dab, as one undo step")
+	var red: Color = _paint_at(tier, _front_angle(context), 0.4)
+	_expect(red.a > 0.9 and absf(red.r - 0.85) < 0.06 and red.g < 0.3, "the dab has the chosen colour (%s)" % red)
+	_expect(_paint_at(tier, _front_angle(context) + 1.2, 0.4).a < 0.01, "and stays where it was put")
+	var one_dab: int = _painted_pixels(tier)
+
+	context.set_color(Color(0.2, 0.3, 0.85))
+	var way: Array[Vector2] = []
+	for i in range(9):
+		way.append(_front_of(context, tier, 0.72, -0.6 + 0.15 * float(i)))
+	await _drag(way)
+	_expect(context.commands.undo_count() == count + 2, "a dragged stroke is one undo step")
+	_expect(_painted_pixels(tier) > one_dab * 2, "it covers more than a dab (%d, %d)" % [one_dab, _painted_pixels(tier)])
+	var gaps: int = 0
+	for i in range(12):
+		if _paint_at(tier, _front_angle(context) - 0.55 + 0.1 * float(i), 0.72).a < 0.6:
+			gaps += 1
+	_expect(gaps == 0, "without gaps (%d)" % gaps)
+
+	context.set_spatula_mode(SpatulaTool.Mode.BLEND)
+	context.set_spatula_size(0.3)
+	context.set_spatula_strength(0.8)
+	var before_blend: String = CommandTests.snapshot(model)
+	context.turntable.auto_spin = true
+	var spot: Vector2 = _front_of(context, tier, 0.56)
+	_send_motion(spot, Vector2.ZERO, 0)
+	await get_tree().process_frame
+	_send_button(spot, true)
+	for i in range(80):
+		await get_tree().process_frame
+	_send_button(spot, false)
+	await get_tree().process_frame
+	context.turntable.auto_spin = false
+	context.turntable.stop()
+	_expect(context.commands.undo_count() == count + 3 and CommandTests.snapshot(model) != before_blend, "holding still on the turning cake blends")
+	_send_key(KEY_Z, true)
+	await get_tree().process_frame
+	_expect(CommandTests.snapshot(model) == before_blend, "undo puts the unblended colours back exactly")
+	_expect(_same_as_canvas(context, tier), "and the picture on the cake matches")
+
+	context.set_spatula_mode(SpatulaTool.Mode.TEXTURE)
+	context.set_spatula_texture(&"lines")
+	context.set_spatula_size(0.5)
+	await _drag(way)
+	_expect(_relief(tier) > 0.004, "the comb leaves ridges (%.4f)" % _relief(tier))
+	_expect(_paint_at(tier, _front_angle(context), 0.72).a > 0.6, "and keeps the colours")
+	context.set_spatula_mode(SpatulaTool.Mode.SMOOTH)
+	context.set_spatula_size(0.6)
+	var ridged: float = _relief(tier)
+	await _drag(way)
+	_expect(_relief(tier) < ridged * 0.35, "the scraper flattens them again (%.4f)" % _relief(tier))
+
+	# Over the edge from the top down the side, in one stroke.
+	context.set_spatula_mode(SpatulaTool.Mode.DABS)
+	context.set_color(Color(0.2, 0.7, 0.4))
+	var a: float = _front_angle(context)
+	var over: Array[Vector2] = []
+	for i in range(5):
+		over.append(_screen_of(context, Vector3(cos(a), 0.0, sin(a)) * tier.radius * (0.6 + 0.08 * float(i)) + Vector3(0.0, tier.height, 0.0)))
+	for i in range(5):
+		over.append(_front_of(context, tier, 0.85 - 0.1 * float(i)))
+	await _drag(over)
+	_expect(not tier.paint.color[FrostPaint.Part.TOP].is_invisible(), "a stroke can run from the top over the edge")
+	_expect(_same_as_canvas(context, tier), "what is saved is what is on the cake")
+
+	# Saving keeps it; a fresh coat covers it; undo brings it back.
+	var text: String = JSON.stringify(tier.to_dict())
+	_expect(TierData.from_dict(JSON.parse_string(text)).has_paint(), "a saved cake keeps it (%d kB)" % (text.length() / 1024))
+	var painted: String = CommandTests.snapshot(model)
+	context.commands.run(TierCommands.CoatTier.new(model, tier.id, Color(0.95, 0.9, 0.8), true, 0.2, true))
+	_expect(not tier.has_paint(), "a new coat covers the old work")
+	for i in range(8):
+		await get_tree().process_frame
+	context.commands.undo()
+	_expect(CommandTests.snapshot(model) == painted, "undo brings the work back from under the coat")
+	for i in range(90):
+		await get_tree().process_frame
+	_expect(_same_as_canvas(context, tier), "on the cake too")
+	while context.commands.undo_count() > count:
+		context.commands.undo()
+	_expect(not tier.has_paint(), "undoing everything leaves the tier clean")
+	_expect(_same_as_canvas(context, tier), "with nothing left on the cake")
+	tools.select_tool(&"pipe")
+
+
+func _paint_at(tier: TierData, angle: float, height01: float) -> Color:
+	if tier.paint == null:
+		return Color(0, 0, 0, 0)
+	var image: Image = tier.paint.color[FrostPaint.Part.SIDE]
+	return image.get_pixel(posmod(int((angle / TAU + 0.5) * image.get_width()), image.get_width()), int(height01 * image.get_height()))
+
+
+func _painted_pixels(tier: TierData) -> int:
+	var count: int = 0
+	var bytes: PackedByteArray = tier.paint.color[FrostPaint.Part.SIDE].get_data()
+	for i in range(3, bytes.size(), 4):
+		if bytes[i] > 128:
+			count += 1
+	return count
+
+
+## How bumpy the front of the tier's side is, at the height the test combs.
+func _relief(tier: TierData) -> float:
+	var image: Image = tier.paint.surface[FrostPaint.Part.SIDE]
+	var x: int = posmod(int((_front_angle(main.get("context")) / TAU + 0.5) * image.get_width()), image.get_width())
+	var low: float = 1.0
+	var high: float = -1.0
+	for y in range(int(image.get_height() * 0.55), int(image.get_height() * 0.85)):
+		var pixel: Color = image.get_pixel(x, y)
+		if pixel.a8 == 0:
+			continue
+		var h: float = (float((((pixel.r8 << 8) | pixel.g8) ^ 0x8000) / 16) - 2048.0) / 2047.0 * 0.08
+		low = minf(low, h)
+		high = maxf(high, h)
+	return high - low
+
+
+## True if the graphics card's pictures are the tier's saved ones.
+func _same_as_canvas(context: EditorContext, tier: TierData) -> bool:
+	var canvas: PaintCanvas = context.view.view_for(tier.id).canvas_for(tier)
+	for part in range(2):
+		var whole := Rect2i(Vector2i.ZERO, FrostPaint.SIZES[part])
+		var shown: FrostPaint.Patch = canvas.read(part, whole)
+		var saved: FrostPaint.Patch = (tier.paint if tier.paint != null else FrostPaint.new()).patch(part, whole)
+		var a: PackedByteArray = shown.surface_bytes()
+		var b: PackedByteArray = saved.surface_bytes()
+		if a != b or shown.color_bytes() != saved.color_bytes():
+			var off: int = 0
+			for i in range(a.size()):
+				off += 1 if a[i] != b[i] else 0
+			print("INPUT_TEST info part %d differs, %d surface bytes" % [part, off])
+			return false
+	return true
+
+
 func _input_test_arrange(context: EditorContext) -> void:
 	var model: CakeModel = context.model
 	var tools: ToolController = main.get("tools")
@@ -1848,6 +2154,8 @@ func _input_test_sound(_context: EditorContext) -> void:
 		if (node as IconButton).icon_id == &"sound":
 			sound_button = node
 	_expect(sound_button != null, "the top bar has a sound button")
+	for i in range(10):
+		await get_tree().process_frame
 	if sound_button == null:
 		return
 	await _click(to_window * sound_button.get_global_rect().get_center())

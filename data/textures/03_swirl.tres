@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FrostTexture" format=3]
+
+[ext_resource type="Script" path="res://scripts/paint/frost_texture.gd" id="1_texture"]
+
+[resource]
+script = ExtResource("1_texture")
+id = &"swirl"
+display_name = "Swirl"
+hint = "A soft spiral on top, slanting folds round the side"
+sort_order = 3
+pattern = 2
+spacing = 0.17
+height = 0.019
+turns = 12

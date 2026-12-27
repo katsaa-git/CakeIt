@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FrostTexture" format=3]
+
+[ext_resource type="Script" path="res://scripts/paint/frost_texture.gd" id="1_texture"]
+
+[resource]
+script = ExtResource("1_texture")
+id = &"lines"
+display_name = "Ridges"
+hint = "Even comb lines round the side, rings on top"
+sort_order = 1
+pattern = 0
+spacing = 0.088
+height = 0.013
+turns = 1

@@ -28,6 +28,8 @@ signal stripe_changed(on: bool, color: Color)
 signal color_slot_changed(slot: int)
 ## The dust brush's size, strength or eraser changed.
 signal dust_changed
+## The spatula's mode, size, strength or pattern changed.
+signal spatula_changed
 
 var model: CakeModel
 var commands: CommandStack
@@ -80,6 +82,12 @@ var color_slot: int = 0
 var dust_size_index: int = 1
 var dust_strength_index: int = 1
 var dust_erase: bool = false
+## The spatula: what it does (SpatulaTool.Mode), and its size, strength (0..1)
+## in each mode, and the pattern it combs.
+var spatula_mode: int = 0
+var spatula_sizes := PackedFloat32Array([0.15, 0.24, 0.32, 0.4])
+var spatula_strengths := PackedFloat32Array([0.5, 0.6, 0.7, 1.0])
+var spatula_texture: StringName = &"lines"
 
 
 func set_tool(id: StringName) -> void:
@@ -227,6 +235,26 @@ func set_dust(size_index: int, strength_index: int, erase: bool) -> void:
 	dust_strength_index = clampi(strength_index, 0, 2)
 	dust_erase = erase
 	dust_changed.emit()
+
+
+func set_spatula_mode(mode: int) -> void:
+	spatula_mode = posmod(mode, spatula_sizes.size())
+	spatula_changed.emit()
+
+
+func set_spatula_size(radius: float) -> void:
+	spatula_sizes[spatula_mode] = clampf(radius, SpatulaTool.MIN_RADIUS, SpatulaTool.MAX_RADIUS)
+	spatula_changed.emit()
+
+
+func set_spatula_strength(strength: float) -> void:
+	spatula_strengths[spatula_mode] = clampf(strength, 0.0, 1.0)
+	spatula_changed.emit()
+
+
+func set_spatula_texture(id: StringName) -> void:
+	spatula_texture = id
+	spatula_changed.emit()
 
 
 func set_decoration(definition: Resource) -> void:

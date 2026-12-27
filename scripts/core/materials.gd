@@ -70,6 +70,7 @@ static func buttercream() -> ShaderMaterial:
 static func new_tier_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = TIER_SHADER
+	material.set_shader_parameter("paint_shown", Vector2.ZERO)
 	material.set_shader_parameter("noise3d", noise3d())
 	return material
 

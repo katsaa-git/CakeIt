@@ -35,6 +35,65 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, color: Color, acce
 			for i in range(3):
 				var y: float = 0.52 + float(i) * 0.09
 				ci.draw_line(pt(o, s, 0.3, y), pt(o, s, 0.7, y), Color(accent, 0.8), w * 0.7, true)
+		&"knife":
+			# A palette knife laying down a dab.
+			ci.draw_line(pt(o, s, 0.9, 0.12), pt(o, s, 0.68, 0.34), color, w * 2.4, true)
+			ci.draw_line(pt(o, s, 0.68, 0.34), pt(o, s, 0.6, 0.42), color, w, true)
+			var knife := PackedVector2Array([pt(o, s, 0.63, 0.45), pt(o, s, 0.42, 0.72), pt(o, s, 0.3, 0.78), pt(o, s, 0.24, 0.72), pt(o, s, 0.3, 0.6), pt(o, s, 0.57, 0.39)])
+			ci.draw_colored_polygon(knife, Color(color, 0.14))
+			ci.draw_polyline(_closed(knife), color, w, true)
+			var dab := PackedVector2Array()
+			for i in range(17):
+				var a: float = TAU * float(i) / 16.0
+				dab.append(pt(o, s, 0.33 + cos(a) * 0.23, 0.86 + sin(a) * 0.075))
+			ci.draw_colored_polygon(dab.slice(0, 16), Color(accent, 0.55))
+		&"blend":
+			# Two colours rubbed into each other.
+			for i in range(9):
+				var t: float = float(i) / 8.0
+				var y: float = 0.2 + t * 0.6
+				var line := PackedVector2Array()
+				for k in range(13):
+					var x: float = float(k) / 12.0
+					line.append(pt(o, s, 0.14 + x * 0.72, y + sin(x * TAU + t * 2.0) * 0.025))
+				ci.draw_polyline(line, Color(accent, 0.9).lerp(Color(0.62, 0.76, 0.93), t), s * 0.085, true)
+			ci.draw_arc(pt(o, s, 0.5, 0.5), s * 0.24, -PI * 0.75, PI * 0.35, 20, color, w, true)
+			var end: Vector2 = pt(o, s, 0.5 + cos(PI * 0.35) * 0.24, 0.5 + sin(PI * 0.35) * 0.24)
+			ci.draw_colored_polygon(PackedVector2Array([end + Vector2(s * 0.09, -s * 0.03), end + Vector2(-s * 0.09, s * 0.05), end + Vector2(-s * 0.02, -s * 0.11)]), color)
+		&"comb":
+			# A cake comb and the lines it leaves.
+			for i in range(4):
+				var y: float = 0.27 + float(i) * 0.155
+				ci.draw_line(pt(o, s, 0.08, y), pt(o, s, 0.46, y), Color(accent, 0.8), w * 1.5, true)
+				ci.draw_colored_polygon(PackedVector2Array([pt(o, s, 0.5, y), pt(o, s, 0.64, y - 0.06), pt(o, s, 0.64, y + 0.06)]), color)
+			ci.draw_rect(Rect2(pt(o, s, 0.64, 0.16), Vector2(s * 0.14, s * 0.68)), Color(color, 0.14), true)
+			ci.draw_rect(Rect2(pt(o, s, 0.64, 0.16), Vector2(s * 0.14, s * 0.68)), color, false, w)
+			ci.draw_line(pt(o, s, 0.86, 0.2), pt(o, s, 0.86, 0.8), color, w * 2.2, true)
+		&"texture_lines":
+			for i in range(5):
+				ci.draw_line(pt(o, s, 0.12, 0.2 + i * 0.15), pt(o, s, 0.88, 0.2 + i * 0.15), color if i % 2 == 0 else accent, w * 1.4, true)
+		&"texture_waves":
+			for i in range(4):
+				var line := PackedVector2Array()
+				for k in range(21):
+					var x: float = float(k) / 20.0
+					line.append(pt(o, s, 0.12 + x * 0.76, 0.24 + i * 0.17 + sin(x * TAU * 1.5) * 0.06))
+				ci.draw_polyline(line, color if i % 2 == 0 else accent, w * 1.4, true)
+		&"texture_swirl":
+			var spiral := PackedVector2Array()
+			for k in range(56):
+				var a: float = float(k) / 55.0 * TAU * 2.6
+				var reach: float = 0.03 + float(k) / 55.0 * 0.35
+				spiral.append(pt(o, s, 0.5 + cos(a) * reach, 0.5 + sin(a) * reach))
+			ci.draw_polyline(spiral, color, w * 1.4, true)
+			ci.draw_circle(pt(o, s, 0.5, 0.5), s * 0.045, accent)
+		&"texture_freehand":
+			for i in range(3):
+				var line := PackedVector2Array()
+				for k in range(21):
+					var x: float = float(k) / 20.0
+					line.append(pt(o, s, 0.12 + x * 0.76, 0.68 - x * 0.34 - sin(x * PI * 1.3) * 0.2 + i * 0.13))
+				ci.draw_polyline(line, accent if i == 1 else color, w * 1.4, true)
 		&"decorate":
 			# Sprinkles in different colours.
 			var bits: Array = [[0.25, 0.3, 0.6, Color(0.95, 0.55, 0.62)], [0.6, 0.25, -0.5, Color(0.55, 0.75, 0.92)],

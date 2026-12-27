@@ -14,7 +14,7 @@ signal clear_confirmed
 const TOOL_BUTTONS: Array = [
 	[&"pipe", "Piping bag", "B"],
 	[&"coat", "Frosting coat", "C"],
-	[&"spatula", "Smoothing scraper", "F"],
+	[&"spatula", "Spatula: dabs, blending, texture, smoothing", "F"],
 	[&"decorate", "Decorations", "V"],
 	[&"arrange", "Arrange decorations", "M"],
 	[&"dust", "Lustre dust", "L"],
@@ -67,6 +67,10 @@ func setup(new_context: EditorContext, new_tools: ToolController) -> void:
 
 	context.tool_changed.connect(_on_tool_changed)
 	context.message.connect(show_toast)
+	context.spatula_changed.connect(func() -> void:
+		if context.tool_id == &"spatula":
+			_refresh_palette()
+			_fit_shelf())
 	context.commands.changed.connect(func(_c: CakeCommand, _d: int) -> void: _refresh_undo())
 	_on_tool_changed(context.tool_id)
 	_refresh_undo()
@@ -111,7 +115,7 @@ func toggle_help() -> void:
 
 
 func ask_clear() -> void:
-	if context.model.item_count() == 0:
+	if context.model.is_bare():
 		show_toast("The cake is already bare")
 		return
 	_confirm.visible = true
@@ -145,7 +149,7 @@ func _build_tool_rail() -> void:
 	var group := ButtonGroup.new()
 	for entry: Array in TOOL_BUTTONS:
 		var id: StringName = entry[0]
-		var button := IconButton.make(id, entry[1], entry[2], String(entry[1]).get_slice(" ", 0), 72.0)
+		var button := IconButton.make(&"knife" if id == &"spatula" else id, entry[1], entry[2], String(entry[1]).get_slice(" ", 0).trim_suffix(":"), 72.0)
 		button.toggle_mode = true
 		button.button_group = group
 		button.disabled = not tools.tools.has(id)
@@ -351,12 +355,13 @@ func _build_help() -> void:
 		["E", "Look straight down on the cake, and back"],
 		["Turntable ring, stand rim, Space + drag", "Spin the cake (flick it to let it coast)"],
 		["A / D  ·  R", "Spin smoothly  ·  auto-spin"],
-		["B  C  F  V  M  L  T", "Piping, coat, scraper, decorations, arrange, lustre dust, tiers"],
+		["B  C  F  V  M  L  T", "Piping, coat, spatula, decorations, arrange, lustre dust, tiers"],
 		["1 2 3  ·  [ ]  ·  Ctrl + wheel", "Size presets  ·  fine-tune size"],
 		[",  .  ·  Shift + wheel", "Turn a decoration, before or after placing it"],
 		["Delete  ·  Ctrl+D", "Remove or copy the chosen decoration"],
-		["Tab  ·  Q", "Next tip  ·  next technique"],
+		["Tab  ·  Q", "Next tip  ·  next technique, or spatula mode"],
 		["G  ·  ,  .", "Free, guided or full-ring piping  ·  closer or further apart"],
+		["(Spatula)  ,  .  ·  Shift + wheel", "Thickness, strength or depth"],
 		["Ctrl+Z  ·  Ctrl+Y", "Undo  ·  redo"],
 		["P  ·  H", "Photo mode  ·  this card"],
 	]
@@ -423,7 +428,16 @@ func _on_tool_changed(tool_id: StringName) -> void:
 	for id: StringName in _shelves:
 		(_shelves[id] as Control).visible = id == tool_id
 	_shelf_panel.visible = _shelves.has(tool_id)
-	_palette.visible = tool_id in [&"pipe", &"coat", &"decorate", &"arrange", &"dust"]
+	_refresh_palette()
+	_fit_shelf()
+
+
+## Colours show when they matter: the spatula only needs them for dabs.
+func _refresh_palette() -> void:
+	_palette.visible = context.tool_id in [&"pipe", &"coat", &"decorate", &"arrange", &"dust"] or (context.tool_id == &"spatula" and context.spatula_mode == SpatulaTool.Mode.DABS)
+
+
+func _fit_shelf() -> void:
 	# Collapse to zero size at the anchor; the panel then grows up and out to
 	# exactly fit the new shelf (its minimum size).
 	_shelf_panel.offset_left = 0.0

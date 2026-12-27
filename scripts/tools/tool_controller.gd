@@ -11,7 +11,7 @@ extends Node
 ##   Tab / Shift+Tab    next / previous tip   Ctrl+Z, Ctrl+Y  undo, redo
 ##   Q / Shift+Q        next / previous technique
 ##   G                  free, guided, full ring   , .   closer, further apart
-##   B C F V M L T      pipe, coat, scraper, decorate, arrange, dust, tiers
+##   B C F V M L T      pipe, coat, spatula, decorate, arrange, dust, tiers
 ##   (decorations)      , .  turn   [ ]  size   Shift+wheel  turn
 ##   (arrange)          the same, arrows, Delete, Ctrl+D, Ctrl+A, Esc
 ##   E                  straight-down view on / off

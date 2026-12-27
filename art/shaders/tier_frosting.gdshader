@@ -31,6 +31,14 @@ uniform float layers = 3.0;
 uniform float seed = 0.0;
 uniform sampler3D noise3d : repeat_enable, filter_linear_mipmap;
 
+// What the spatula did (see PaintCanvas): colour and surface, side and top.
+// paint_shown: on the coat that is there (x) and on the one spreading (y).
+uniform vec2 paint_shown = vec2(0.0);
+uniform sampler2D paint_color_side : hint_default_transparent, filter_linear_mipmap, repeat_enable;
+uniform sampler2D paint_color_top : hint_default_transparent, filter_linear_mipmap, repeat_disable;
+uniform sampler2D paint_surface_side : hint_default_transparent, filter_linear_mipmap, repeat_enable;
+uniform sampler2D paint_surface_top : hint_default_transparent, filter_linear_mipmap, repeat_disable;
+
 varying vec3 obj_pos;
 varying vec3 obj_nrm;
 
@@ -113,6 +121,65 @@ vec4 top_marks(vec3 p, float r, float pixel) {
 	return vec4(slope, wave * amount + c.x * A3);
 }
 
+vec3 linear_to_srgb(vec3 c) {
+	c = clamp(c, vec3(0.0), vec3(1.0));
+	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, vec3(lessThan(c, vec3(0.0031308))));
+}
+
+// The spatula's work at p: colour, surface (height, shine, -, worked), the
+// height's slope in the tier's space, and how deep a hollow this is.
+void read_side(vec3 p, float pixel, out vec4 color, out vec4 surface, out vec3 slope, out float hollow) {
+	vec2 size = vec2(textureSize(paint_surface_side, 0));
+	float round_length = 6.2831853 * tier_radius;
+	float texel = round_length / size.x;
+	float level = clamp(log2(max(pixel * 0.7 / texel, 1.0)), 0.0, 3.0);
+	float stretch = exp2(level);
+	vec2 uv = vec2(atan(p.z, p.x) / 6.2831853 + 0.5, clamp(p.y / tier_height, stretch / size.y, 1.0 - stretch / size.y));
+	vec2 d = stretch / size;
+	color = textureLod(paint_color_side, uv, level);
+	surface = textureLod(paint_surface_side, uv, level);
+	float round_slope = (textureLod(paint_surface_side, uv + vec2(d.x, 0.0), level).r - textureLod(paint_surface_side, uv - vec2(d.x, 0.0), level).r) / (2.0 * d.x * round_length);
+	float up_slope = (textureLod(paint_surface_side, uv + vec2(0.0, d.y), level).r - textureLod(paint_surface_side, uv - vec2(0.0, d.y), level).r) / (2.0 * d.y * tier_height);
+	vec2 outward = p.xz / max(length(p.xz), 0.001);
+	slope = vec3(-outward.y, 0.0, outward.x) * round_slope + vec3(0.0, up_slope, 0.0);
+	hollow = textureLod(paint_surface_side, uv, 3.0).r - surface.r;
+}
+
+void read_top(vec3 p, float pixel, out vec4 color, out vec4 surface, out vec3 slope, out float hollow) {
+	vec2 size = vec2(textureSize(paint_surface_top, 0));
+	float across = 2.0 * tier_radius;
+	float level = clamp(log2(max(pixel * 0.7 / (across / size.x), 1.0)), 0.0, 3.0);
+	vec2 uv = p.xz / across + 0.5;
+	vec2 d = exp2(level) / size;
+	color = textureLod(paint_color_top, uv, level);
+	surface = textureLod(paint_surface_top, uv, level);
+	float x_slope = textureLod(paint_surface_top, uv + vec2(d.x, 0.0), level).r - textureLod(paint_surface_top, uv - vec2(d.x, 0.0), level).r;
+	float z_slope = textureLod(paint_surface_top, uv + vec2(0.0, d.y), level).r - textureLod(paint_surface_top, uv - vec2(0.0, d.y), level).r;
+	slope = vec3(x_slope, 0.0, z_slope) / (2.0 * d.x * across);
+	hollow = textureLod(paint_surface_top, uv, 3.0).r - surface.r;
+}
+
+void read_paint(vec3 p, float r, float pixel, out vec4 color, out vec4 surface, out vec3 slope, out float hollow) {
+	// Side and top pictures meet halfway round the soft edge.
+	float edge = min(0.085, tier_height * 0.14);
+	float to_top = smoothstep(-0.012, 0.012, (p.y - tier_height + edge) - (r - tier_radius + edge));
+	if (to_top <= 0.0) {
+		read_side(p, pixel, color, surface, slope, hollow);
+	} else if (to_top >= 1.0) {
+		read_top(p, pixel, color, surface, slope, hollow);
+	} else {
+		vec4 c2, s2;
+		vec3 g2;
+		float h2;
+		read_side(p, pixel, color, surface, slope, hollow);
+		read_top(p, pixel, c2, s2, g2, h2);
+		color = mix(color, c2, to_top);
+		surface = mix(surface, s2, to_top);
+		slope = mix(slope, g2, to_top);
+		hollow = mix(hollow, h2, to_top);
+	}
+}
+
 void fragment() {
 	// With MSAA a pixel can be shaded just outside a thin triangle, where the
 	// blended normal can collapse to zero (NaN, black specks). Fall back to
@@ -139,6 +206,20 @@ void fragment() {
 	float pixel = length(fwidth(p));
 	vec4 marks = mix(side_marks(p, pixel), top_marks(p, r, pixel), top_w);
 	float hand = mix(mix(3.6, 2.0, top_w), 0.16, smooth_now);
+	vec4 paint_color = vec4(0.0);
+	vec4 paint_surface = vec4(0.0);
+	vec3 paint_slope = vec3(0.0);
+	float paint_hollow = 0.0;
+	float paint_seen = mix(paint_shown.x, paint_shown.y, is_new);
+	if (paint_seen > 0.001) {
+		read_paint(p, r, pixel, paint_color, paint_surface, paint_slope, paint_hollow);
+		paint_color *= paint_seen;
+		paint_surface *= paint_seen;
+		paint_slope *= paint_seen;
+		paint_hollow *= paint_seen;
+		// Where the spatula worked, the coat's own marks are gone.
+		hand *= 1.0 - paint_surface.a * 0.92;
+	}
 	vec3 slope = marks.xyz * hand;
 	float height = marks.w * hand;
 	// Whipped texture and the odd air bubble, on any coat.
@@ -169,6 +250,11 @@ void fragment() {
 	float naked_rough = mix(0.75, 0.5, frost_mask);
 
 	vec3 albedo = mix(naked, color_now, coated_now);
+	if (paint_color.a > 0.002) {
+		// Colours mix the way they look, not as light: that is how frosting blends.
+		albedo = srgb_to_linear(linear_to_srgb(albedo) * (1.0 - paint_color.a) + paint_color.rgb);
+	}
+	albedo *= 1.0 - clamp(paint_hollow * 22.0, -0.06, 0.32);
 	// Buttercream glows a little warmer and deeper in its hollows and is paler
 	// on its ridges.
 	float hollow = clamp(0.5 - height * 26.0, 0.0, 1.0) * 0.6 + bubble.w * 0.8;
@@ -191,13 +277,14 @@ void fragment() {
 		}
 	}
 	slope *= mix(frost_mask, 1.0, coated_now);
+	slope += paint_slope;
 	slope = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * slope;
 	NORMAL = normalize(NORMAL - (slope - NORMAL * dot(slope, NORMAL)));
 
 	float rough = mix(naked_rough, 0.48 - 0.1 * smooth_now, coated_now) + 0.05 * fine.x;
 	float metal = 0.0;
 	float spec = 0.4;
-	float shine = mix(prev_shine, coat_shine, is_new) * coated_now;
+	float shine = mix(prev_shine, coat_shine, is_new) * coated_now * (1.0 - paint_color.a) + paint_surface.g;
 	apply_finish(shine, NORMAL, VIEW, albedo, rough, metal, spec);
 	vec3 normal = NORMAL;
 	apply_shimmer(obj_pos, mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX), albedo, rough, metal, spec, normal);

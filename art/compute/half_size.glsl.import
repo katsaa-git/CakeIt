@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b8hr41hoapl3p"
+path="res://.godot/imported/half_size.glsl-37c8c263b4863e113835fee48f062722.res"
+
+[deps]
+
+source_file="res://art/compute/half_size.glsl"
+dest_files=["res://.godot/imported/half_size.glsl-37c8c263b4863e113835fee48f062722.res"]
+
+[params]
+
