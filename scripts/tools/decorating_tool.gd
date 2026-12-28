@@ -69,6 +69,11 @@ func handle_wheel(_direction: float, _ctrl: bool, _shift: bool) -> bool:
 	return false
 
 
+## True while the tool works on top of placed decorations as well as the cake.
+func builds_on_pieces() -> bool:
+	return false
+
+
 ## True when the tool draws its own cursor in 3D (the OS cursor is hidden).
 func hides_cursor() -> bool:
 	return false

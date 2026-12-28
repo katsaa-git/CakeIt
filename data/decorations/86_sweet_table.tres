@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_mix.gd" id="2_mix"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_member.gd" id="3_member"]
+
+[sub_resource type="Resource" id="M0"]
+script = ExtResource("3_member")
+decoration = &"macaron"
+role = 0
+reach = 0.115
+weight = 1.4
+colors = PackedColorArray(0.969, 0.776, 0.812, 1, 0.812, 0.902, 0.824, 1, 0.851, 0.800, 0.941, 1, 0.992, 0.918, 0.753, 1)
+
+[sub_resource type="Resource" id="M1"]
+script = ExtResource("3_member")
+decoration = &"mini_donut"
+role = 0
+reach = 0.12
+weight = 0.8
+
+[sub_resource type="Resource" id="M2"]
+script = ExtResource("3_member")
+decoration = &"meringue_kiss"
+role = 1
+reach = 0.085
+weight = 1.4
+colors = PackedColorArray(1.000, 0.965, 0.933, 1, 0.976, 0.827, 0.855, 1)
+
+[sub_resource type="Resource" id="M3"]
+script = ExtResource("3_member")
+decoration = &"raspberry"
+role = 2
+reach = 0.065
+weight = 1.2
+
+[sub_resource type="Resource" id="M4"]
+script = ExtResource("3_member")
+decoration = &"gold_dragees"
+role = 2
+reach = 0.026
+weight = 1
+
+[sub_resource type="Resource" id="Mix"]
+script = ExtResource("2_mix")
+width = 0.22
+members = Array[ExtResource("3_member")]([SubResource("M0"), SubResource("M1"), SubResource("M2"), SubResource("M3"), SubResource("M4")])
+
+[resource]
+script = ExtResource("1_def")
+id = &"sweet_table"
+display_name = "Sweet Table"
+description = "Macarons, meringue kisses and mini donuts heaped up with raspberries."
+category = &"clusters"
+sort_order = 6
+tags = PackedStringArray("sweet", "whimsical")
+placement = 5
+cluster = SubResource("Mix")
+color_mode = 2
+colors = PackedColorArray(1, 1, 1, 1)
+roughness = 0.5

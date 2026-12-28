@@ -74,6 +74,18 @@ func has_stroke(id: int) -> bool:
 	return _entries.has(id)
 
 
+## A stroke's own geometry: [pieces, collision_faces] (empty: not here yet).
+func geometry(id: int) -> Array:
+	var entry: Entry = _entries.get(id)
+	return [entry.pieces, entry.faces] if entry != null else []
+
+
+## The stroke's collision body, to look past it.
+func body_of(id: int) -> Array[RID]:
+	var entry: Entry = _entries.get(id)
+	return [entry.body.get_rid()] as Array[RID] if entry != null and entry.body != null else [] as Array[RID]
+
+
 func stroke_count() -> int:
 	return _entries.size()
 

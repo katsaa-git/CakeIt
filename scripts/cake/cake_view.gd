@@ -15,7 +15,7 @@ signal tier_added_visual(tier_view: TierView)
 signal build_queue_empty
 
 const BUILD_BUDGET_USEC: int = 5000
-const REMOVED_CACHE_SIZE: int = 48
+const REMOVED_CACHE_SIZE: int = 96
 
 var model: CakeModel
 var collision_root: Node3D
@@ -93,6 +93,17 @@ func offer_prebuilt(stroke_id: int, builder: StrokeBuilder, display: Node3D = nu
 
 func offer_geometry(stroke_id: int, pieces: Array[MeshArrays], faces: PackedVector3Array, display: Node3D = null) -> void:
 	_prebuilt[stroke_id] = [pieces, faces, display]
+
+
+## Keeps the geometry of a stroke a tool has taken off the cake, so undo can
+## put it back at once.
+func keep_geometry(stroke: StrokeData, pieces: Array[MeshArrays], faces: PackedVector3Array) -> void:
+	var key: int = stroke.get_instance_id()
+	_removed_order.erase(key)
+	_removed_cache[key] = [pieces, faces, stroke]
+	_removed_order.append(key)
+	while _removed_order.size() > REMOVED_CACHE_SIZE:
+		_removed_cache.erase(_removed_order.pop_front())
 
 
 func is_building() -> bool:
@@ -264,10 +275,12 @@ func _on_stroke_added(stroke: StrokeData) -> void:
 		_prebuilt.erase(stroke.id)
 		view.strokes.add(stroke.id, offered[0], offered[1], offered[2])
 		return
-	var cached: Array = _removed_cache.get(stroke.id, [])
-	if not cached.is_empty() and cached[2] == stroke:
-		_removed_cache.erase(stroke.id)
-		_removed_order.erase(stroke.id)
+	# (By object, not id: a stroke that was moved or recoloured is another
+	# object with the same id, and undo wants the old one back.)
+	var cached: Array = _removed_cache.get(stroke.get_instance_id(), [])
+	if not cached.is_empty():
+		_removed_cache.erase(stroke.get_instance_id())
+		_removed_order.erase(stroke.get_instance_id())
 		view.strokes.add(stroke.id, cached[0], cached[1])
 		return
 	_build_queue.append(stroke)
@@ -283,10 +296,7 @@ func _on_stroke_removed(stroke: StrokeData) -> void:
 		return
 	var body_pieces: Array[MeshArrays] = removed[0]
 	# Keep the geometry for a quick redo.
-	_removed_cache[stroke.id] = [body_pieces, removed[1], stroke]
-	_removed_order.append(stroke.id)
-	while _removed_order.size() > REMOVED_CACHE_SIZE:
-		_removed_cache.erase(_removed_order.pop_front())
+	keep_geometry(stroke, body_pieces, removed[1])
 	stroke_removed_visual.emit(view, body_pieces)
 
 

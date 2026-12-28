@@ -214,7 +214,10 @@ photo mode, and a bundled cosy font (an outside asset: ask first).
 | Decorations: hold and drag a single piece | Slide it before letting go |
 | Arrange: click / Shift + click / double-click | Choose a piece / add or take away / choose everything placed in the same press |
 | Arrange: drag | Slide the chosen pieces over the top, sides, tiers and plate |
-| Arrange: the two knobs on the ring | Turn and resize |
+| Arrange: the knobs on the ring | Turn, resize, and (left knob) lean a piece |
+| Arrange: Ctrl + arrows | Lean a piece 5 degrees at a time |
+| Arrange: click piping | Choose a piped line, then move, turn, resize, recolour, copy or remove it |
+| Decorations, Clusters tab: click / drag | One bunch / a bank of flowers, leaves and fruit |
 | , and . or Shift + wheel | Turn the decoration (placing or arranging) |
 | Spatula: click / drag / hold still while the cake spins | One dab (Dabs) / a stroke / an even band all the way round |
 | Spatula: Q | Next mode: Dabs, Blend, Texture, Smooth |
@@ -484,6 +487,28 @@ grabs one by accident.
 - `PieceHandles` is the ring, knobs and small bar on the cake. The size knob
   moves to the top left when the shelf would cover it.
 
+### Building upwards, clusters and piping afterwards (December 2026)
+
+![Clusters laid in one drag](clusters.jpg)
+
+- **Resting on things.** `CakePicker.pick_on` also finds placed pieces, so
+  decorations and piping can go on top of them. `rest_id` (saved as `"on"`,
+  left out when 0) on `DecorationData` and `StrokeData` names what an item was
+  put on. What rests on something rides along when it moves. When the
+  support is removed, pieces drop down and piping on it goes too.
+- A line begun on the cake stays on the cake (it never climbs petals); one
+  begun on a decoration works on decorations. Resting pieces lean at most 48
+  degrees by themselves, 95 by hand (`PieceMoves.MAX_TILT`).
+- `PieceMoves.depth` keeps a leaning piece on the surface.
+- **Clusters.** `Placement.CLUSTER` with a `ClusterMix` of `ClusterMember`s.
+  `ClusterLayer` lays large pieces, then medium, small and leaves, some resting
+  on others. They become ordinary decorations: one undo step, one `set_id`.
+- **Piping afterwards.** `StrokeHand` (used by `ArrangeTool`) chooses and
+  changes piping; `StrokeMoves` has the sums. Its `Chart` unrolls a tier so a
+  line can slide over the edge. Rings and long borders only slide round,
+  up and down, or in and out. Repeats round the cake share a `set_id`
+  (saved as `"set"`). `ChangeItemsCommand` is the undo step for mixed changes.
+
 ## The spatula (milestone 5)
 
 ![An ombre, knife petals and combed ridges](spatula.jpg)
@@ -556,6 +581,9 @@ How it works:
   side), and nothing saves by itself.
 
 ## Adding a new decoration
+
+A cluster: copy `data/decorations/80_garden_roses.tres` and change its mix
+(no builder needed).
 
 1. Copy a file in `data/decorations/` and change `id`, `display_name`,
    `description` (the shelf tooltip), `category` (one of the tabs in
@@ -726,6 +754,25 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### New light, stacking and clusters (December 2026): partly measured
+
+Vintage cake, spinning, alternated with the tag `before-light-and-building`:
+
+| | GPU | Average |
+| --- | --- | --- |
+| Before | 9.1 to 9.7 ms | 74 to 78 fps |
+| New light, sun with a size (dropped) | 10.5 to 11.4 ms | 46 to 58 fps |
+| New light, sun without a size (kept) | 8.7 to 9.5 ms | 60 to 68 fps |
+
+- The kept version was then given a wider `shadow_blur` (3.2, was 2.4). That
+  exact version has only been measured while another copy of the game was
+  running, so those numbers do not count. **Still owed:** a clean run of it,
+  and the reason the average is lower although the GPU time is not.
+- A cake with 631 cluster pieces (`--scenario=stack_bench`), with the dropped
+  sun: 13.8 ms GPU, 55 fps, 5.7 million triangles. **Under the 60 fps goal;
+  measure again with the kept sun, and simplify far pieces if it is still low.**
+- Finding the piece under the pointer there: 0.07 ms. Slowest bunch: 7.4 ms.
 
 ### Edible glitter, chocolate and treats (December 2026)
 
@@ -980,8 +1027,6 @@ a long stroke cost ~39 ms. What changed then:
   (no measurable frame cost); swatches could be drawn into one texture in G.
 - Ribbons are drawn on top of piping on the side (they do not tuck under
   borders) and only wrap round tiers, not the stand.
-- Decorations are not pickable (you cannot pipe on top of a fondant heart;
-  the piping lands on the cake underneath).
 - Ribbons and pieces placed *before* thick frosting is laid over them can be
   partly covered by it. Ribbons put on afterwards still wrap the bare tier, so
   very thick dabs may poke through them.
@@ -1023,6 +1068,16 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **Audit round 1: light and colour.** New tone curve, sun and fill, so white
+  icing is white and colours are clearer; the hard shadow line across the cake
+  is gone. Metals and glaze reflect a painted room (`reflected_room.gdshader`,
+  on its own layer so cameras skip it). Clean glossy ganache, softer
+  buttercream, a semi-naked coat of real sponge layers, a new piped rose
+  (`RoseStamp`). The tag `before-light-and-building` is the version before.
+- **Audit round 2: building.** Stacking, leaning, eight clusters, and piping
+  that can be changed afterwards (see "Building upwards"). New
+  `building_tests`, the `building` input test and `stack_bench`.
 
 - **Checkpoint A feedback: chocolate, treats, edible glitter.** Chocolate and
   treats remodelled, each part with its own surface (`SweetSkin`,

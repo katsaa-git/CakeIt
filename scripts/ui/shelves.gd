@@ -619,7 +619,7 @@ class DecorationShelf extends HBoxContainer:
 		var space := Control.new()
 		space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs.add_child(space)
-		var arrange := Shelves.pill("Move placed ones", "Pick up, turn, resize or remove what is already on the cake  (M)")
+		var arrange := Shelves.pill("Move placed ones", "Pick up, turn, lean, resize or remove what is already on the cake, piping too  (M)")
 		arrange.custom_minimum_size = Vector2(0.0, 34.0)
 		arrange.add_theme_font_size_override("font_size", 15)
 		arrange.add_theme_stylebox_override("normal", UiTheme.button_style(UiTheme.PANEL_SOLID, UiTheme.PANEL_BORDER))
@@ -732,6 +732,8 @@ class DecorationShelf extends HBoxContainer:
 				_hint.text = "Drag along the top edge of a tier. Spin the cake to go all the way round."
 			DecorationDefinition.Placement.BAND:
 				_hint.text = "Drag round the side of a tier, or click to wrap it all the way round."
+			DecorationDefinition.Placement.CLUSTER:
+				_hint.text = "Drag to build a bank of them, or click for one bunch."
 			_:
 				_hint.text = "Click to place; turn it with Shift + wheel." + (" Goes on top of a tier." if definition.top_only else "")
 		if definition.color_mode == DecorationDefinition.ColorMode.FIXED:
@@ -767,6 +769,7 @@ class ArrangeShelf extends HBoxContainer:
 		tool.selection_changed.connect(_refresh)
 		tool.edited.connect(_refresh_numbers)
 		context.model.decoration_added.connect(func(_d: DecorationData) -> void: _refresh_empty.call_deferred())
+		context.model.stroke_added.connect(func(_s: StrokeData) -> void: _refresh_empty.call_deferred())
 		context.model.reset.connect(func() -> void: _refresh_empty.call_deferred())
 		_refresh()
 
@@ -777,6 +780,7 @@ class ArrangeShelf extends HBoxContainer:
 	var _empty_title: Label
 	var _empty_text: Label
 	var _all: Button
+	var _all_piping: Button
 
 	func _build_empty() -> void:
 		_empty = HBoxContainer.new()
@@ -791,10 +795,14 @@ class ArrangeShelf extends HBoxContainer:
 		words.add_child(_empty_title)
 		_empty_text = UiTheme.caption("", true, 16)
 		words.add_child(_empty_text)
-		_all = _pill("Choose everything", "Every decoration on the cake  (Ctrl+A)")
+		_all_piping = _pill("All piping", "Every line, shell and rose piped on the cake")
+		_all_piping.pressed.connect(func() -> void: tool.select_strokes(context.model.strokes.map(func(stroke: StrokeData) -> int: return stroke.id)))
+		_all_piping.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_all = _pill("All decorations", "Every decoration on the cake  (Ctrl+A)")
 		_all.pressed.connect(tool.select_all)
 		_all.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_empty.add_child(_all)
+		_empty.add_child(_all_piping)
 		var add := _pill("Add decorations", "Back to placing new ones  (V)")
 		add.pressed.connect(func() -> void: context.tool_requested.emit(&"decorate"))
 		add.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -882,16 +890,21 @@ class ArrangeShelf extends HBoxContainer:
 		return button
 
 	func _refresh_empty() -> void:
-		var bare: bool = context.model.decorations.is_empty()
-		_empty_title.text = "No decorations on the cake yet" if bare else "Click a decoration to pick it up"
-		_empty_text.text = "Add a few first, then come back to move them about." if bare else "Drag it anywhere on the cake. Double-click takes a whole string or spray."
-		_all.visible = not bare
+		var bare: bool = context.model.item_count() == 0
+		_empty_title.text = "Nothing on the cake to arrange yet" if bare else "Click a decoration or some piping to pick it up"
+		_empty_text.text = "Pipe or decorate first, then come back to change it." if bare else "Drag it anywhere on the cake, even onto other pieces. Double-click takes a whole string or set."
+		_all.visible = not context.model.decorations.is_empty()
+		_all_piping.visible = not context.model.strokes.is_empty()
 
 	func _refresh() -> void:
 		var pieces: Array[DecorationData] = tool.selection()
-		_empty.visible = pieces.is_empty()
-		_full.visible = not pieces.is_empty()
+		_empty.visible = not tool.has_selection()
+		_full.visible = tool.has_selection()
 		_refresh_empty()
+		if tool.has_piping():
+			_refresh_piping()
+			return
+		_card.tip = null
 		if pieces.is_empty():
 			if _text.has_focus():
 				_text.release_focus()
@@ -917,7 +930,32 @@ class ArrangeShelf extends HBoxContainer:
 					break
 		_refresh_numbers()
 
+	func _refresh_piping() -> void:
+		var lines: Array[StrokeData] = tool.strokes.selection()
+		if lines.is_empty():
+			return
+		var how: TechniqueDefinition = Content.technique(lines[0].technique_id)
+		var same: bool = lines.all(func(stroke: StrokeData) -> bool: return stroke.technique_id == lines[0].technique_id and stroke.tip_id == lines[0].tip_id)
+		_card.thumbnail = null
+		_card.tint_thumbnail = false
+		_card.tip = Content.tip(lines[0].tip_id)
+		_card.title = "Piping" if not same or how == null else how.display_name
+		_count.visible = lines.size() > 1
+		_count.text = "%d strokes" % lines.size()
+		_set.visible = tool.has_more_in_set()
+		_straighten.visible = false
+		_words.visible = false
+		_refresh_numbers()
+
 	func _refresh_numbers() -> void:
+		if tool.has_piping():
+			var lines: Array[StrokeData] = tool.strokes.selection()
+			if not lines.is_empty():
+				_card.color = lines[0].color
+				_card.queue_redraw()
+			_size_label.text = "%d%%" % roundi(tool.shown_size() * 100.0)
+			_size_box.modulate.a = 1.0
+			return
 		var pieces: Array[DecorationData] = tool.selection()
 		if pieces.is_empty():
 			return

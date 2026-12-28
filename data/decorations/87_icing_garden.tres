@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_mix.gd" id="2_mix"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_member.gd" id="3_member"]
+
+[sub_resource type="Resource" id="M0"]
+script = ExtResource("3_member")
+decoration = &"icing_hydrangea"
+role = 0
+reach = 0.14
+weight = 1
+colors = PackedColorArray(0.725, 0.784, 0.933, 1, 0.812, 0.753, 0.918, 1, 0.847, 0.886, 0.965, 1)
+
+[sub_resource type="Resource" id="M1"]
+script = ExtResource("3_member")
+decoration = &"icing_dahlia"
+role = 0
+reach = 0.14
+weight = 0.8
+colors = PackedColorArray(0.969, 0.725, 0.659, 1, 0.957, 0.663, 0.722, 1)
+
+[sub_resource type="Resource" id="M2"]
+script = ExtResource("3_member")
+decoration = &"icing_daisy"
+role = 1
+reach = 0.09
+weight = 1.2
+colors = PackedColorArray(1.000, 0.980, 0.949, 1)
+
+[sub_resource type="Resource" id="M3"]
+script = ExtResource("3_member")
+decoration = &"icing_blossom"
+role = 2
+reach = 0.06
+weight = 1.4
+colors = PackedColorArray(0.984, 0.890, 0.878, 1, 1.000, 0.953, 0.812, 1, 0.851, 0.800, 0.941, 1)
+
+[sub_resource type="Resource" id="M4"]
+script = ExtResource("3_member")
+decoration = &"icing_leaf"
+role = 3
+reach = 0.1
+weight = 1
+colors = PackedColorArray(0.561, 0.725, 0.541, 1, 0.647, 0.780, 0.604, 1)
+
+[sub_resource type="Resource" id="Mix"]
+script = ExtResource("2_mix")
+width = 0.22
+members = Array[ExtResource("3_member")]([SubResource("M0"), SubResource("M1"), SubResource("M2"), SubResource("M3"), SubResource("M4")])
+
+[resource]
+script = ExtResource("1_def")
+id = &"icing_garden"
+display_name = "Icing Garden"
+description = "Hydrangeas, dahlias, daisies and blossoms, all made of buttercream."
+category = &"clusters"
+sort_order = 7
+tags = PackedStringArray("floral", "whimsical")
+placement = 5
+cluster = SubResource("Mix")
+color_mode = 2
+colors = PackedColorArray(1, 1, 1, 1)
+roughness = 0.5

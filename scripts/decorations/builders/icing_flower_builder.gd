@@ -5,7 +5,7 @@ extends DecorationBuilder
 ## petals with soft, rounded edges (PetalShape with a thickness), drawn by
 ## icing.gdshader. `shape_seed` gives another one piped by the same hand.
 
-enum Kind { ROSE, ROSEBUD, PEONY, RANUNCULUS, CARNATION, CHRYSANTHEMUM, HYDRANGEA, BLOSSOM, DAISY, LEAF, DAHLIA }
+enum Kind { ROSE, ROSEBUD, PEONY, RANUNCULUS, CARNATION, CHRYSANTHEMUM, HYDRANGEA, BLOSSOM, DAISY, LEAF, DAHLIA, PIPED_ROSE }
 
 @export var kind: Kind = Kind.ROSE
 ## Radius of the flower (half the length of the leaf), in game units.
@@ -24,6 +24,13 @@ const ROSE: Array = [
 	[6, 0.33, 0.6, 0.41, 0.98, 1.06, 0.14],
 	[7, 0.4, 0.6, 0.44, 0.6, 0.66, 0.07],
 	[8, 0.43, 0.6, 0.44, 0.26, 0.32, 0.03],
+]
+## Fewer, fatter petals: piped straight onto the cake (RoseStamp).
+const PIPED_ROSE: Array = [
+	[3, 0.13, 0.56, 0.32, 1.48, 1.64, 0.36],
+	[5, 0.24, 0.62, 0.38, 1.24, 1.36, 0.22],
+	[6, 0.35, 0.64, 0.46, 0.84, 0.92, 0.1],
+	[7, 0.42, 0.62, 0.5, 0.36, 0.42, 0.04],
 ]
 const ROSEBUD: Array = [
 	[3, 0.14, 0.9, 0.4, 1.46, 1.72, 0.3],
@@ -67,6 +74,10 @@ func build() -> MeshArrays:
 			_heart(out, rng, 0.12, 0.86)
 			_mound(out, 0.5, 0.5)
 			_rings(out, rng, ROSE)
+		Kind.PIPED_ROSE:
+			_heart(out, rng, 0.14, 0.86)
+			_mound(out, 0.5, 0.45)
+			_rings(out, rng, PIPED_ROSE)
 		Kind.ROSEBUD:
 			_heart(out, rng, 0.17, 1.1)
 			_mound(out, 0.42, 0.6)
@@ -163,7 +174,7 @@ func _rings(out: MeshArrays, rng: RandomNumberGenerator, rings: Array) -> void:
 			petal.ruffle = 0.016
 			petal.ruffle_count = 4.0
 			match kind:
-				Kind.ROSE, Kind.ROSEBUD:
+				Kind.ROSE, Kind.ROSEBUD, Kind.PIPED_ROSE:
 					petal.roll = 0.35 * outer
 				Kind.PEONY:
 					petal.ruffle = 0.026

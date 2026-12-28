@@ -25,7 +25,7 @@ uniform float prev_shine : hint_range(0.0, 1.0) = 0.0;
 uniform float tier_radius = 1.4;
 uniform float tier_height = 1.1;
 uniform float highlight : hint_range(0.0, 1.0) = 0.0;
-uniform vec3 sponge_color : source_color = vec3(0.91, 0.77, 0.56);
+uniform vec3 sponge_color : source_color = vec3(0.95, 0.84, 0.66);
 uniform vec3 filling_color : source_color = vec3(0.99, 0.95, 0.88);
 uniform float layers = 3.0;
 uniform float seed = 0.0;
@@ -299,25 +299,42 @@ void fragment() {
 	vec4 bubble = frost_bubbles(p + seed, 13.0, 0.3, 0.0075) * frost_visible(60.0, pixel) * (1.0 - 0.6 * smooth_now);
 	slope += bubble.xyz * 0.55;
 
-	// Semi-naked sides: golden sponge layers with creamy filling at the seams,
-	// seen through a thin scraped veil of frosting that is thicker in patches,
-	// at the seams and along the top and bottom edges.
+	// Semi-naked sides: baked sponge layers with creamy filling between them,
+	// seen through a thin scraped veil of frosting. The scraper presses it into
+	// the seams and edges and wipes it nearly off the middle of each layer.
 	float y01 = clamp(p.y / tier_height, 0.0, 1.0);
-	float band = fract(y01 * layers);
-	float seam = 1.0 - smoothstep(0.03, 0.08, min(band, 1.0 - band));
-	seam *= step(0.06, y01) * step(y01, 0.94);
-	float crumb = n3(p * 2.6 + vec3(seed));
-	vec3 sponge = srgb_to_linear(sponge_color) * (0.93 + 0.1 * crumb);
-	vec3 inside = mix(sponge, srgb_to_linear(filling_color), seam);
-	float streak = n3(vec3(p.x * 0.5, p.y * 3.0, p.z * 0.5) + vec3(seed + 0.45));
-	float patches = n3(vec3(p.x * 0.18, p.y * 0.9, p.z * 0.18) + vec3(seed + 0.9));
-	float cover = smoothstep(0.42, 0.72, streak * 0.55 + patches * 0.6);
-	cover = max(cover, seam * 0.85);
-	cover = max(cover, smoothstep(0.86, 0.97, y01));
-	cover = max(cover, 1.0 - smoothstep(0.0, 0.06, y01));
-	float frost_mask = max(mix(0.4, 1.0, cover), top_w);
+	vec3 sponge = srgb_to_linear(sponge_color);
+	float frost_mask = 1.0;
+	vec3 inside = color_now;
+	vec3 pores = vec3(0.0);
+	if (coated_now < 0.999) {
+		vec4 wander = frost_noise(p * vec3(2.2, 0.6, 2.2) + seed * 3.0);
+		float at_layer = y01 * layers + wander.x * 0.05;
+		float band = fract(at_layer);
+		float to_seam = min(band, 1.0 - band) * tier_height / layers;
+		float inner = step(0.35, at_layer) * step(at_layer, layers - 0.35);
+		float filling = (1.0 - smoothstep(0.016, 0.03, to_seam)) * inner;
+		// Open crumb: small holes and golden mottling, browner at the crust.
+		vec4 crumb = frost_noise(p * 34.0 + seed) * frost_visible(34.0, pixel);
+		vec4 hole = frost_noise(p * 70.0 + seed + 5.0) * frost_visible(70.0, pixel);
+		float pit = smoothstep(0.25, 0.75, hole.x) + 0.6 * smoothstep(0.35, 0.8, crumb.x);
+		float crust = smoothstep(0.1, 0.03, to_seam);
+		sponge *= 1.0 + 0.08 * frost_noise(p * 6.0 + seed).x + 0.07 * crumb.x;
+		sponge = mix(sponge, sponge * vec3(0.84, 0.68, 0.5), crust * 0.6);
+		sponge = mix(sponge, sponge * vec3(0.74, 0.62, 0.5), clamp(pit, 0.0, 1.0) * 0.6);
+		inside = mix(sponge, srgb_to_linear(filling_color), filling);
+		float swipe = frost_noise(p * vec3(1.3, 3.6, 1.3) + seed * 7.0).x + 0.45 * frost_noise(p * vec3(3.4, 13.0, 3.4) + seed * 5.0).x;
+		float veil = mix(0.16, 0.8, smoothstep(-0.55, 0.85, swipe));
+		// Holes stay open under a thin scrape.
+		veil *= 1.0 - 0.45 * clamp(pit, 0.0, 1.0);
+		float edge_y = min(p.y, tier_height - p.y) + 0.03 * wander.x;
+		veil = max(veil, 1.0 - smoothstep(0.03, 0.11, edge_y));
+		veil = max(veil, filling * 0.85);
+		frost_mask = max(veil, top_w);
+		pores = (hole.yzw * 70.0 * 0.0006 + crumb.yzw * 34.0 * 0.0009) * (1.0 - frost_mask) * (1.0 - coated_now);
+	}
 	vec3 naked = mix(inside, color_now, frost_mask);
-	float naked_rough = mix(0.75, 0.5, frost_mask);
+	float naked_rough = mix(0.85, 0.52, frost_mask);
 
 	vec3 albedo = mix(naked, color_now, coated_now);
 	if (paint_color.a > 0.002) {
@@ -333,8 +350,8 @@ void fragment() {
 	float hollow = clamp(0.5 - height * 26.0, 0.0, 1.0) * 0.6 + bubble.w * 0.8;
 	albedo = mix(albedo, albedo * albedo * 0.35 + albedo * 0.6, hollow * 0.6);
 	albedo *= 0.985 + 0.03 * frost_noise(p * 1.8 + seed * 9.0).x;
-	// The spreading ridge and bare sponge crumbs use their height as it comes.
-	float rough_height = ridge * 1.2 + (1.0 - coated_now) * (1.0 - frost_mask) * crumb * 0.5;
+	// The spreading ridge uses its height as it comes.
+	float rough_height = ridge * 1.2;
 	if (rough_height > 0.0001) {
 		vec3 dpdx = dFdx(VERTEX);
 		vec3 dpdy = dFdy(VERTEX);
@@ -350,6 +367,7 @@ void fragment() {
 		}
 	}
 	slope *= mix(frost_mask, 1.0, coated_now);
+	slope += pores;
 	// Steep sides are the mesh's job as well; do not let the light overshoot.
 	slope += paint_slope * min(1.0, 2.2 / max(length(paint_slope), 0.001));
 	slope = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * slope;

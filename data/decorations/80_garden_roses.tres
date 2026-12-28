@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_mix.gd" id="2_mix"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_member.gd" id="3_member"]
+
+[sub_resource type="Resource" id="M0"]
+script = ExtResource("3_member")
+decoration = &"icing_rose"
+role = 0
+reach = 0.15
+weight = 2
+colors = PackedColorArray(0.957, 0.663, 0.722, 1, 0.969, 0.776, 0.812, 1, 0.933, 0.561, 0.651, 1, 0.984, 0.890, 0.878, 1)
+
+[sub_resource type="Resource" id="M1"]
+script = ExtResource("3_member")
+decoration = &"icing_ranunculus"
+role = 1
+reach = 0.115
+weight = 1.5
+colors = PackedColorArray(0.984, 0.827, 0.706, 1, 0.992, 0.933, 0.878, 1, 0.973, 0.749, 0.639, 1)
+
+[sub_resource type="Resource" id="M2"]
+script = ExtResource("3_member")
+decoration = &"icing_rose"
+role = 1
+reach = 0.105
+weight = 1
+colors = PackedColorArray(0.984, 0.827, 0.706, 1, 0.992, 0.933, 0.878, 1, 0.973, 0.749, 0.639, 1)
+
+[sub_resource type="Resource" id="M3"]
+script = ExtResource("3_member")
+decoration = &"icing_rosebud"
+role = 2
+reach = 0.065
+weight = 1
+colors = PackedColorArray(0.957, 0.663, 0.722, 1, 0.969, 0.776, 0.812, 1, 0.933, 0.561, 0.651, 1, 0.984, 0.890, 0.878, 1)
+
+[sub_resource type="Resource" id="M4"]
+script = ExtResource("3_member")
+decoration = &"babys_breath"
+role = 2
+reach = 0.085
+weight = 0.8
+
+[sub_resource type="Resource" id="M5"]
+script = ExtResource("3_member")
+decoration = &"leaves"
+role = 3
+reach = 0.12
+weight = 1
+
+[sub_resource type="Resource" id="Mix"]
+script = ExtResource("2_mix")
+width = 0.22
+members = Array[ExtResource("3_member")]([SubResource("M0"), SubResource("M1"), SubResource("M2"), SubResource("M3"), SubResource("M4"), SubResource("M5")])
+
+[resource]
+script = ExtResource("1_def")
+id = &"garden_roses"
+display_name = "Garden Roses"
+description = "Buttercream roses and ranunculus with buds, gypsophila and leaves. A wedding cake in one drag."
+category = &"clusters"
+sort_order = 0
+tags = PackedStringArray("floral", "romantic")
+placement = 5
+cluster = SubResource("Mix")
+color_mode = 2
+colors = PackedColorArray(1, 1, 1, 1)
+roughness = 0.5

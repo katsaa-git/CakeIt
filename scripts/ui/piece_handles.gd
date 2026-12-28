@@ -1,7 +1,7 @@
 class_name PieceHandles
 extends Control
-## The controls that float round the chosen decoration: a ring with a knob to
-## turn it and one to resize it, and a small bar to copy, take the whole set,
+## The controls that float round what is chosen: a ring with knobs to turn it,
+## resize it and lean it over, and a small bar to copy, take the whole set,
 ## straighten or remove. They follow the piece as the cake or the camera
 ## turns, and step aside while it is being dragged.
 
@@ -10,6 +10,9 @@ const MAX_RADIUS: float = 170.0
 ## Where the knobs sit on the ring (screen angles).
 const TURN_AT: float = -PI * 0.25
 const SIZE_AT: float = PI * 0.25
+const TILT_AT: float = PI
+## How far a piece leans for each pixel the tilt knob is dragged.
+const TILT_PER_PIXEL: float = 0.011
 ## Used instead when the shelf would cover the size knob.
 const SIZE_AT_HIGH: float = -PI * 0.75
 const SHELF_ROOM: float = 185.0
@@ -66,6 +69,7 @@ class Knob extends Control:
 var tool: ArrangeTool
 var turn_knob: Knob
 var size_knob: Knob
+var tilt_knob: Knob
 var bar: PanelContainer
 
 var _set_button: IconButton
@@ -82,6 +86,8 @@ var _applied: float = 0.0
 var _start_distance: float = 1.0
 var _start_size: float = 1.0
 var _drawn: Array = []
+var _tilt_from := Vector2.ZERO
+var _tilt_shift := Vector2.ZERO
 
 
 func setup(new_tool: ArrangeTool) -> void:
@@ -99,6 +105,11 @@ func setup(new_tool: ArrangeTool) -> void:
 	size_knob.dragged.connect(_size_to)
 	size_knob.let_go.connect(_end)
 	add_child(size_knob)
+	tilt_knob = Knob.new(&"tilt", "Drag any way to lean it over  (Ctrl + arrow keys)")
+	tilt_knob.grabbed.connect(_begin_tilt)
+	tilt_knob.dragged.connect(_tilt_to)
+	tilt_knob.let_go.connect(_end)
+	add_child(tilt_knob)
 	bar = PanelContainer.new()
 	bar.name = "Bar"
 	bar.add_theme_stylebox_override("panel", UiTheme.panel_style(20, 4.0))
@@ -151,6 +162,8 @@ func _process(delta: float) -> void:
 	_radius = clampf(float(wanted["radius"]), MIN_RADIUS, MAX_RADIUS)
 	turn_knob.visible = _ring
 	size_knob.visible = tool.can_resize()
+	tilt_knob.visible = _ring and tool.can_tilt()
+	tilt_knob.position = _center + Vector2.from_angle(TILT_AT) * _radius + (_tilt_shift if tilt_knob.held else Vector2.ZERO) - tilt_knob.size * 0.5
 	turn_knob.position = _center + Vector2.from_angle(TURN_AT + (_swept if turn_knob.held else 0.0)) * _radius - turn_knob.size * 0.5
 	if not size_knob.held:
 		_size_at = SIZE_AT_HIGH if _center.y + _radius * 0.71 + 22.0 > size.y - SHELF_ROOM else SIZE_AT
@@ -161,7 +174,7 @@ func _process(delta: float) -> void:
 	if place.y < 90.0:
 		place.y = _center.y + _radius + 26.0
 	bar.position = place.clamp(Vector2(130.0, 90.0), Vector2(screen.x - 270.0 - bar.size.x, screen.y - 210.0 - bar.size.y))
-	bar.visible = not turn_knob.held and not size_knob.held
+	bar.visible = not turn_knob.held and not size_knob.held and not tilt_knob.held
 	if _readout.visible:
 		_readout.reset_size()
 		_readout.position = _center - Vector2(_readout.size.x * 0.5, _radius + _readout.size.y + 16.0)
@@ -176,6 +189,7 @@ func _set_live(live: bool) -> void:
 	var filter: Control.MouseFilter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
 	turn_knob.mouse_filter = filter
 	size_knob.mouse_filter = filter
+	tilt_knob.mouse_filter = filter
 	bar.mouse_filter = filter
 	for button: Control in bar.get_child(0).get_children():
 		button.mouse_filter = filter
@@ -214,6 +228,21 @@ func _turn_to(at: Vector2) -> void:
 		tool.turn_by(-(goal - _applied))
 		_applied = goal
 	_show_readout("%d°" % roundi(rad_to_deg(_applied)))
+
+
+func _begin_tilt() -> void:
+	tool.adjusting = true
+	_tilt_from = tilt_knob.global_position + tilt_knob.size * 0.5
+	_tilt_shift = Vector2.ZERO
+	_show_readout("Lean")
+
+
+func _tilt_to(at: Vector2) -> void:
+	var goal: Vector2 = at - _tilt_from
+	var step: Vector2 = (goal - _tilt_shift) * TILT_PER_PIXEL
+	tool.tilt_by(Vector2(step.x, -step.y))
+	_tilt_shift = goal
+	_show_readout("%d°" % roundi(rad_to_deg(tool.shown_tilt())))
 
 
 func _begin_size() -> void:

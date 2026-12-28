@@ -183,6 +183,13 @@ func remove_decoration(decoration_id: int) -> DecorationData:
 	return null
 
 
+func stroke_by_id(stroke_id: int) -> StrokeData:
+	var index: int = _insert_index(strokes, stroke_id)
+	if index < strokes.size() and strokes[index].id == stroke_id:
+		return strokes[index]
+	return null
+
+
 func decoration_by_id(decoration_id: int) -> DecorationData:
 	var index: int = _insert_index(decorations, decoration_id)
 	if index < decorations.size() and decorations[index].id == decoration_id:

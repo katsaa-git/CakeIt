@@ -8,6 +8,8 @@ extends DecoratingTool
 ##   RIM      drag along a tier's top edge to pour a drip over it (ganache).
 ##   BAND     drag round the side of a tier to wrap a ribbon there; a click
 ##            wraps it all the way round (snapping to the base or top edge).
+##   CLUSTER  drag to build a bank of flowers, leaves and berries; a click
+##            leaves one bunch.
 ## A soft ghost shows exactly what will land where, turned as it will be. Everything placed
 ## in one press is a single undo step; while the button is held, pieces show
 ## in a temporary layer and become real on release.
@@ -33,11 +35,14 @@ var _spray: float = 0.0
 var _last_placed := Vector3.ZERO
 var _last_world := Vector3.ZERO
 var _warned: bool = false
+## Whether this press began on a decoration.
+var _on_piece: bool = false
 var _press_at := Vector2.ZERO
 ## The little differences of the next piece, thrown before it is placed so the
 ## ghost can show them: turn, tilt direction, tilt, size, seed.
 var _roll: Array = [0.0, 0.0, 0.0, 0.0, 0]
 var _ghost_words: String = ""
+var _cluster: ClusterLayer
 
 # Rim (drip) state: the tier, and the unwrapped angles swept so far.
 var _rim_tier: int = 0
@@ -106,6 +111,20 @@ func is_busy() -> bool:
 	return _pressing
 
 
+## New pieces rest on those already there. A string begun on the cake stays on
+## it; drips and ribbons go round the tier itself.
+func builds_on_pieces() -> bool:
+	var def: DecorationDefinition = definition()
+	if def == null or PieceMoves.goes_round(def):
+		return false
+	return not _pressing or _on_piece or def.placement != DecorationDefinition.Placement.LINE
+
+
+## What a piece put down at `hit` rests on.
+static func rest_of(hit: CakePicker.Hit) -> int:
+	return hit.item_id if hit.kind == &"decoration" or hit.kind == &"stroke" else 0
+
+
 func definition() -> DecorationDefinition:
 	return context.decoration as DecorationDefinition
 
@@ -118,10 +137,11 @@ func press(hit: CakePicker.Hit, screen_position: Vector2) -> bool:
 	_press_at = screen_position
 	_pending.clear()
 	_warned = false
+	_on_piece = hit.kind == &"decoration"
 	_last_world = hit.world_position
 	match def.placement:
 		DecorationDefinition.Placement.SINGLE, DecorationDefinition.Placement.LINE:
-			_place(def, hit.tier_id, hit.local_position, PieceMoves.calm_normal(hit, context.model))
+			_place(def, hit.tier_id, hit.local_position, PieceMoves.calm_normal(hit, context.model), rest_of(hit))
 			_last_placed = hit.cake_position
 		DecorationDefinition.Placement.SCATTER:
 			# A little burst straight away, so a single click leaves something.
@@ -129,6 +149,8 @@ func press(hit: CakePicker.Hit, screen_position: Vector2) -> bool:
 			_spray_some(def, hit)
 		DecorationDefinition.Placement.RIM, DecorationDefinition.Placement.BAND:
 			_begin_rim(def, hit)
+		DecorationDefinition.Placement.CLUSTER:
+			_begin_cluster(def, hit)
 	return true
 
 
@@ -137,6 +159,7 @@ func release() -> void:
 		return
 	_pressing = false
 	var def: DecorationDefinition = definition()
+	_cluster = null
 	if _rim_decoration != null:
 		_finish_rim()
 	# Pieces still popping carry on in the tier's own layer.
@@ -178,7 +201,7 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 			if hit != null:
 				var step: float = def.spacing * def.radius() * _size_scale(def)
 				if hit.cake_position.distance_to(_last_placed) >= step:
-					_place(def, hit.tier_id, hit.local_position, hit.cake_normal)
+					_place(def, hit.tier_id, hit.local_position, hit.cake_normal, rest_of(hit))
 					_last_placed = hit.cake_position
 		DecorationDefinition.Placement.SCATTER:
 			if hit != null:
@@ -186,6 +209,8 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 				_spray_some(def, hit)
 		DecorationDefinition.Placement.RIM, DecorationDefinition.Placement.BAND:
 			_update_rim(hit, screen_position)
+		DecorationDefinition.Placement.CLUSTER:
+			_grow_cluster(screen_position)
 
 
 # --- Making pieces ------------------------------------------------------------
@@ -204,14 +229,15 @@ func _slide(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
 	if not _allowed(def, normal):
 		return
 	if _pending.is_empty():
-		_place(def, hit.tier_id, hit.local_position, normal)
+		_place(def, hit.tier_id, hit.local_position, normal, rest_of(hit))
 		return
 	var piece: DecorationData = _pending[0]
 	var basis: Basis = _placement_basis(def, normal)
 	if piece.tier_id != hit.tier_id:
 		_preview_layer(piece.tier_id).remove(piece)
 		piece.tier_id = hit.tier_id
-	piece.transform = Transform3D(basis, hit.local_position - normal * PieceMoves.sink(def, basis.get_scale().y))
+	piece.transform = Transform3D(basis, hit.local_position - normal * PieceMoves.depth(def, piece.rng_seed, basis, normal))
+	piece.rest_id = rest_of(hit)
 	var layer: DecorationLayer = _preview_layer(piece.tier_id)
 	layer.pop_new = false
 	layer.update(piece)
@@ -279,7 +305,7 @@ func _allowed(def: DecorationDefinition, normal: Vector3) -> bool:
 	return not def.top_only or normal.y > 0.6
 
 
-func _place(def: DecorationDefinition, tier_id: int, local_position: Vector3, normal: Vector3) -> void:
+func _place(def: DecorationDefinition, tier_id: int, local_position: Vector3, normal: Vector3, rest: int = 0) -> void:
 	if not _allowed(def, normal):
 		if not _warned:
 			_warned = true
@@ -290,8 +316,8 @@ func _place(def: DecorationDefinition, tier_id: int, local_position: Vector3, no
 	decoration.id = context.model.new_id()
 	decoration.def_id = def.id
 	decoration.tier_id = tier_id
-	var sink: float = def.sink * def.radius() * basis.get_scale().y
-	decoration.transform = Transform3D(basis, local_position - normal.normalized() * sink)
+	decoration.rest_id = rest
+	decoration.transform = Transform3D(basis, local_position - normal.normalized() * PieceMoves.depth(def, _roll[4], basis, normal))
 	decoration.color = _piece_color(def)
 	decoration.shine = _piece_shine(def)
 	decoration.rng_seed = _roll[4]
@@ -317,9 +343,79 @@ func _spray_some(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
 		var r: float = reach * sqrt(_rng.randf())
 		var a: float = _rng.randf() * TAU
 		var p: Vector3 = hit.cake_position + (t1 * cos(a) + t2 * sin(a)) * r
-		var landing: CakePicker.Hit = context.picker.pick_ray(p + n * 0.3, -n)
+		var landing: CakePicker.Hit = context.picker.pick_ray_on(p + n * 0.3, -n)
 		if landing != null:
-			_place(def, landing.tier_id, landing.local_position, landing.cake_normal)
+			_place(def, landing.tier_id, landing.local_position, landing.cake_normal, rest_of(landing))
+
+
+# --- Clusters --------------------------------------------------------------------
+
+func _begin_cluster(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
+	_cluster = ClusterLayer.new()
+	_cluster.mix = def.cluster
+	_cluster.size = _size_scale(def)
+	_cluster.tier_id = hit.tier_id
+	_cluster.rng = _rng
+	_cluster.palette = context.mix
+	_cluster.new_id = context.model.new_id
+	var base := Vector3(0.0, context.model.tier_base_y(hit.tier_id), 0.0)
+	var tier_id: int = hit.tier_id
+	_cluster.ground = func(p: Vector3, n: Vector3) -> Array:
+		var landing: CakePicker.Hit = context.picker.pick_ray_on(p + base + n * 0.5, -n)
+		if landing == null or landing.tier_id != tier_id:
+			return []
+		return [landing.local_position, PieceMoves.calm_normal(landing, context.model), rest_of(landing)]
+	_lay_cluster(def, hit)
+
+
+## Follows everything the pointer did since the last frame, so a quick drag
+## leaves no gaps.
+func _grow_cluster(screen_position: Vector2) -> void:
+	var def: DecorationDefinition = definition()
+	if _cluster == null:
+		return
+	var way: PackedVector2Array = trail
+	if way.is_empty() or way[way.size() - 1] != screen_position:
+		way.append(screen_position)
+	var from: Vector2 = _press_at
+	for point in way:
+		var parts: int = clampi(ceili(from.distance_to(point) / 24.0), 1, 24)
+		for k in range(1, parts + 1):
+			# (The cake itself: the bank being built must not climb its own back.)
+			var hit: CakePicker.Hit = context.picker.pick(from.lerp(point, float(k) / float(parts)))
+			if hit != null and hit.tier_id == _cluster.tier_id:
+				_lay_cluster(def, hit)
+		from = point
+	_press_at = from
+
+
+func _lay_cluster(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
+	var fresh: Array[DecorationData] = _cluster.advance(hit.local_position, PieceMoves.calm_normal(hit, context.model))
+	if fresh.is_empty():
+		return
+	var layer: DecorationLayer = _preview_layer(_cluster.tier_id)
+	for piece in fresh:
+		_pending.append(piece)
+		layer.add(piece)
+	piece_placed.emit(def, hit.world_position)
+
+
+## Lays a cluster along a path (tier-local points), as a drag would.
+func lay_cluster(def: DecorationDefinition, tier_id: int, points: PackedVector3Array, normals: PackedVector3Array) -> void:
+	context.set_decoration(def)
+	_pressing = true
+	_pending.clear()
+	for i in range(points.size()):
+		var hit := CakePicker.Hit.new()
+		hit.tier_id = tier_id
+		hit.local_position = points[i]
+		hit.cake_normal = normals[i]
+		hit.world_position = context.picker.to_world(points[i] + Vector3(0.0, context.model.tier_base_y(tier_id), 0.0))
+		if i == 0:
+			_begin_cluster(def, hit)
+		else:
+			_lay_cluster(def, hit)
+	release()
 
 
 func _preview_layer(tier_id: int) -> DecorationLayer:
@@ -441,7 +537,7 @@ func _piece_shine(def: DecorationDefinition) -> float:
 func _refresh_ghost() -> void:
 	var def: DecorationDefinition = definition()
 	_ghost_definition = def
-	if def == null or def.placement == DecorationDefinition.Placement.SCATTER or def.placement == DecorationDefinition.Placement.RIM or def.placement == DecorationDefinition.Placement.BAND:
+	if def == null or def.placement == DecorationDefinition.Placement.SCATTER or def.placement == DecorationDefinition.Placement.RIM or def.placement == DecorationDefinition.Placement.BAND or def.placement == DecorationDefinition.Placement.CLUSTER:
 		_ghost.mesh = null
 		return
 	_ghost.mesh = def.mesh()
@@ -461,14 +557,15 @@ func _show_cursor(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
 		_brush.visible = false
 		return
 	var spin: Basis = context.picker.spin_root.global_basis
-	var scatter: bool = def.placement == DecorationDefinition.Placement.SCATTER
+	var cluster: bool = def.placement == DecorationDefinition.Placement.CLUSTER
+	var scatter: bool = def.placement == DecorationDefinition.Placement.SCATTER or cluster
 	var rim: bool = def.placement == DecorationDefinition.Placement.RIM or def.placement == DecorationDefinition.Placement.BAND
 	if scatter or rim:
 		# A ring on the surface: the spray area, or where the drip will pour.
 		_ghost.visible = false
 		_brush.visible = true
-		var radius: float = def.brush_radius * _size_scale(def) if scatter else 0.06
-		var up: Vector3 = hit.world_normal
+		var radius: float = (def.radius() if cluster else def.brush_radius) * _size_scale(def) if scatter else 0.06
+		var up: Vector3 = spin * PieceMoves.calm_normal(hit, context.model)
 		var forward: Vector3 = TubeBuilder.any_perpendicular(up)
 		_brush.global_transform = Transform3D(Basis(up.cross(forward), up, forward).scaled(Vector3.ONE * radius), hit.world_position + up * 0.004)
 		return
@@ -482,7 +579,7 @@ func _show_cursor(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
 	var allowed: bool = _allowed(def, normal)
 	_ghost.visible = _ghost.mesh != null
 	var basis: Basis = _placement_basis(def, normal)
-	var sink: float = PieceMoves.sink(def, basis.get_scale().y)
+	var sink: float = PieceMoves.depth(def, _roll[4], basis, normal)
 	_ghost.global_transform = Transform3D(spin * basis, hit.world_position - spin * normal * sink)
 	var color: Color = _ghost_material.albedo_color
 	color.a = GHOST_ALPHA if allowed else GHOST_ALPHA * 0.35

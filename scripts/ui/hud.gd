@@ -18,7 +18,7 @@ const TOOL_BUTTONS: Array = [
 	[&"coat", "Frosting coat", "C"],
 	[&"spatula", "Spatula: dabs, blending, texture, smoothing", "F"],
 	[&"decorate", "Decorations", "V"],
-	[&"arrange", "Arrange decorations", "M"],
+	[&"arrange", "Arrange decorations and piping", "M"],
 	[&"dust", "Glitter: edible sparkles", "L"],
 	[&"tiers", "Tiers", "T"],
 ]
@@ -405,7 +405,7 @@ func _build_help() -> void:
 		["B  C  F  V  M  L  T", "Piping, coat, spatula, decorations, arrange, glitter, tiers"],
 		["1 2 3  ·  [ ]  ·  Ctrl + wheel", "Size presets  ·  fine-tune size"],
 		[",  .  ·  Shift + wheel", "Turn a decoration, before or after placing it"],
-		["Delete  ·  Ctrl+D", "Remove or copy the chosen decoration"],
+		["Ctrl + arrows  ·  Delete  ·  Ctrl+D", "Lean, remove or copy what is chosen (piping too)"],
 		["Tab  ·  Q", "Next tip  ·  next technique, or spatula mode"],
 		["G  ·  ,  .", "Free, guided or full-ring piping  ·  closer or further apart"],
 		["N  ·  X  ·  -  =", "Straight, swags or waves  ·  repeat round the cake  ·  fewer or more"],

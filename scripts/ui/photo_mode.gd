@@ -11,16 +11,16 @@ signal photo_taken(image: Image, path: String)
 const SHAPES: Array = [["Wide", 16.0 / 9.0, Vector2i(3840, 2160)], ["Square", 1.0, Vector2i(2400, 2400)], ["Tall", 0.8, Vector2i(2160, 2700)]]
 ## name, brightness, contrast, saturation, darkest and lightest tint
 const LOOKS: Array = [
-	["Natural", 1.0, 1.03, 1.1, Color(0.0, 0.0, 0.0), Color(1.0, 1.0, 1.0)],
-	["Sunny", 1.05, 1.05, 1.22, Color(0.03, 0.01, 0.0), Color(1.0, 0.985, 0.92)],
-	["Dreamy", 1.06, 0.9, 0.98, Color(0.09, 0.06, 0.08), Color(1.0, 0.97, 0.98)],
-	["Vintage", 1.1, 1.0, 0.82, Color(0.09, 0.05, 0.05), Color(1.0, 0.96, 0.88)],
+	["Natural", 1.0, 1.08, 1.15, Color(0.0, 0.0, 0.0), Color(1.0, 1.0, 1.0)],
+	["Sunny", 1.04, 1.1, 1.26, Color(0.03, 0.01, 0.0), Color(1.0, 0.985, 0.92)],
+	["Dreamy", 1.0, 0.92, 1.02, Color(0.09, 0.06, 0.08), Color(1.0, 0.97, 0.98)],
+	["Vintage", 1.03, 1.03, 0.84, Color(0.09, 0.05, 0.05), Color(1.0, 0.96, 0.88)],
 ]
 ## name, sun colour, sun, fill, ambient energy
 const LIGHTS: Array = [
-	["Morning", Color(1.0, 0.9, 0.77), 1.55, 0.85, 0.42],
-	["Golden hour", Color(1.0, 0.72, 0.45), 2.4, 0.78, 0.42],
-	["Cloudy", Color(0.93, 0.95, 1.0), 0.6, 1.05, 0.56],
+	["Morning", Color(1.0, 0.95, 0.87), 1.7, 1.35, 0.5],
+	["Golden hour", Color(1.0, 0.72, 0.45), 2.5, 0.95, 0.42],
+	["Cloudy", Color(0.93, 0.95, 1.0), 0.5, 1.45, 0.68],
 ]
 const TOP_ROOM: float = 28.0
 const BOTTOM_ROOM: float = 142.0

@@ -71,7 +71,7 @@ func _take(camera: Camera3D, size: Vector2i) -> Image:
 		camera.free()
 		return null
 	_hide_tools(tools_root)
-	camera.cull_mask = 0xFFFFF & ~TOOL_LAYER
+	camera.cull_mask = 0xFFFFF & ~TOOL_LAYER & ~StudioLighting.REFLECTED_LAYER
 	var stage := SubViewport.new()
 	stage.size = size
 	stage.msaa_3d = get_viewport().msaa_3d

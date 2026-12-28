@@ -16,6 +16,8 @@ enum Placement {
 	RIM,
 	## Dragged round the side of a tier at one height (ribbons, lace trim).
 	BAND,
+	## A mix of other decorations, built up along a drag (ClusterLayer).
+	CLUSTER,
 }
 
 enum ColorMode {
@@ -48,6 +50,7 @@ const CATEGORIES: Array = [
 	[&"sweets", "Pearls"],
 	[&"chocolate", "Chocolate"],
 	[&"fondant", "Fondant"],
+	[&"clusters", "Clusters"],
 	[&"flowers", "Edible flowers"],
 	[&"icing_flowers", "Icing flowers"],
 	[&"fruit", "Fruit"],
@@ -106,6 +109,8 @@ const SHADER: Shader = preload("res://art/shaders/decoration.gdshader")
 @export_range(0.0, 1.0) var pearl: float = 0.0
 ## Soft velvet-like glow at grazing angles (satin ribbon, fuzzy fruit).
 @export_range(0.0, 1.0) var sheen: float = 0.0
+## CLUSTER: what it is made of (instead of a builder).
+@export var cluster: ClusterMix
 @export var casts_shadow: bool = true
 
 @export_group("Sizes")
@@ -205,6 +210,10 @@ func preview_mesh() -> ArrayMesh:
 			piece.path = PackedFloat32Array([PI * 0.5 - 0.1, PI * 0.5 - 0.1 + TAU])
 			piece.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.7), Vector3(0.0, tier.height * 0.3, 0.0))
 		out.append(builder.build_unique(piece, tier))
+	elif cluster != null:
+		for piece in ClusterLayer.sample(cluster):
+			var member := Content.decoration(piece.def_id) as DecorationDefinition
+			out.append(DecorationBuilder.baked(member.arrays(member.variant_for(piece.rng_seed)), piece.transform, piece.color))
 	elif is_unique():
 		out = DecorationBuilder.baked(arrays(), Transform3D.IDENTITY, Color.WHITE)
 	else:
@@ -229,6 +238,8 @@ func preview_mesh() -> ArrayMesh:
 
 ## Rough radius of one piece at size 1, in game units.
 func radius() -> float:
+	if cluster != null:
+		return cluster.width
 	return builder.radius() if builder != null else 0.05
 
 
@@ -276,7 +287,9 @@ func validate() -> PackedStringArray:
 		problems.append("%s: missing display_name" % id)
 	if description.is_empty():
 		problems.append("%s: missing description (the shelf tooltip)" % id)
-	if builder == null and scene_override == null:
+	if cluster != null:
+		problems.append_array(cluster.validate())
+	elif builder == null and scene_override == null:
 		problems.append("%s: needs a builder or a scene" % id)
 	for variant in variants:
 		if variant == null:

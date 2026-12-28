@@ -63,6 +63,9 @@ func test_every_piece_has_sound_geometry() -> void:
 	var tier := TierData.new()
 	tier.id = 1
 	for definition in _definitions():
+		if definition.cluster != null:
+			# Made of the others.
+			continue
 		var mesh: MeshArrays
 		if definition.builder.is_unique():
 			var decoration := DecorationData.new()

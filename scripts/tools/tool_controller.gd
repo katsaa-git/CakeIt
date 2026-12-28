@@ -152,6 +152,10 @@ func _process(delta: float) -> void:
 	context.camera.focus_point = spin_root.global_position + Vector3(0.0, cake_height * 0.55, 0.0)
 
 
+func _pick(mouse: Vector2) -> CakePicker.Hit:
+	return context.picker.pick_on(mouse) if active != null and active.builds_on_pieces() else context.picker.pick(mouse)
+
+
 func pointer_position() -> Vector2:
 	return _pointer if _pointer.x >= 0.0 else get_viewport().get_mouse_position()
 
@@ -160,7 +164,7 @@ func _update_pointer(delta: float) -> void:
 	var mouse: Vector2 = pointer_position()
 	context.pointer_over_ui = _pointer_over_ui()
 	var blocked: bool = context.pointer_over_ui and not (active != null and active.is_busy())
-	_hit = null if blocked or _spinning or _orbiting else context.picker.pick(mouse)
+	_hit = null if blocked or _spinning or _orbiting else _pick(mouse)
 	if _spinning:
 		context.turntable.update_grab(_plate_world_point(mouse), mouse.x)
 
@@ -244,7 +248,7 @@ func _handle_button(button: InputEventMouseButton) -> void:
 				# Pick exactly where the click happened, not where the pointer was last frame.
 				_pointer = mouse
 				# (Presses on the interface never get here: it keeps them.)
-				_hit = context.picker.pick(mouse)
+				_hit = _pick(mouse)
 				if Input.is_key_pressed(KEY_SPACE):
 					_start_spin(null, mouse)
 				elif (_hit == null or _hit.kind == &"board") and _over_rim(mouse) and not (active != null and active.claims_pointer(_hit, mouse)):

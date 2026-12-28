@@ -31,6 +31,10 @@ var pressures := PackedFloat32Array()
 ## For a single click (one sample), the direction the shell, leaf or petal
 ## points along the surface (tier-local). Zero when the path itself says.
 var forward := Vector3.ZERO
+## Strokes piped in one go (repeated round the cake) share a number (0 = alone).
+var set_id: int = 0
+## The decoration it was piped on (0 = the cake): it goes where that goes.
+var rest_id: int = 0
 
 
 func sample_count() -> int:
@@ -61,6 +65,8 @@ func duplicate_data() -> StrokeData:
 	copy.normals = normals.duplicate()
 	copy.pressures = pressures.duplicate()
 	copy.forward = forward
+	copy.set_id = set_id
+	copy.rest_id = rest_id
 	return copy
 
 
@@ -107,6 +113,10 @@ func to_dict() -> Dictionary:
 		data["spacing"] = snappedf(spacing, 0.00001)
 	if shine > 0.0:
 		data["shine"] = snappedf(shine, 0.01)
+	if set_id != 0:
+		data["set"] = set_id
+	if rest_id != 0:
+		data["on"] = rest_id
 	return data
 
 
@@ -132,6 +142,8 @@ static func from_dict(data: Dictionary) -> StrokeData:
 	stroke.technique_id = StringName(data.get("technique", ""))
 	stroke.spacing = clampf(float(data.get("spacing", 1.0)), 0.3, 4.0)
 	stroke.shine = clampf(float(data.get("shine", 0.0)), 0.0, 1.0)
+	stroke.set_id = int(data.get("set", 0))
+	stroke.rest_id = int(data.get("on", 0))
 	# Repair mismatched arrays from a hand-edited or damaged file.
 	var count: int = mini(stroke.points.size(), stroke.normals.size())
 	stroke.points.resize(count)

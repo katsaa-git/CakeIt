@@ -87,6 +87,9 @@ var _ring_fed: int = 0
 var _stroke_tip: StringName = &""
 var _stroke_technique: StringName = &""
 var _stroke_size_index: int = 1
+## The decoration being piped on (0: the cake). A line begun on the cake stays
+## on it, so piping close to a flower never climbs up its petals.
+var _on_piece: int = 0
 
 
 func _init() -> void:
@@ -130,6 +133,10 @@ func deactivate() -> void:
 
 func is_busy() -> bool:
 	return _builder != null
+
+
+func builds_on_pieces() -> bool:
+	return context.guide != PipingGuides.Mode.RING and (_builder == null or _on_piece != 0)
 
 
 func hides_cursor() -> bool:
@@ -208,7 +215,7 @@ func update(delta: float, hit: CakePicker.Hit, screen_position: Vector2) -> void
 
 ## `hit` pulled onto a border line, if guided piping is on and one is near.
 func _guided(hit: CakePicker.Hit) -> CakePicker.Hit:
-	if hit == null or context.guide != PipingGuides.Mode.GUIDED:
+	if hit == null or context.guide != PipingGuides.Mode.GUIDED or hit.kind == &"decoration":
 		_line = null
 		return hit
 	var recipe: TipDefinition = context.recipe()
@@ -243,7 +250,7 @@ func _show_guide(hit: CakePicker.Hit) -> CakePicker.Hit:
 		hit = _guided(hit)
 		line = _line
 	_guide_ring.show_line(line, context.model.tier_base_y(line.tier_id) if line != null else 0.0, context.turntable.spin_root)
-	_guide_ring.show_spots(context.copies() if _builder == null else 1, hit, context.turntable.spin_root)
+	_guide_ring.show_spots(context.copies() if _builder == null and (hit == null or hit.kind != &"decoration") else 1, hit, context.turntable.spin_root)
 	return hit
 
 
@@ -310,6 +317,7 @@ func _refresh_looks() -> void:
 ## `spacing` and `pressure` are given for full rings, which are perfectly even.
 func _begin(hit: CakePicker.Hit, spacing: float = -1.0, pressure: float = -1.0) -> void:
 	_tier_id = hit.tier_id
+	_on_piece = hit.item_id if hit.kind == &"decoration" else 0
 	_tier_base = context.model.tier_base_y(_tier_id)
 	var view: TierView = context.view.view_for(_tier_id)
 	if view == null:
@@ -326,7 +334,7 @@ func _begin(hit: CakePicker.Hit, spacing: float = -1.0, pressure: float = -1.0) 
 	_live = LiveStroke.new()
 	_live.setup(_builder, view.strokes.material)
 	view.add_child(_live)
-	if _ring.is_empty() and pressure <= 0.0:
+	if _ring.is_empty() and pressure <= 0.0 and hit.kind != &"decoration":
 		_live.repeat(context.copies())
 	_press_time = 0.0
 	_speed = 0.0
@@ -397,7 +405,7 @@ func _step_to(dt: float, screen_point: Vector2, spin: float, splits: int) -> voi
 	if _closed:
 		return
 	var held: PipingGuides.Line = _line
-	var hit: CakePicker.Hit = _guided(context.picker.pick(screen_point, [], spin))
+	var hit: CakePicker.Hit = _guided(context.picker.pick_on(screen_point, {}, spin) if _on_piece != 0 else context.picker.pick(screen_point, [], spin))
 	if hit != null and _builder != null:
 		var limit: float = maxf(context.size * MAX_JUMP, MIN_JUMP)
 		var point: Vector3 = hit.cake_position - Vector3(0.0, _tier_base, 0.0)
@@ -524,6 +532,7 @@ func _finish() -> void:
 	stroke.shine = builder.shine
 	stroke.rng_seed = builder.rng_seed
 	stroke.forward = builder.fallback_forward
+	stroke.rest_id = _on_piece
 	builder.export_samples(stroke)
 	# The batch adopts the live stroke node itself, so nothing is rebuilt and
 	# nothing pops when the button is released.
@@ -538,6 +547,8 @@ func _finish() -> void:
 func _offer_copies(stroke: StrokeData, builder: StrokeBuilder, live: LiveStroke) -> Array[StrokeData]:
 	var out: Array[StrokeData] = []
 	var nodes: Array[Node3D] = live.copy_nodes()
+	if not nodes.is_empty():
+		stroke.set_id = stroke.id
 	for i in range(nodes.size()):
 		var turn: float = TAU * float(i + 1) / float(nodes.size() + 1)
 		var copy: StrokeData = stroke.turned(turn)

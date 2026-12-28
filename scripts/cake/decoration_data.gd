@@ -21,6 +21,9 @@ var shine: float = 0.0
 ## Pieces placed in one go (a string of pearls, a spray of sprinkles) share a
 ## number, so they can be picked up together (0 = on its own).
 var set_id: int = 0
+## The piece or piping this one was set down on (0 = the cake itself): it goes
+## along when that is moved, and drops when it is taken away.
+var rest_id: int = 0
 
 
 func duplicate_data() -> DecorationData:
@@ -35,6 +38,7 @@ func duplicate_data() -> DecorationData:
 	copy.text = text
 	copy.shine = shine
 	copy.set_id = set_id
+	copy.rest_id = rest_id
 	return copy
 
 
@@ -53,6 +57,8 @@ func to_dict() -> Dictionary:
 		data["shine"] = snappedf(shine, 0.01)
 	if set_id != 0:
 		data["set"] = set_id
+	if rest_id != 0:
+		data["on"] = rest_id
 	if not text.is_empty():
 		data["text"] = text
 	return data
@@ -70,4 +76,5 @@ static func from_dict(data: Dictionary) -> DecorationData:
 	deco.text = String(data.get("text", ""))
 	deco.shine = clampf(float(data.get("shine", 0.0)), 0.0, 1.0)
 	deco.set_id = int(data.get("set", 0))
+	deco.rest_id = int(data.get("on", 0))
 	return deco

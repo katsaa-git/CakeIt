@@ -256,6 +256,12 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, color: Color, acce
 			ci.draw_line(pt(o, s, 0.18, 0.84), pt(o, s, 0.82, 0.84), color, w, true)
 			ci.draw_line(pt(o, s, 0.5, 0.76), pt(o, s, 0.5, 0.3), accent, w * 1.3, true)
 			ci.draw_colored_polygon(PackedVector2Array([pt(o, s, 0.5, 0.12), pt(o, s, 0.36, 0.36), pt(o, s, 0.64, 0.36)]), color)
+		&"tilt":
+			# A leaning flower on its line, with the way it swings.
+			ci.draw_line(pt(o, s, 0.14, 0.86), pt(o, s, 0.86, 0.86), color, w, true)
+			ci.draw_line(pt(o, s, 0.42, 0.82), pt(o, s, 0.68, 0.36), accent, w * 1.4, true)
+			ci.draw_circle(pt(o, s, 0.7, 0.31), s * 0.13, color)
+			ci.draw_arc(pt(o, s, 0.42, 0.82), s * 0.56, -PI * 0.72, -PI * 0.46, 12, color, w * 0.9, true)
 		&"trash":
 			var bin := PackedVector2Array([pt(o, s, 0.26, 0.34), pt(o, s, 0.74, 0.34), pt(o, s, 0.68, 0.86), pt(o, s, 0.32, 0.86)])
 			ci.draw_colored_polygon(bin, Color(accent, 0.35))

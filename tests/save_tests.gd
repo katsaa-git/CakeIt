@@ -1,7 +1,15 @@
 extends RefCounted
 ## Saved cakes: nothing lost on the way, and nothing broken by a bad file.
 
-const FOLDER: String = "user://test_cakes"
+## Its own folder for each share of the tests: they run side by side.
+static var FOLDER: String = "user://test_cakes" + _share()
+
+
+static func _share() -> String:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--share="):
+			return "_" + argument.trim_prefix("--share=").replace("/", "_")
+	return ""
 
 var runner: Object
 

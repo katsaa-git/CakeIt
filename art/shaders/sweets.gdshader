@@ -161,8 +161,10 @@ void fragment() {
 		through = 0.05;
 	} else if (skin == GLAZE) {
 		// Poured sugar glaze: smooth and glossy, thin places show the dough.
-		vec4 flow = frost_noise(here * 11.0);
-		NORMAL = bump(NORMAL, flow.yzw * 0.045, to_view);
+		// (Broad and barely there: tighter waves drew lines like wood grain in
+		// whatever a flat top mirrors.)
+		vec4 flow = frost_noise(here * 3.2);
+		NORMAL = bump(NORMAL, flow.yzw * 0.02, to_view);
 		albedo *= 1.0 + 0.04 * flow.x;
 		rough = 0.2;
 		spec = 0.52;

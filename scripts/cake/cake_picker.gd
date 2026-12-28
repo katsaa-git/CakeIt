@@ -23,6 +23,8 @@ class Hit:
 	var local_position := Vector3.ZERO
 	var world_position := Vector3.ZERO
 	var world_normal := Vector3.UP
+	## On a decoration: the calm direction a piece resting there leans to.
+	var rest_normal := Vector3.UP
 	## The pick ray in the cake frame.
 	var ray_origin := Vector3.ZERO
 	var ray_direction := Vector3.FORWARD
@@ -34,6 +36,8 @@ var spin_root: Node3D
 ## Unrotated twin of spin_root holding the collision shapes.
 var collision_root: Node3D
 var model: CakeModel
+## Knows the real shapes of placed decorations, to build on top of them.
+var pieces: PiecePicker
 
 
 func _init(new_camera: Camera3D, new_spin_root: Node3D, new_collision_root: Node3D, new_model: CakeModel) -> void:
@@ -60,6 +64,20 @@ func pick(screen_position: Vector2, exclude: Array[RID] = [], spin: float = NAN)
 		return null
 	var ray: Array = ray_in_cake_frame(screen_position, spin)
 	return pick_ray(ray[0], ray[1], exclude)
+
+
+## Like `pick`, but decorations big enough to carry something count as part of
+## the cake too (except those whose ids are in `without`).
+func pick_on(screen_position: Vector2, without: Dictionary = {}, spin: float = NAN) -> Hit:
+	if camera == null or not camera.is_inside_tree():
+		return null
+	var ray: Array = ray_in_cake_frame(screen_position, spin)
+	return pick_ray_on(ray[0], ray[1], without)
+
+
+func pick_ray_on(origin: Vector3, direction: Vector3, without: Dictionary = {}) -> Hit:
+	var hit: Hit = pick_ray(origin, direction)
+	return pieces.over(hit, origin, direction, without) if pieces != null else hit
 
 
 ## Picks with a ray already in the cake frame (used by scatter brushes too).

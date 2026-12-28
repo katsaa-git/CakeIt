@@ -285,3 +285,13 @@ yellow and orange, thin peel):
 | Flower jug | **Done** | Smooth two-glaze jug with a handle and drooping tulips. |
 | Mixing bowl | **Done** | Banded bowl, folded batter, wooden spoon. |
 | Plates | **Done** | Foot, well, raised rim and painted line. |
+
+## After the audit (December 2026)
+
+| Model | Rating | Why |
+| --- | --- | --- |
+| Piped rose | **Done** | Real layered petals (`RoseStamp`) instead of folded plastic. |
+| Ganache | **Done** | Clean and glossy, no wood-grain lines. |
+| Semi-naked coat | **Done** | Sponge layers with crumb, creamy seams, a scraped veil of icing. |
+| Buttercream | **Done** | Softer shine and fine texture instead of porcelain. |
+| Clusters | **New** | Eight mixes of the existing flowers, fruit and treats (`docs/clusters.jpg`). |

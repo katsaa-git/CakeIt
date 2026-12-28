@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_mix.gd" id="2_mix"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_member.gd" id="3_member"]
+
+[sub_resource type="Resource" id="M0"]
+script = ExtResource("3_member")
+decoration = &"cornflower"
+role = 0
+reach = 0.115
+weight = 1
+
+[sub_resource type="Resource" id="M1"]
+script = ExtResource("3_member")
+decoration = &"chamomile"
+role = 1
+reach = 0.09
+weight = 1.6
+
+[sub_resource type="Resource" id="M2"]
+script = ExtResource("3_member")
+decoration = &"viola"
+role = 1
+reach = 0.085
+weight = 1
+
+[sub_resource type="Resource" id="M3"]
+script = ExtResource("3_member")
+decoration = &"borage"
+role = 2
+reach = 0.06
+weight = 1
+
+[sub_resource type="Resource" id="M4"]
+script = ExtResource("3_member")
+decoration = &"chamomile"
+role = 2
+reach = 0.06
+weight = 1
+
+[sub_resource type="Resource" id="M5"]
+script = ExtResource("3_member")
+decoration = &"leaves"
+role = 3
+reach = 0.1
+weight = 1
+
+[sub_resource type="Resource" id="Mix"]
+script = ExtResource("2_mix")
+width = 0.22
+members = Array[ExtResource("3_member")]([SubResource("M0"), SubResource("M1"), SubResource("M2"), SubResource("M3"), SubResource("M4"), SubResource("M5")])
+
+[resource]
+script = ExtResource("1_def")
+id = &"meadow"
+display_name = "Wildflowers"
+description = "Cornflowers, chamomile, violas and borage, as if picked on the way home."
+category = &"clusters"
+sort_order = 2
+tags = PackedStringArray("floral", "fresh")
+placement = 5
+cluster = SubResource("Mix")
+color_mode = 2
+colors = PackedColorArray(1, 1, 1, 1)
+roughness = 0.5

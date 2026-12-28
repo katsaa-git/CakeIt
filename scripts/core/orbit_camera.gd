@@ -48,6 +48,7 @@ var _nudge_velocity := Vector3.ZERO
 
 func _ready() -> void:
 	fov = 34.0
+	cull_mask &= ~StudioLighting.REFLECTED_LAYER
 	near = 0.05
 	far = 300.0
 	dof = CameraAttributesPractical.new()

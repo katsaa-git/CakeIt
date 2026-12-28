@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="DecorationDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_mix.gd" id="2_mix"]
+[ext_resource type="Script" path="res://scripts/decorations/cluster_member.gd" id="3_member"]
+
+[sub_resource type="Resource" id="M0"]
+script = ExtResource("3_member")
+decoration = &"peony"
+role = 0
+reach = 0.165
+weight = 1.4
+
+[sub_resource type="Resource" id="M1"]
+script = ExtResource("3_member")
+decoration = &"icing_peony"
+role = 1
+reach = 0.12
+weight = 1
+colors = PackedColorArray(0.957, 0.663, 0.722, 1, 0.969, 0.776, 0.812, 1, 0.933, 0.561, 0.651, 1, 0.984, 0.890, 0.878, 1)
+
+[sub_resource type="Resource" id="M2"]
+script = ExtResource("3_member")
+decoration = &"raspberry"
+role = 2
+reach = 0.07
+weight = 1.4
+
+[sub_resource type="Resource" id="M3"]
+script = ExtResource("3_member")
+decoration = &"babys_breath"
+role = 2
+reach = 0.085
+weight = 0.7
+
+[sub_resource type="Resource" id="M4"]
+script = ExtResource("3_member")
+decoration = &"leaves"
+role = 3
+reach = 0.12
+weight = 1
+
+[sub_resource type="Resource" id="Mix"]
+script = ExtResource("2_mix")
+width = 0.22
+members = Array[ExtResource("3_member")]([SubResource("M0"), SubResource("M1"), SubResource("M2"), SubResource("M3"), SubResource("M4")])
+
+[resource]
+script = ExtResource("1_def")
+id = &"peony_bank"
+display_name = "Peony Bank"
+description = "Big soft peonies with raspberries tucked in between."
+category = &"clusters"
+sort_order = 4
+tags = PackedStringArray("floral", "romantic")
+placement = 5
+cluster = SubResource("Mix")
+color_mode = 2
+colors = PackedColorArray(1, 1, 1, 1)
+roughness = 0.5

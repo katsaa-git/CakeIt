@@ -8,8 +8,8 @@ render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 #include "res://art/shaders/shimmer.gdshaderinc"
 #include "res://art/shaders/frosting.gdshaderinc"
 
-uniform float roughness : hint_range(0.0, 1.0) = 0.46;
-uniform float specular_amount : hint_range(0.0, 1.0) = 0.42;
+uniform float roughness : hint_range(0.0, 1.0) = 0.56;
+uniform float specular_amount : hint_range(0.0, 1.0) = 0.34;
 uniform float sss : hint_range(0.0, 1.0) = 0.26;
 uniform float sheen : hint_range(0.0, 1.0) = 0.0;
 // Tiny surface ripples.
@@ -47,7 +47,7 @@ void fragment() {
 	vec4 soft = frost_noise(obj_pos * SOFT) * frost_visible(SOFT, pixel);
 	vec4 fine = frost_noise(obj_pos * FINE + 3.7) * frost_visible(FINE, pixel);
 	vec4 bubble = frost_bubbles(obj_pos, 13.0, 0.22, 0.007) * frost_visible(60.0, pixel);
-	vec3 slope = (soft.yzw * SOFT * 0.0013 + fine.yzw * FINE * 0.00034) * bump_strength + bubble.xyz * 0.5;
+	vec3 slope = (soft.yzw * SOFT * 0.0017 + fine.yzw * FINE * 0.00052) * bump_strength + bubble.xyz * 0.5;
 	// Drag marks: fine lines the tip leaves along the frosting, and here and
 	// there a ridge that tore a little on its way out.
 	vec3 across_x = dFdx(VERTEX);
@@ -78,6 +78,8 @@ void fragment() {
 
 	vec3 albedo = base * (1.0 + 0.025 * soft.x + drag_seen * (0.02 * drag.x - 0.05 * torn));
 	albedo = mix(albedo, albedo * albedo * 0.35 + albedo * 0.6, bubble.w * 0.35);
+	// Whipped butter and sugar: ever so slightly mottled, never one flat tone.
+	albedo *= 1.0 + 0.03 * frost_noise(obj_pos * 5.0 + 11.0).x + 0.02 * fine.x;
 	float rough = roughness + 0.05 * fine.x;
 	float metal = 0.0;
 	float spec = specular_amount;

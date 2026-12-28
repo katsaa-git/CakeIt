@@ -10,6 +10,9 @@ extends Node3D
 ##  - Post: AgX tone mapping, gentle ambient occlusion, mild bloom, a little
 ##    warm haze for depth, and dust motes drifting in the window light.
 
+const REFLECTED_ROOM: Shader = preload("res://art/shaders/reflected_room.gdshader")
+## Seen by the reflection probe only (the cameras leave this layer out).
+const REFLECTED_LAYER: int = 1 << 18
 const VIGNETTE: Shader = preload("res://art/shaders/vignette.gdshader")
 
 var environment: Environment
@@ -32,14 +35,14 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.93, 0.88, 0.82)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.98, 0.91, 0.84)
-	environment.ambient_light_energy = 0.42
+	environment.ambient_light_color = Color(0.96, 0.95, 0.97)
+	environment.ambient_light_energy = 0.5
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
-	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
-	# Bright and low in contrast, so a pastel swatch looks like itself on the
-	# cake (a harder curve turned pink into brick red).
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# White frosting has to look white and chocolate dark: this curve keeps a
+	# swatch's colour (AgX greyed every pastel) and still rolls off softly.
 	environment.tonemap_exposure = 1.3
-	environment.tonemap_agx_contrast = 1.12
+	environment.tonemap_white = 2.6
 	environment.ssao_enabled = true
 	# Contact shade between things that touch: piping, petals, sprinkles, folds
 	# of frosting. The wide soft shade round whole tiers is worked out in the
@@ -50,7 +53,7 @@ func _build_environment() -> void:
 	environment.ssao_detail = 0.9
 	environment.ssao_horizon = 0.05
 	environment.ssao_sharpness = 0.985
-	environment.ssao_light_affect = 0.45
+	environment.ssao_light_affect = 0.3
 	environment.ssao_ao_channel_affect = 1.0
 	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, false, 0.5, 3, 20.0, 60.0)
 	environment.glow_enabled = true
@@ -65,8 +68,8 @@ func _build_environment() -> void:
 	environment.fog_density = 0.0018
 	environment.fog_sky_affect = 0.0
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 1.1
-	environment.adjustment_contrast = 1.03
+	environment.adjustment_saturation = 1.15
+	environment.adjustment_contrast = 1.08
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
@@ -75,12 +78,15 @@ func _build_environment() -> void:
 func _build_lights() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "WindowLight"
-	sun.basis = Basis.looking_at(Vector3(0.42, -0.62, 0.66).normalized(), Vector3.UP)
-	sun.light_color = Color(1.0, 0.9, 0.77)
-	sun.light_energy = 1.55
-	sun.light_specular = 0.8
+	# Through the window onto the whole cake (from further left its edge cut
+	# the cake in two); the shadows of the frame fall beside the stand.
+	# (A sun with a size, for shadows that soften with distance, cost 2 ms.)
+	sun.basis = Basis.looking_at(Vector3(0.36, -0.6, 0.66).normalized(), Vector3.UP)
+	sun.light_color = Color(1.0, 0.95, 0.87)
+	sun.light_energy = 1.7
+	sun.light_specular = 0.35
 	sun.shadow_enabled = true
-	sun.shadow_blur = 2.4
+	sun.shadow_blur = 3.2
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.2
 	sun.directional_shadow_max_distance = 16.0
@@ -90,9 +96,9 @@ func _build_lights() -> void:
 
 	fill = DirectionalLight3D.new()
 	fill.name = "FrontFill"
-	fill.basis = Basis.looking_at(Vector3(0.6, -0.4, -0.7).normalized(), Vector3.UP)
-	fill.light_color = Color(0.98, 0.95, 0.93)
-	fill.light_energy = 0.85
+	fill.basis = Basis.looking_at(Vector3(0.7, -0.5, -0.62).normalized(), Vector3.UP)
+	fill.light_color = Color(1.0, 0.985, 0.97)
+	fill.light_energy = 1.35
 	fill.light_specular = 0.6
 	fill.shadow_enabled = false
 	add_child(fill)
@@ -114,11 +120,12 @@ func _build_probe() -> void:
 	probe.name = "RoomReflections"
 	# It only influences the space around the cake and stand (the nozzle, the
 	# glossy frosting, the plate and the counter close by), so the far walls do
-	# not pay for it, but it still captures the whole room.
+	# not pay for it. It sees a soft, plain room of its own (see the shader).
 	probe.position = Vector3(0.0, 3.0, 0.0)
 	probe.size = Vector3(14.0, 9.0, 11.0)
 	probe.origin_offset = Vector3(0.0, 1.5, 0.0)
 	probe.max_distance = 30.0
+	probe.cull_mask = REFLECTED_LAYER
 	probe.blend_distance = 2.0
 	probe.box_projection = false
 	probe.interior = true
@@ -128,6 +135,19 @@ func _build_probe() -> void:
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	probe.intensity = 0.9
 	add_child(probe)
+	var room := MeshInstance3D.new()
+	room.name = "ReflectedRoom"
+	var ball := SphereMesh.new()
+	ball.radius = 12.0
+	ball.height = 24.0
+	room.mesh = ball
+	var material := ShaderMaterial.new()
+	material.shader = REFLECTED_ROOM
+	room.material_override = material
+	room.layers = REFLECTED_LAYER
+	room.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	room.position = probe.position + probe.origin_offset
+	add_child(room)
 
 
 func _build_dust() -> void:

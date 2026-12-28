@@ -65,6 +65,24 @@ func _run() -> void:
 			await _proof(context)
 		"shimmer":
 			_build_shimmer(context)
+		"light_trial":
+			# Tries light settings side by side: --file=list.json holds a list of
+			# {"env": {...}, "sun": {...}, "fill": {...}}, each a set of properties.
+			if args.get("cake", "vintage") == "vintage":
+				_build_vintage_cake(context)
+			elif args["cake"] == "sweets":
+				_build_sweets_cake(context)
+			elif args["cake"] == "stacks":
+				await _build_stacks(context)
+			elif args["cake"] == "tiers":
+				await _build_tiers(context)
+			elif args["cake"] == "decorated":
+				_build_decorated(context)
+				context.camera.distance_goal = 4.2
+			await _wait_for_cake(context)
+			await _light_trial()
+			get_tree().quit()
+			return
 		"fx":
 			await _wait_for_cake(context)
 			await _fx_shots(context)
@@ -89,6 +107,10 @@ func _run() -> void:
 			await _piping_ui_shots(context)
 			get_tree().quit()
 			return
+		"stack_bench":
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			await _build_stacks(context)
+			await _stack_bench(context)
 		"vintage_bench":
 			_build_vintage_cake(context)
 			await _wait_for_cake(context)
@@ -206,7 +228,7 @@ func _run() -> void:
 		(main.get("tools") as ToolController).select_tool(StringName(args["tool"]))
 	if args.has("shots") and scenario != "proof" and scenario != "catalog" and scenario != "fringe" and scenario != "fast_strokes":
 		await _take_shots(context)
-	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "fruit_bench" or scenario == "flower_bench" or scenario == "sweets_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
+	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "stack_bench" or scenario == "fruit_bench" or scenario == "flower_bench" or scenario == "sweets_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
 		get_tree().quit()
 
 
@@ -253,6 +275,21 @@ func _take_shots(context: EditorContext) -> void:
 		var path: String = folder.path_join("%s_%s.png" % [args.get("scenario", "empty"), angle_name])
 		image.save_png(path)
 		print("SHOT ", path)
+
+
+func _light_trial() -> void:
+	main.get("hud").call("set_interface_visible", false)
+	(main.get("tools") as ToolController).set_enabled(false)
+	DirAccess.make_dir_recursive_absolute(args["shots"])
+	var light: StudioLighting = main.get("lighting")
+	var parts: Dictionary = {"env": light.environment, "sun": light.sun, "fill": light.fill, "probe": light.get_node("RoomReflections")}
+	var trials: Array = str_to_var(FileAccess.get_file_as_string(args["file"]))  # Colours need all four numbers.
+	for i in range(trials.size()):
+		for part: String in trials[i]:
+			for key: String in trials[i][part]:
+				(parts[part] as Object).set(key, trials[i][part][key])
+		await get_tree().create_timer(0.5 if i > 0 else 1.6).timeout
+		get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [args["shots"], args.get("cake", "vintage"), i])
 
 
 # --- Scenarios ---------------------------------------------------------------------
@@ -657,7 +694,7 @@ func _input_test(context: EditorContext) -> void:
 	_expect(model.tiers.size() == 1, "undo add tier")
 	# --part=e2,keeping runs only those groups.
 	var wanted: PackedStringArray = String(args.get("part", "")).split(",", false)
-	for group: String in ["tools", "decorations", "e2", "techniques", "arrange", "spatula", "sound", "keeping"]:
+	for group: String in ["tools", "decorations", "e2", "techniques", "arrange", "building", "spatula", "sound", "keeping"]:
 		if wanted.is_empty() or group in wanted:
 			await call("_input_test_" + group, context)
 	print("INPUT_TEST %s (%d failures)" % ["PASSED" if _input_failures == 0 else "FAILED", _input_failures])
@@ -899,6 +936,68 @@ func _set_sweep(context: EditorContext) -> void:
 
 ## Chocolate and treats: a ganache drip, shards and wafers stood up on top,
 ## donuts, macarons and meringues round the ledge, curls all over.
+## A cake covered in clusters: drawing it, finding what is under the pointer,
+## and laying one more bunch.
+func _stack_bench(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tool: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
+	var slowest: int = 0
+	for tier in model.tiers:
+		for reach: float in [0.3, 0.75]:
+			var layer := ClusterLayer.new()
+			layer.mix = (Content.decoration(&"garden_roses") as DecorationDefinition).cluster
+			layer.rng = RandomNumberGenerator.new()
+			layer.tier_id = tier.id
+			layer.new_id = model.new_id
+			layer.ground = func(p: Vector3, _n: Vector3) -> Array: return [Vector3(p.x, tier.height, p.z), Vector3.UP, 0]
+			for i in range(160):
+				var a: float = TAU * float(i) / 160.0
+				var started: int = Time.get_ticks_usec()
+				layer.advance(Vector3(cos(a), 0.0, sin(a)) * tier.radius * reach + Vector3.UP * tier.height, Vector3.UP)
+				slowest = maxi(slowest, Time.get_ticks_usec() - started)
+			context.commands.run(AddDecorationsCommand.new(layer.pieces, "Bench"))
+	await _wait_frames(30)
+	var middle: Vector2 = get_viewport().get_visible_rect().size * 0.5
+	var picks: int = Time.get_ticks_usec()
+	for i in range(100):
+		context.picker.pick_on(middle + Vector2(float(i % 10) * 20.0 - 100.0, float(i / 10) * 12.0 - 60.0))
+	picks = Time.get_ticks_usec() - picks
+	print("BENCH stacks: %d pieces, a pick %.3f ms, slowest bunch %.2f ms" % [model.decorations.size(), float(picks) / 100000.0, float(slowest) / 1000.0])
+	(main.get("tools") as ToolController).select_tool(tool.tool_id)
+	print("BENCH stacks, spinning: %s" % _describe(await _measure(context, 5.0, func(_t: float) -> void: pass)))
+
+
+## Round 2: clusters, pieces on pieces, piping on pieces.
+func _build_stacks(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tool: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
+	context.commands.run(TierCommands.ResizeTier.new(model, model.tiers[0].id, 1.5, 0.95))
+	var upper := TierData.new()
+	upper.id = model.new_id()
+	upper.radius = 0.95
+	upper.height = 0.9
+	context.commands.run(TierCommands.AddTier.new(upper, 1))
+	for tier in model.tiers:
+		context.commands.run(TierCommands.CoatTier.new(model, tier.id, Color(1.0, 0.97, 0.93), true, 0.9, false))
+	await _wait_frames(40)
+	var low: TierData = model.tiers[0]
+	var high: TierData = model.tiers[1]
+	var front: float = _front_angle(context)
+	var mix: Array = String(args.get("mixes", "garden_roses,berry_heap,meadow")).split(",")
+	var bank: Callable = func(id: String, tier: TierData, from: float, to: float, reach: float) -> void:
+		var points := PackedVector3Array()
+		var normals := PackedVector3Array()
+		for i in range(40):
+			var a: float = front + lerpf(from, to, float(i) / 39.0)
+			points.append(Vector3(cos(a) * reach, tier.height, sin(a) * reach))
+			normals.append(Vector3.UP)
+		tool.lay_cluster(Content.decoration(StringName(id)), tier.id, points, normals)
+	bank.call(mix[0], high, -1.2, 1.0, 0.68)
+	bank.call(mix[1 % mix.size()], low, -1.0, -0.15, 1.24)
+	bank.call(mix[2 % mix.size()], low, 0.2, 1.1, 1.24)
+	context.camera.distance_goal = float(args.get("near", "3.2"))
+
+
 func _build_sweets_cake(context: EditorContext) -> void:
 	var model: CakeModel = context.model
 	var tool: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
@@ -2602,6 +2701,195 @@ func _same_as_canvas(context: EditorContext, tier: TierData) -> bool:
 			print("INPUT_TEST info part %d differs, %d surface bytes, %d colour bytes, first at %d: shown %s saved %s" % [part, off, colors, first, c.slice(maxi(first / 4 * 4, 0), maxi(first / 4 * 4, 0) + 4), d.slice(maxi(first / 4 * 4, 0), maxi(first / 4 * 4, 0) + 4)])
 			return false
 	return true
+
+
+## Pieces on pieces, leaning, clusters, and changing piping afterwards.
+func _input_test_building(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tools: ToolController = main.get("tools")
+	var tool: ArrangeTool = tools.tools[&"arrange"]
+	var placing: DecorationTool = tools.tools[&"decorate"]
+	var folder: String = args.get("shots", "")
+	context.turntable.stop()
+	context.commands.run(TierCommands.ClearAll.new(model))
+	var tier: TierData = model.tiers[model.tiers.size() - 1]
+	var base: float = model.tier_base_y(tier.id)
+	var front: float = _front_angle(context)
+	var out := Vector3(cos(front), 0.0, sin(front))
+	var side := Vector3(-out.z, 0.0, out.x)
+	var top: Vector3 = out * tier.radius * 0.4 + Vector3(0.0, tier.height, 0.0)
+	await _wait_frames(90)
+
+	# A raspberry dropped on a macaron, by mouse.
+	context.set_color(Color(0.97, 0.78, 0.81))
+	placing.place_one(Content.decoration(&"macaron"), tier.id, top, Vector3.UP)
+	var macaron: DecorationData = model.decorations[0]
+	tools.select_tool(&"decorate")
+	context.set_decoration(Content.decoration(&"raspberry"))
+	await _wait_frames(3)
+	await _click(_piece_on_screen(context, macaron))
+	_expect(model.decorations.size() == 2, "a click on the macaron places a raspberry")
+	var berry: DecorationData = model.decorations[1]
+	_expect(berry.rest_id == macaron.id and berry.transform.origin.y > macaron.transform.origin.y + 0.05, "it rests on top of it (%.2f higher)" % (berry.transform.origin.y - macaron.transform.origin.y))
+
+	# Piping on the macaron.
+	tools.select_tool(&"pipe")
+	context.set_guide(PipingGuides.Mode.FREE)
+	context.set_size_index(0)
+	await _wait_frames(3)
+	var spot: Vector2 = _screen_of(context, macaron.transform * Vector3(0.0, 0.0, 0.0) + Vector3(0.0, base, 0.0) + side * 0.09 + out * 0.04 + Vector3(0.0, 0.1, 0.0))
+	await _click(spot)
+	_expect(model.strokes.size() == 1 and model.strokes[0].rest_id == macaron.id, "piping lands on the macaron")
+	if model.strokes.is_empty():
+		return
+	var dab: StrokeData = model.strokes[0]
+	_expect(dab.points[0].y > tier.height + 0.03, "on its top, not through it (%.2f)" % (dab.points[0].y - tier.height))
+	await _wait_frames(4)
+	if folder != "":
+		_save_shot(folder, "building_0_on_top")
+
+	# Dragging the macaron takes both along.
+	tools.select_tool(&"arrange")
+	await _wait_frames(2)
+	var gap: Vector3 = berry.transform.origin - macaron.transform.origin
+	var start: Vector2 = _screen_of(context, macaron.transform.origin + Vector3(0.0, base + 0.03, 0.0) + out * 0.11)
+	var path: Array[Vector2] = []
+	for i in range(16):
+		path.append(start + Vector2(9.0 * float(i), 0.0))
+	var steps: int = context.commands.undo_count()
+	await _drag(path)
+	var macaron_now: DecorationData = model.decoration_by_id(macaron.id)
+	var berry_now: DecorationData = model.decoration_by_id(berry.id)
+	var went: Vector3 = macaron_now.transform.origin - macaron.transform.origin
+	_expect(went.length() > 0.2, "the macaron was dragged (%.2f)" % went.length())
+	_expect((berry_now.transform.origin - macaron_now.transform.origin).distance_to(gap) < 0.02, "the raspberry stayed on it")
+	_expect(model.stroke_by_id(dab.id).points[0].distance_to(dab.points[0] + went) < 0.02, "and so did the piping")
+	_expect(context.commands.undo_count() == steps + 1, "as one undo step")
+	_send_key(KEY_Z, true)
+	await get_tree().process_frame
+	_expect(model.decoration_by_id(berry.id) == berry and model.stroke_by_id(dab.id) == dab, "undo puts all three back")
+	_send_key(KEY_Y, true)
+	await _wait_frames(3)
+
+	# Leaning, with the knob and with the keys.
+	tool.select([berry.id])
+	await _wait_frames(14)
+	var handles: PieceHandles = (main.get("hud") as Hud).get_node("Root/PieceHandles")
+	var to_window: Transform2D = get_viewport().get_final_transform()
+	_expect(handles.tilt_knob.visible, "there is a knob to lean it")
+	var knob: Vector2 = to_window * handles.tilt_knob.get_global_rect().get_center()
+	path.clear()
+	for i in range(12):
+		path.append(knob + Vector2(5.0 * float(i), 0.0))
+	var up_before: Vector3 = berry_now.transform.basis.y.normalized()
+	await _drag(path)
+	var leaned: Vector3 = model.decoration_by_id(berry.id).transform.basis.y.normalized()
+	var across: Vector3 = context.picker.spin_root.global_basis.inverse() * context.camera.global_basis.x
+	_expect(leaned.dot(across) > up_before.dot(across) + 0.3, "dragging it right leans the berry right (%.0f degrees)" % rad_to_deg(up_before.angle_to(leaned)))
+	if folder != "":
+		_save_shot(folder, "building_1_lean")
+	for i in range(4):
+		_send_key(KEY_LEFT, true)
+	await get_tree().process_frame
+	tool.finish_now()
+	_expect(model.decoration_by_id(berry.id).transform.basis.y.normalized().dot(across) < leaned.dot(across) - 0.2, "Ctrl + left leans it back")
+
+	# Taking the macaron away drops the raspberry onto the cake.
+	tool.select([macaron.id])
+	_send_key(KEY_DELETE, false)
+	await get_tree().process_frame
+	berry_now = model.decoration_by_id(berry.id)
+	_expect(berry_now != null and berry_now.rest_id == 0 and absf(berry_now.transform.origin.y - tier.height) < 0.05, "without the macaron the raspberry lies on the cake (%.2f)" % (berry_now.transform.origin.y - tier.height))
+	_expect(model.strokes.is_empty(), "and the piping on it went with it")
+
+	# Choosing, moving, colouring and removing piping.
+	context.commands.run(TierCommands.ClearAll.new(model))
+	tools.select_tool(&"pipe")
+	context.set_tip(Content.tip(&"open_star") if Content.tip(&"open_star").id == &"open_star" else Content.tips()[1])
+	context.set_size_index(1)
+	context.set_color(Color(1.0, 0.97, 0.92))
+	await _wait_frames(3)
+	path.clear()
+	for i in range(24):
+		var a: float = front - 0.25 + 0.5 * float(i) / 23.0
+		path.append(_screen_of(context, Vector3(cos(a) * tier.radius, base + tier.height * 0.4, sin(a) * tier.radius)))
+	await _drag(path)
+	_expect(model.strokes.size() == 1, "a line on the side")
+	context.view.flush()
+	await _wait_frames(3)
+	var line: StrokeData = model.strokes[0]
+	tools.select_tool(&"arrange")
+	await _wait_frames(2)
+	var on_line: Vector2 = _screen_of(context, line.points[line.points.size() / 2] + line.normals[line.points.size() / 2] * line.radius + Vector3(0.0, base, 0.0))
+	await _click(on_line)
+	_expect(tool.has_piping() and tool.strokes.ids() == [line.id], "a click chooses the piping")
+	await _wait_frames(12)
+	if folder != "":
+		_save_shot(folder, "building_2_piping")
+	steps = context.commands.undo_count()
+	path.clear()
+	for i in range(14):
+		path.append(on_line + Vector2(0.0, -4.0 * float(i)))
+	await _drag(path)
+	await _wait_frames(6)
+	var moved: StrokeData = model.stroke_by_id(line.id)
+	var middle: int = line.points.size() / 2
+	_expect(moved.points[middle].y > line.points[middle].y + 0.1, "dragging moves it up the side (%.2f)" % (moved.points[middle].y - line.points[middle].y))
+	var off: float = 0.0
+	for p in moved.points:
+		off = maxf(off, absf(Vector2(p.x, p.z).length() - tier.radius))
+	_expect(off < 0.03, "it still lies on the frosting (%.3f off)" % off)
+	_expect(context.commands.undo_count() == steps + 1, "as one undo step")
+	context.set_color(Color(0.9, 0.4, 0.5))
+	tool.finish_now()
+	_expect(model.stroke_by_id(line.id).color.is_equal_approx(Color(0.9, 0.4, 0.5)), "picking a colour recolours it")
+	await _wait_frames(4)
+	if folder != "":
+		_save_shot(folder, "building_3_recoloured")
+	_send_key(KEY_Z, true)
+	_send_key(KEY_Z, true)
+	await _wait_frames(2)
+	_expect(model.stroke_by_id(line.id) == line and context.view.view_for(tier.id).strokes.has_stroke(line.id), "undo brings the old line back at once")
+	_send_key(KEY_Y, true)
+	_send_key(KEY_Y, true)
+	await _wait_frames(2)
+	tool.select_strokes([line.id])
+	_send_key(KEY_D, true)
+	await _wait_frames(4)
+	_expect(model.strokes.size() == 2 and tool.strokes.ids() == [model.strokes[1].id], "Ctrl+D copies it")
+	_send_key(KEY_DELETE, false)
+	await get_tree().process_frame
+	_expect(model.strokes.size() == 1 and not tool.has_selection(), "Delete removes the copy")
+
+	# A cluster in one drag, that can be taken as one.
+	tools.select_tool(&"decorate")
+	context.set_decoration(Content.decoration(&"garden_roses"))
+	await _wait_frames(6)
+	if folder != "":
+		_save_shot(folder, "building_4_shelf")
+	path.clear()
+	for i in range(30):
+		var a: float = front - 0.7 + 1.4 * float(i) / 29.0
+		path.append(_screen_of(context, Vector3(cos(a) * tier.radius * 0.65, base + tier.height, sin(a) * tier.radius * 0.65)))
+	steps = context.commands.undo_count()
+	await _drag(path)
+	await _wait_frames(20)
+	var kinds: Dictionary = {}
+	var resting: int = 0
+	var sets: Dictionary = {}
+	for piece in model.decorations:
+		kinds[piece.def_id] = true
+		sets[piece.set_id] = true
+		resting += int(piece.rest_id != 0)
+	_expect(model.decorations.size() > 15 and kinds.size() >= 4, "one drag lays %d pieces of %d kinds" % [model.decorations.size(), kinds.size()])
+	_expect(resting >= 3, "%d of them rest on others" % resting)
+	_expect(context.commands.undo_count() == steps + 1 and sets.size() == 1, "one undo step and one set")
+	if folder != "":
+		_save_shot(folder, "building_5_cluster")
+	_send_key(KEY_Z, true)
+	await get_tree().process_frame
+	_expect(model.decorations.is_empty(), "undo takes the whole cluster off")
+	context.set_guide(PipingGuides.Mode.GUIDED)
 
 
 func _input_test_arrange(context: EditorContext) -> void:
