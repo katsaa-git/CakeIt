@@ -42,6 +42,11 @@ var camera: OrbitCamera
 var turntable: Turntable
 
 var tool_id: StringName = &"pipe"
+## Hearts and what was used last.
+var favourites := Favourites.new()
+## The ready-made looks Tab goes through (set by the shelf; empty while every
+## tip and technique is shown, when Tab goes through the tips).
+var looks_at_hand: Array[PipingLook] = []
 var tip: TipDefinition
 ## What is done with the tip (null for retired tips: just the tip itself).
 var technique: TechniqueDefinition
@@ -120,7 +125,16 @@ func set_tip(new_tip: TipDefinition) -> void:
 	set_size_index(size_index if size_index >= 0 else 1)
 
 
+## Next thing to pipe: the next look on the shelf, or the next tip.
 func cycle_tip(step: int) -> void:
+	if not looks_at_hand.is_empty():
+		var now: PipingLook = PipingLook.of(self)
+		var at: int = -1 if step > 0 else 0
+		for i in range(looks_at_hand.size()):
+			if now != null and looks_at_hand[i].key() == now.key():
+				at = i
+		looks_at_hand[posmod(at + step, looks_at_hand.size())].apply(self)
+		return
 	var tips: Array[TipDefinition] = Content.shelf_tips()
 	if tips.is_empty():
 		return

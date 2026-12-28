@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"blossom"
+display_name = "Blossom"
+description = "Click for a tiny blossom, or drag for a row."
+category = &"flowers"
+sort_order = 220
+tip = &"drop_flower"
+technique = &"drop_flower"
+size_index = 1

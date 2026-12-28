@@ -288,6 +288,14 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, color: Color, acce
 				ci.draw_line(end, end - Vector2(0.0, way * s * 0.24), color, w * 1.3, true)
 		&"line_straight":
 			ci.draw_line(pt(o, s, 0.1, 0.5), pt(o, s, 0.9, 0.5), color, w * 1.6, true)
+		&"heart_full", &"heart_empty":
+			var heart := PackedVector2Array()
+			for i in range(33):
+				var a: float = TAU * float(i) / 32.0
+				heart.append(pt(o, s, 0.5 + 0.029 * 16.0 * pow(sin(a), 3.0), 0.46 - 0.029 * (13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))))
+			if id == &"heart_full":
+				ci.draw_colored_polygon(heart.slice(0, 32), accent)
+			ci.draw_polyline(heart, accent.darkened(0.12) if id == &"heart_full" else color, w, true)
 		&"line_swags":
 			for i in range(2):
 				var swag := PackedVector2Array()

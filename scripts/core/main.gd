@@ -59,6 +59,9 @@ func _ready() -> void:
 	camera.target_goal = camera.target
 
 	context = EditorContext.new()
+	Settings.hands_off = _automated
+	Settings.ensure_loaded()
+	context.favourites.load_from("user://dev_favourites%s.cfg" % _slot() if _automated else Favourites.PATH)
 	context.model = model
 	context.commands = commands
 	context.view = cake_view
@@ -87,7 +90,14 @@ func _ready() -> void:
 	hud.setup(context, tools)
 	hud.clear_confirmed.connect(func() -> void: commands.run(TierCommands.ClearAll.new(model)))
 	tools.help_requested.connect(hud.toggle_help)
-	piping.stroke_finished.connect(func(_s: StrokeData) -> void: hud.hide_first_hint())
+	piping.stroke_finished.connect(func(_s: StrokeData) -> void:
+		hud.hide_first_hint()
+		context.favourites.used_look(PipingLook.of(context)))
+	(tools.tools[&"decorate"] as DecorationTool).piece_placed.connect(func(definition: DecorationDefinition, _at: Vector3) -> void: context.favourites.used_piece(definition.id))
+	# Developer runs know the full shelf, unless they ask for the simple one.
+	hud.show_all_tips(Settings.all_tips if not _automated else not OS.get_cmdline_user_args().has("--simple=true"))
+	if not _automated:
+		Content.look(&"shell_border").apply(context)
 
 	_setup_keeping()
 
@@ -107,6 +117,8 @@ func _ready() -> void:
 		add_child(fade)
 		fade.start(self)
 		_fetch_last_cake()
+		if not Settings.first_cake_done and Settings.last_cake.is_empty() and store.list().is_empty():
+			hud.first_cake.start()
 
 	DevRunner.attach_if_requested(self)
 	print("CakeGame decorating scene ready")
@@ -154,6 +166,8 @@ func _setup_keeping() -> void:
 	hud.photo_requested.connect(open_photo_mode)
 	hud.gallery_requested.connect(open_gallery)
 	hud.quit_requested.connect(quit_game)
+	hud.first_cake_wanted.connect(start_first_cake)
+	hud.first_cake.watch(self)
 	hud.gallery.cake_chosen.connect(open_cake)
 	hud.gallery.new_cake_wanted.connect(new_cake)
 	hud.gallery.closed.connect(_resume)
@@ -266,6 +280,22 @@ func new_cake() -> void:
 	var view: TierView = cake_view.view_for(model.tiers[0].id)
 	view.play_drop_in()
 	cake_view.tier_added_visual.emit(view)
+
+
+## A walk through a first cake, on a fresh one; what is on the stand is kept.
+func start_first_cake() -> void:
+	if _changing or photo_mode.is_open():
+		return
+	_finish_tool()
+	if not model.is_bare() or store.is_kept():
+		_changing = true
+		var error: Error = await _put_away()
+		_changing = false
+		if error != OK:
+			context.toast("Your cake could not be saved just now, so it stays on the stand")
+			return
+		new_cake()
+	hud.first_cake.start()
 
 
 func _wait_until_built() -> void:

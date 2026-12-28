@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"rope"
+display_name = "Rope"
+description = "A thick twisted rope."
+category = &"borders"
+sort_order = 40
+tip = &"open_star"
+technique = &"rope"
+size_index = 1

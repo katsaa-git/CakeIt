@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"beads"
+display_name = "Beads"
+description = "A string of beads, each tucking its tail under the next."
+category = &"borders"
+sort_order = 30
+tip = &"round"
+technique = &"bead"
+size_index = 1

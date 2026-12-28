@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"grass"
+display_name = "Grass"
+description = "Tufts of tiny strands, for meadows and fluffy edges."
+category = &"borders"
+sort_order = 110
+tip = &"grass"
+technique = &"grass"
+size_index = 1

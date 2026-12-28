@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"swirl"
+display_name = "Tall swirl"
+description = "Click for a cupcake swirl with a peak."
+category = &"flowers"
+sort_order = 210
+tip = &"jumbo_star"
+technique = &"swirl"
+size_index = 1

@@ -50,7 +50,9 @@ static func hint(text: String) -> Label:
 
 ## Piping: the tip, the technique, the bag's colours, size, spacing and help.
 class PipeShelf extends HBoxContainer:
+	signal simple_wanted
 	var context: EditorContext
+	var _keep: IconButton
 	var _cards: Dictionary = {}
 	var _size_buttons: Array[Button] = []
 	var _slider: HSlider
@@ -119,6 +121,27 @@ class PipeShelf extends HBoxContainer:
 		fine.add_child(_size_label)
 		add_child(Shelves.divider())
 		_add_help_section()
+		add_child(Shelves.divider())
+		var ways := VBoxContainer.new()
+		ways.alignment = BoxContainer.ALIGNMENT_CENTER
+		ways.add_theme_constant_override("separation", 6)
+		add_child(ways)
+		_keep = IconButton.make(&"heart_empty", "Keep this tip, technique, size and line among your favourites", "", "", 42.0)
+		_keep.name = "Keep"
+		_keep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_keep.pressed.connect(func() -> void:
+			var look: PipingLook = PipingLook.of(context)
+			context.favourites.toggle_look(look)
+			if look != null:
+				context.toast("%s: %s" % [look.display_name, "kept in Favourites" if context.favourites.likes_look(look) else "no longer a favourite"]))
+		ways.add_child(_keep)
+		var simple := Shelves.boxed("Simple", "Back to the ready-made shelf")
+		simple.name = "Simple"
+		simple.pressed.connect(func() -> void: simple_wanted.emit())
+		ways.add_child(simple)
+		context.favourites.changed.connect(_refresh_keep)
+		context.route_changed.connect(_refresh_keep)
+		_refresh_keep()
 		context.tip_changed.connect(func(_tip: TipDefinition) -> void:
 			_refresh()
 			_refresh_techniques())
@@ -127,6 +150,10 @@ class PipeShelf extends HBoxContainer:
 		context.size_changed.connect(func(_size: float, _index: int) -> void: _refresh())
 		context.color_changed.connect(_on_color)
 		_refresh()
+
+	func _refresh_keep() -> void:
+		_keep.icon_id = &"heart_full" if context.favourites.likes_look(PipingLook.of(context)) else &"heart_empty"
+		_keep.queue_redraw()
 
 	## What to do with the tip. Only what suits the chosen tip is shown.
 	func _add_techniques() -> void:
@@ -163,6 +190,8 @@ class PipeShelf extends HBoxContainer:
 			(_technique_cards[context.technique.id] as TipCard).button_pressed = true
 			_technique_strip.reveal(_technique_cards[context.technique.id])
 		_refresh_help()
+		if _keep != null:
+			_refresh_keep()
 
 	## How much help the hand gets, and how far apart things fall.
 	func _add_help_section() -> void:
@@ -637,6 +666,9 @@ class DecorationShelf extends HBoxContainer:
 	var _category: StringName = &""
 	var _size_buttons: Array[Button] = []
 	var _hint: Label
+	var _nothing: Label
+	## What the Favourites tab shows, as it was when it was opened.
+	var _mine: Array[StringName] = []
 	var _words: VBoxContainer
 	var _text: LineEdit
 	var _size_slider: HSlider
@@ -652,7 +684,7 @@ class DecorationShelf extends HBoxContainer:
 		tabs.add_theme_constant_override("separation", 4)
 		left.add_child(tabs)
 		var tab_group := ButtonGroup.new()
-		for entry: Array in DecorationDefinition.CATEGORIES:
+		for entry: Array in [[&"mine", "Favourites"]] + DecorationDefinition.CATEGORIES:
 			var category: StringName = entry[0]
 			var tab := Shelves.pill(entry[1], "", tab_group)
 			tab.custom_minimum_size = Vector2(0.0, 34.0)
@@ -670,8 +702,13 @@ class DecorationShelf extends HBoxContainer:
 		arrange.pressed.connect(func() -> void: context.tool_requested.emit(&"arrange"))
 		tabs.add_child(arrange)
 		_items = CardStrip.new(8)
-
+		_items.custom_minimum_size.y = 112.0
 		left.add_child(_items)
+		_nothing = Shelves.hint("Nothing here yet. Point at any decoration and click its heart to keep it here.")
+		_nothing.custom_minimum_size.y = 112.0
+		_nothing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_nothing.visible = false
+		left.add_child(_nothing)
 		var card_group := ButtonGroup.new()
 		for res in Content.decorations():
 			var definition := res as DecorationDefinition
@@ -680,6 +717,9 @@ class DecorationShelf extends HBoxContainer:
 			card.color = context.color
 			card.pressed.connect(func() -> void: context.set_decoration(definition))
 			card.set_meta("category", definition.category)
+			card.set_meta("id", definition.id)
+			card.liked = context.favourites.likes_piece(definition.id)
+			card.heart_pressed.connect(func() -> void: context.favourites.toggle_piece(definition.id))
 			_items.add_card(card)
 			_cards[definition.id] = card
 		add_child(Shelves.divider())
@@ -725,6 +765,9 @@ class DecorationShelf extends HBoxContainer:
 		_text.text_submitted.connect(func(_value: String) -> void: _text.release_focus())
 		_words.add_child(_text)
 		add_child(_words)
+		context.favourites.changed.connect(func() -> void:
+			for card: TipCard in _cards.values():
+				card.liked = context.favourites.likes_piece(card.get_meta("id")))
 		context.decoration_changed.connect(func(_d: Resource) -> void: _refresh())
 		context.decoration_size_changed.connect(func(_i: int) -> void: _refresh())
 		context.color_changed.connect(_on_color)
@@ -746,6 +789,12 @@ class DecorationShelf extends HBoxContainer:
 		if thumbnails != null:
 			thumbnails.hurry(category)
 		(_tabs[category] as Button).button_pressed = true
+		_mine = context.favourites.pieces_to_show()
+		_items.visible = category != &"mine" or not _mine.is_empty()
+		_nothing.visible = not _items.visible
+		if category == &"mine":
+			_items.set_filter(func(card: Control) -> bool: return _mine.has(card.get_meta("id")))
+			return
 		_items.set_filter(func(card: Control) -> bool: return card.get_meta("category") == category)
 		var current := context.decoration as DecorationDefinition
 		if current == null or current.category != category:
@@ -758,7 +807,7 @@ class DecorationShelf extends HBoxContainer:
 		var definition := context.decoration as DecorationDefinition
 		if definition == null:
 			return
-		if definition.category != _category:
+		if definition.category != _category and not (_category == &"mine" and _mine.has(definition.id)):
 			_show_category(definition.category)
 		(_cards[definition.id] as TipCard).button_pressed = true
 		_items.reveal(_cards[definition.id])

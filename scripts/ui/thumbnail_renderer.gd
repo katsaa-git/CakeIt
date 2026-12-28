@@ -7,7 +7,7 @@ extends Node
 ## it without rendering again. Requests are queued and done one after
 ## another, a couple of frames each.
 
-## A picture is ready. `key` is what was asked for (a tip or a decoration).
+## A picture is ready. `key` is what was asked for (a tip, a look or a decoration).
 signal rendered(key: Resource, texture: Texture2D)
 
 const SIZE: int = 160
@@ -32,6 +32,39 @@ func render_tips(tips: Array[TipDefinition], first: bool = false) -> void:
 		else:
 			_queue.append(job)
 	_work()
+
+
+## Queues a picture of each ready-made look, first in line. Swags hang and
+## waves wave, so the card shows what will be on the cake.
+func render_looks(looks: Array[PipingLook]) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for i in range(looks.size()):
+		var look: PipingLook = looks[i]
+		var curved: bool = look.course != PipingGuides.Course.STRAIGHT
+		_queue.insert(mini(i, _queue.size()), [look, _curved_mesh(look) if curved else _sample_mesh(look.recipe())])
+	_work()
+
+
+## Two swags side by side, or one whole wave.
+func _curved_mesh(look: PipingLook) -> ArrayMesh:
+	var recipe: TipDefinition = look.recipe()
+	var builder := StrokeBuilder.new(recipe, RADIUS, Color.WHITE, 3)
+	builder.fallback_forward = Vector3.RIGHT
+	var swags: bool = look.course == PipingGuides.Course.SWAGS
+	var length: float = RADIUS * 15.0
+	var steps: int = 96
+	for i in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var within: float = fposmod(t * 2.0, 1.0)
+		var hang: float = 4.0 * within * (1.0 - within)
+		var z: float = hang * RADIUS * 4.2 if swags else sin(t * TAU) * RADIUS * 2.2
+		builder.add_sample(Vector3((t - 0.5) * length, 0.0, z), Vector3.UP, 1.0)
+	builder.finish()
+	var all := MeshArrays.new()
+	for piece in builder.pieces:
+		all.append(piece)
+	return all.to_mesh(Materials.buttercream())
 
 
 ## Queues a picture of every decoration. Each model is built when its turn
@@ -70,6 +103,8 @@ func _work() -> void:
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var image: Image = _viewport.get_texture().get_image()
+		# (Without this, the see-through black round the picture greys its edges.)
+		image.fix_alpha_edges()
 		image.generate_mipmaps()
 		rendered.emit(job[0], ImageTexture.create_from_image(image))
 	_viewport.queue_free()

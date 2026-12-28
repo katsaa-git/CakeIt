@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"shell_swags"
+display_name = "Shell swags"
+description = "Shells that dip and rise round the side."
+category = &"swags"
+sort_order = 150
+tip = &"open_star"
+technique = &"shell"
+size_index = 0
+course = 1

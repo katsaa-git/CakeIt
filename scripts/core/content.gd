@@ -6,6 +6,7 @@ extends RefCounted
 
 const TIPS_DIR: String = "res://data/tips/"
 const TECHNIQUES_DIR: String = "res://data/techniques/"
+const LOOKS_DIR: String = "res://data/looks/"
 const DECORATIONS_DIR: String = "res://data/decorations/"
 const TIER_PRESETS_DIR: String = "res://data/tiers/"
 const TEXTURES_DIR: String = "res://data/textures/"
@@ -15,6 +16,7 @@ const PALETTES_DIR: String = "res://data/palettes/"
 static var _tips: Array[TipDefinition] = []
 static var _tips_by_id: Dictionary = {}
 static var _techniques: Array[TechniqueDefinition] = []
+static var _looks: Array[PipingLook] = []
 ## "tip/technique" -> the two put together.
 static var _recipes: Dictionary = {}
 static var _decorations: Array[Resource] = []
@@ -87,6 +89,31 @@ static func technique(id: StringName) -> TechniqueDefinition:
 ## Everything that can be piped with `for_tip`, in shelf order.
 static func techniques_for(for_tip: TipDefinition) -> Array[TechniqueDefinition]:
 	return techniques().filter(func(each: TechniqueDefinition) -> bool: return each.suits(for_tip))
+
+
+## The ready-made things to pipe, tab by tab in shelf order.
+static func looks() -> Array[PipingLook]:
+	if _looks.is_empty():
+		for res in _load_all(LOOKS_DIR):
+			if res is PipingLook:
+				_looks.append(res)
+		_looks.sort_custom(func(a: PipingLook, b: PipingLook) -> bool: return a.sort_order < b.sort_order)
+	return _looks
+
+
+static func look(id: StringName) -> PipingLook:
+	for each in looks():
+		if each.id == id:
+			return each
+	return null
+
+
+## The ready-made look with this `PipingLook.key()`, or null.
+static func look_like(key: String) -> PipingLook:
+	for each in looks():
+		if each.key() == key:
+			return each
+	return null
 
 
 ## A tip used with a technique, as the stroke builder wants it. Without a
@@ -181,6 +208,7 @@ static func clear_cache() -> void:
 	_tips.clear()
 	_tips_by_id.clear()
 	_techniques.clear()
+	_looks.clear()
 	_recipes.clear()
 	_decorations.clear()
 	_decorations_by_id.clear()

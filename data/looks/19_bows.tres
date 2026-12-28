@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"bows"
+display_name = "Bows all round"
+description = "Click once and a bow appears at every point round the cake. Made to sit where swags meet."
+category = &"swags"
+sort_order = 190
+tip = &"round"
+technique = &"bow"
+size_index = 0
+repeat = true

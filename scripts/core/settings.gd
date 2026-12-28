@@ -17,6 +17,14 @@ static var ui_scale: float = 1.0
 ## The cake that was on the stand when the game closed.
 static var last_cake: String = ""
 
+## The piping shelf shows every tip and technique instead of ready-made looks.
+static var all_tips: bool = false
+## The walk through a first cake was finished or waved away.
+static var first_cake_done: bool = false
+
+## Started by a developer tool: nothing of the player's is written.
+static var hands_off: bool = false
+
 static var _loaded: bool = false
 
 
@@ -30,6 +38,8 @@ static func load_settings(path: String = PATH) -> void:
 	ambience = clampf(float(file.get_value("sound", "ambience", ambience)), 0.0, 1.0)
 	fullscreen = bool(file.get_value("window", "fullscreen", fullscreen))
 	ui_scale = clampf(float(file.get_value("window", "ui_scale", ui_scale)), MIN_UI_SCALE, MAX_UI_SCALE)
+	all_tips = bool(file.get_value("piping", "all_tips", all_tips))
+	first_cake_done = bool(file.get_value("cakes", "first_done", first_cake_done))
 	last_cake = String(file.get_value("cakes", "last", last_cake))
 
 
@@ -42,6 +52,8 @@ static func save_settings(path: String = PATH) -> void:
 	file.set_value("window", "fullscreen", fullscreen)
 	file.set_value("window", "ui_scale", snappedf(ui_scale, 0.01))
 	file.set_value("cakes", "last", last_cake)
+	file.set_value("cakes", "first_done", first_cake_done)
+	file.set_value("piping", "all_tips", all_tips)
 	file.save(path)
 
 

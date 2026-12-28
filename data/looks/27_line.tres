@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"line"
+display_name = "Smooth line"
+description = "A smooth line that follows your hand. Click for a dot."
+category = &"lines"
+sort_order = 270
+tip = &"round"
+technique = &"line"
+size_index = 1
+guide = 0

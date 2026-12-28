@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"zigzag"
+display_name = "Zigzag"
+description = "Side to side as you go, bouncy and quick."
+category = &"borders"
+sort_order = 90
+tip = &"open_star"
+technique = &"zigzag"
+size_index = 0

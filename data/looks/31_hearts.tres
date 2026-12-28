@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"hearts"
+display_name = "Hearts"
+description = "Click for a heart, or drag for a row."
+category = &"lines"
+sort_order = 310
+tip = &"round"
+technique = &"heart"
+size_index = 1

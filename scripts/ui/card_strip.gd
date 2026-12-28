@@ -44,6 +44,13 @@ func add_card(card: Control) -> void:
 	_layout()
 
 
+func remove_card(card: Control) -> void:
+	_cards.erase(card)
+	_row.remove_child(card)
+	card.queue_free()
+	_layout()
+
+
 ## Only cards for which `filter(card)` is true are shown (an empty Callable
 ## shows all). Goes back to the first page.
 func set_filter(filter: Callable) -> void:

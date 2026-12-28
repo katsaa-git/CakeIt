@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"tulip"
+display_name = "Tulip"
+description = "Click for one whole tulip."
+category = &"flowers"
+sort_order = 230
+tip = &"tulip"
+technique = &"drop_flower"
+size_index = 1

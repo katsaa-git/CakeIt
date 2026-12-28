@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"cornelli"
+display_name = "Squiggle lace"
+description = "One long squiggle that wanders everywhere. Lovely over a whole tier."
+category = &"lines"
+sort_order = 330
+tip = &"writing"
+technique = &"cornelli"
+size_index = 0
+guide = 0

@@ -233,7 +233,8 @@ photo mode, and a bundled cosy font (an outside asset: ask first).
 | R | Auto-spin on / off |
 | 1, 2, 3 | Size presets of whatever is in hand: tip, decoration, spatula or dust brush |
 | Ctrl + wheel, or [ and ] | Fine-tune that size |
-| Tab / Shift + Tab | Next / previous tip |
+| Tab / Shift + Tab | Next / previous thing on the open tab of the simple shelf (on the full shelf: next / previous tip) |
+| Click the heart on a card | Keep it in Favourites, or take it out |
 | N, X, - and = (piping) | Straight, swags or waves / repeat round the cake / fewer or more |
 | B, C, F, V, M, L, T | Tools: piping bag, frosting coat, spatula, decorations, arrange, edible glitter, tiers |
 | Turntable ring (bottom right) | Drag round to spin; click the middle for auto-spin |
@@ -283,9 +284,9 @@ Everything is created from code; there are no hand-made models.
 
 ## The tools
 
-- **Piping bag (B)**: 21 tips (see below). Tips (a page at a time), the bag
-  (plain or two-tone), sizes and fine size are on the bottom shelf; colours
-  on the right.
+- **Piping bag (B)**: opens on the simple shelf of ready-made things to pipe;
+  "All tips" has every tip, technique and fine setting (see "The simple
+  shelf, favourites and the first cake"). Colours are on the right.
 - **Frosting coat (C)**: pick a coat (buttercream, ombré, semi-naked, fondant,
   marble, mirror glaze, velvet) and a colour, then click a tier. The new coat spreads from the top centre
   down the sides. A metallic colour gives a painted gold (silver...) coat.
@@ -597,6 +598,35 @@ A cluster: copy `data/decorations/80_garden_roses.tres` and change its mix
    decoration, and every shape of a mix, is checked for valid data and
    sound geometry).
 
+## The simple shelf, favourites and the first cake (audit round 4)
+
+Picture: `docs/simple_shelf.jpg`. Tag before it: `before-round-4`.
+
+- **Looks** (`PipingLook`, one `.tres` each in `data/looks/`, 35 so far): a
+  ready-made thing to pipe. It sets tip, technique, size, help, line, repeat and
+  spacing in one click; colours stay the player's. To add one, copy a file and
+  change it. `look_tests` checks that the tip can do the technique and that no
+  two looks are the same (`key()` = tip, technique, course, repeat).
+- **Simple shelf** (`LookShelf`): five tabs, bag colours, three sizes, "Full
+  ring". Pictures are drawn when a tab is first opened; swags and waves are shown
+  hanging. "Full ring" stays on from border to border but not for flowers.
+  `RouteBar` only appears here when there are swags, waves or repeats to set.
+- **Full shelf** (`Shelves.PipeShelf`): as before, plus a heart that keeps the
+  current mix and "Simple" to go back. The choice is remembered
+  (`Settings.all_tips`).
+- **Favourites** (`Favourites`, `user://favourites.cfg`): hearts for looks and
+  decorations, and the last eight used of each. The Favourites tab shows hearts
+  first. Unknown tips or pieces in the file are left out quietly.
+- **First cake** (`FirstCake`): a card with six steps (look, coat, border, full
+  ring, decorate, photo). It only listens to the tools' signals and glows round
+  the next button. It starts by itself when there are no saved cakes, can be
+  skipped at any step, and is on the help card afterwards. The border step
+  puts a colour in the bag that shows on the coat.
+- **Developer runs** start on the full shelf (`--simple=true` for the simple one),
+  use `user://dev_favourites*.cfg` and never write settings (`Settings.hands_off`).
+  To see a real first launch without touching the player's files, start the game
+  with no arguments and `APPDATA` pointing at an empty folder.
+
 ## Shapes, coats and stands (audit round 3)
 
 Picture: `docs/shapes_coats_stands.jpg`. Tag before it: `before-shapes-and-stands`.
@@ -769,7 +799,7 @@ bare cakes come out, and `--file=` tries other settings (see `light_trial`).
   (about 50 s; start several at once, `-- --share=1/6` to `--share=6/6`; every share runs different tests)
 - End-to-end input test (injects real mouse/keyboard events):
   `Godot_v4.7.2-stable_win64_console.exe --path . -- --scenario=input_test`
-- Only some groups of the input test: `--part=spatula,keeping` (also `tools`,
+- Only some groups of the input test: `--part=spatula,keeping` (also `looks`, `tools`,
   `decorations`, `e2`, `techniques`, `arrange`, `sound`)
 - Gallery, settings and photo mode pictures: `--scenario=keeping --shots=C:/some/folder` (`--part=gallery` or `photo`)
 - Layout at other windows: `--path . --resolution 1280x960 -- --scenario=sizes --ui_scale=1.2 --label=name --shots=C:/some/folder`
@@ -790,6 +820,7 @@ bare cakes come out, and `--file=` tries other settings (see `light_trial`).
 - Arrange tool cost with 2,400 pieces: `... --path . -- --scenario=arrange_bench`
 - Spatula cakes and the tool at work: `... --path . -- --scenario=spatula --shots=C:/some/folder` (`--part=1` ombre and petals, `--part=2` textures and help card, `--part=3` blending after 0, 1, 3 and 8 passes)
 - Broken frames: `... --path . -- --scenario=steady --shots=C:/some/folder` watches a still picture and saves any frame that jumps
+- Simple shelf, favourites and first-cake pictures: `--scenario=round4 --simple=true --shots=...`
 - Heart and square cakes: `--scenario=shapes --cake=vintage --shots=...` (`sweets`, `decorated`, `stacks`); every coat and stand: `--what=coats`
 - Decorated cake benchmark: `... --path . -- --scenario=deco_bench`
 - Both flower families on one cake: `--scenario=flower_cake --shots=...`; its speed: `--scenario=flower_bench`
@@ -819,6 +850,14 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### The simple shelf (December 2026)
+
+Vintage cake, spinning, alternated with the tag `before-round-4`: GPU 18.0 and
+16.0 ms before, 15.7 and 18.2 ms after; 22 and 27 fps before, 22 and 19 after.
+No difference beyond the spread between runs. **These are not real frame rates:**
+another copy of the game was open on the same graphics card (96 % busy, 86 °C).
+A steady 60 fps still has to be shown with everything else closed.
 
 ### Shapes, coats and stands (December 2026)
 
@@ -1157,6 +1196,10 @@ a long stroke cost ~39 ms. What changed then:
 
 ## Milestone log
 
+- **Audit round 4: easier to learn.** A simple piping shelf of 35 ready-made
+  looks, favourites and last used for piping and decorations, and a gentle walk
+  through a first cake. New `look_tests`, the `looks` input test and the `round4`
+  picture run.
 - **Light audit.** The top of pale cakes no longer bleaches out, no window shadow
   across the cake, neutral shade, brown ganache, a room the cake stands out from.
 - **Audit round 3: shapes, coats and stands.** Heart and square tiers that every

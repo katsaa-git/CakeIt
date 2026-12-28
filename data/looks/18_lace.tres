@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"lace"
+display_name = "Lace scallops"
+description = "Half-moon arcs with tiny dots, hanging on the side."
+category = &"swags"
+sort_order = 180
+tip = &"round"
+technique = &"scallop"
+size_index = 0

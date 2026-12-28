@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"writing"
+display_name = "Writing"
+description = "Steady and even, for names and curly letters."
+category = &"lines"
+sort_order = 280
+tip = &"writing"
+technique = &"writing"
+size_index = 1
+guide = 0

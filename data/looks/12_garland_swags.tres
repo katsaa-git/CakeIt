@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"garland_swags"
+display_name = "Garland swags"
+description = "A plump garland that hangs from point to point round the cake."
+category = &"swags"
+sort_order = 120
+tip = &"open_star"
+technique = &"garland"
+size_index = 1
+course = 1

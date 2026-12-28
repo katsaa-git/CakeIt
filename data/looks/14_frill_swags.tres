@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"frill_swags"
+display_name = "Frill swags"
+description = "A soft frill that hangs in swags, like the hem of a dress."
+category = &"swags"
+sort_order = 140
+tip = &"petal"
+technique = &"ruffle"
+size_index = 1
+course = 1

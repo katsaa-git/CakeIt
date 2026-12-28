@@ -12,6 +12,7 @@ signal photo_requested
 signal clear_confirmed
 signal gallery_requested
 signal quit_requested
+signal first_cake_wanted
 
 const TOOL_BUTTONS: Array = [
 	[&"pipe", "Piping bag", "B"],
@@ -29,6 +30,11 @@ var tools: ToolController
 var _root: Control
 var _shelf_panel: PanelContainer
 var _shelves: Dictionary = {}
+## The ready-made piping shelf, shown instead of the full one unless the player
+## wants every tip.
+var _looks: LookShelf
+var all_tips: bool = false
+var first_cake: FirstCake
 var _tool_buttons: Dictionary = {}
 var _palette: PalettePanel
 var _toast: Label
@@ -39,6 +45,7 @@ var _help: PanelContainer
 var _confirm: Control
 var _undo_button: IconButton
 var _redo_button: IconButton
+var _photo_button: IconButton
 var _settings: PanelContainer
 var _fullscreen_button: Button
 var _cake_name: LineEdit
@@ -75,6 +82,10 @@ func setup(new_context: EditorContext, new_tools: ToolController) -> void:
 	_build_toast_and_hint()
 	_build_help()
 	_build_settings()
+	first_cake = FirstCake.new()
+	first_cake.setup(self)
+	_root.add_child(first_cake)
+	_root.move_child(first_cake, _help.get_index())
 	_build_confirm()
 
 	context.tool_changed.connect(_on_tool_changed)
@@ -214,13 +225,23 @@ func _build_shelf() -> void:
 	var pipe := Shelves.PipeShelf.new()
 	pipe.setup(context)
 	_shelves[&"pipe"] = pipe
+	_looks = LookShelf.new()
+	_looks.setup(context)
+	_looks.visible = false
+	_shelf_panel.add_child(_looks)
+	_looks.all_tips_wanted.connect(func() -> void: show_all_tips(true))
+	pipe.simple_wanted.connect(func() -> void: show_all_tips(false))
+	context.route_changed.connect(_refresh_route_bar)
 	# Little 3D pictures for the shelf cards, rendered once in the background.
 	var thumbnails := ThumbnailRenderer.new()
 	thumbnails.name = "Thumbnails"
 	add_child(thumbnails)
 	thumbnails.rendered.connect(pipe.set_thumbnail)
+	thumbnails.rendered.connect(_looks.set_thumbnail)
 	thumbnails.render_tips.call_deferred(Content.shelf_tips())
 	pipe.thumbnails = thumbnails
+	# (After the full shelf, so that these are done first.)
+	_looks.start_pictures.call_deferred(thumbnails)
 	_route_bar = RouteBar.new()
 	_route_bar.name = "RouteBar"
 	_route_bar.setup(context)
@@ -301,9 +322,10 @@ func _build_top_bar() -> void:
 	var clear := IconButton.make(&"clear", "Clear all piping and decorations", "", "", 54.0)
 	clear.pressed.connect(ask_clear)
 	row.add_child(clear)
-	var photo := IconButton.make(&"photo", "Photo mode", "P", "", 54.0)
+	var photo: IconButton = IconButton.make(&"photo", "Photo mode", "P", "", 54.0)
 	photo.pressed.connect(func() -> void: photo_requested.emit())
 	row.add_child(photo)
+	_photo_button = photo
 	var settings := IconButton.make(&"settings", "Sound, screen and quitting", "", "", 54.0)
 	settings.pressed.connect(toggle_settings)
 	row.add_child(settings)
@@ -406,7 +428,7 @@ func _build_help() -> void:
 		["1 2 3  ·  [ ]  ·  Ctrl + wheel", "Size presets  ·  fine-tune size"],
 		[",  .  ·  Shift + wheel", "Turn a decoration, before or after placing it"],
 		["Ctrl + arrows  ·  Delete  ·  Ctrl+D", "Lean, remove or copy what is chosen (piping too)"],
-		["Tab  ·  Q", "Next tip  ·  next technique, or spatula mode"],
+		["Tab  ·  Q", "Next thing to pipe  ·  next technique, or spatula mode"],
 		["G  ·  ,  .", "Free, guided or full-ring piping  ·  closer or further apart"],
 		["N  ·  X  ·  -  =", "Straight, swags or waves  ·  repeat round the cake  ·  fewer or more"],
 		["(Spatula)  ,  .  ·  Shift + wheel", "Thickness, strength or depth"],
@@ -422,10 +444,19 @@ func _build_help() -> void:
 		var what := Label.new()
 		what.text = row[1]
 		grid.add_child(what)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override("separation", 8)
+	column.add_child(buttons)
+	var lesson := Shelves.boxed("Show me a first cake", "Six small steps on a fresh cake. The one on the stand is kept in My cakes")
+	lesson.name = "FirstCake"
+	lesson.pressed.connect(func() -> void:
+		toggle_help()
+		first_cake_wanted.emit())
+	buttons.add_child(lesson)
 	var close := Shelves.boxed("Back to decorating", "Close (Esc or H)")
 	close.pressed.connect(toggle_help)
-	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	column.add_child(close)
+	buttons.add_child(close)
 
 
 func _build_confirm() -> void:
@@ -467,6 +498,18 @@ func _build_confirm() -> void:
 	row.add_child(clear)
 
 
+func tool_button(id: StringName) -> Control:
+	return _tool_buttons[id]
+
+
+func looks_shelf() -> LookShelf:
+	return _looks
+
+
+func photo_button() -> Control:
+	return _photo_button
+
+
 # --- Updates ---------------------------------------------------------------------
 
 func _on_tool_changed(tool_id: StringName) -> void:
@@ -476,13 +519,31 @@ func _on_tool_changed(tool_id: StringName) -> void:
 	if _tool_buttons.has(tool_id):
 		(_tool_buttons[tool_id] as IconButton).button_pressed = true
 	for id: StringName in _shelves:
-		(_shelves[id] as Control).visible = id == tool_id
+		(_shelves[id] as Control).visible = id == tool_id and (id != &"pipe" or all_tips)
+	_looks.visible = tool_id == &"pipe" and not all_tips
 	_shelf_panel.visible = _shelves.has(tool_id)
-	_route_bar.visible = tool_id == &"pipe"
+	_refresh_route_bar()
 	_refresh_palette()
 	_fit_shelf()
 	if _shelf_panel.visible:
 		UiMotion.pop_in(_shelf_panel, Vector2(0.5, 1.0), 0.97)
+
+
+## Every tip and technique, or the ready-made shelf.
+func show_all_tips(on: bool) -> void:
+	if on == all_tips:
+		return
+	all_tips = on
+	Settings.all_tips = on
+	if not Settings.hands_off:
+		Settings.save_settings()
+	_on_tool_changed(context.tool_id)
+
+
+## The simple shelf only shows the line's own bar when there is something on it
+## to set: how many swags, waves or repeats.
+func _refresh_route_bar() -> void:
+	_route_bar.visible = context.tool_id == &"pipe" and (all_tips or context.route.is_curved() or context.repeat_around)
 
 
 ## Colours show when they matter: the spatula only needs them for dabs.

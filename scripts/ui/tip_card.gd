@@ -3,6 +3,18 @@ extends Button
 ## A card on a shelf: a little 3D picture and a name. Used for piping tips
 ## (before its picture is ready it shows the tip's opening) and decorations.
 
+signal heart_pressed
+
+## The heart in the corner: always there once given, otherwise only while the
+## mouse is on the card.
+const HEART := Rect2(-31.0, 1.0, 30.0, 28.0)
+
+var has_heart: bool = false
+var liked: bool = false:
+	set(value):
+		if value != liked:
+			liked = value
+			queue_redraw()
 var tip: TipDefinition
 var title: String = ""
 ## Pictures of things that take the picked colour are white and get tinted;
@@ -44,11 +56,24 @@ static func make_technique(technique: TechniqueDefinition, hotkey_hint: String =
 	return card
 
 
+## A card for something ready-made to pipe.
+static func make_look(look: PipingLook) -> TipCard:
+	var card := TipCard.new()
+	card.title = look.display_name
+	card.toggle_mode = true
+	card.has_heart = true
+	card.custom_minimum_size = Vector2(84.0, 96.0)
+	card.tooltip_text = "%s\n%s\n(%s tip. Tab: the next one)" % [look.display_name, look.description, Content.tip(look.tip).display_name]
+	card.set_meta("look", look)
+	return card
+
+
 ## A card for a decoration.
 static func make_for(definition: DecorationDefinition) -> TipCard:
 	var card := TipCard.new()
 	card.title = definition.display_name
 	card.tint_thumbnail = make_tint(definition)
+	card.has_heart = true
 	card.toggle_mode = true
 	card.custom_minimum_size = Vector2(100.0, 96.0)
 	card.tooltip_text = "%s\n%s" % [definition.display_name, definition.description]
@@ -62,6 +87,8 @@ static func make_tint(definition: DecorationDefinition) -> bool:
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
+	# (The pictures are much larger than the cards show them.)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	mouse_entered.connect(func() -> void: _wake(1.0))
 	mouse_exited.connect(func() -> void: _wake(0.0))
@@ -70,6 +97,25 @@ func _ready() -> void:
 		set_process(true))
 	# Idle cards do no work; hovering or pressing wakes them up.
 	set_process(false)
+
+
+func heart_rect() -> Rect2:
+	return Rect2(Vector2(size.x, 0.0) + HEART.position, HEART.size)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not has_heart:
+		return
+	if event is InputEventMouseMotion and _hover_goal > 0.0:
+		queue_redraw()
+	var click := event as InputEventMouseButton
+	if click != null and click.button_index == MOUSE_BUTTON_LEFT and heart_rect().has_point(click.position):
+		# The heart is a button of its own: the card is not chosen.
+		accept_event()
+		if click.pressed:
+			heart_pressed.emit()
+			_bounce_velocity = -6.0
+			set_process(true)
 
 
 func _wake(hover_goal: float) -> void:
@@ -106,6 +152,11 @@ func _draw() -> void:
 		_draw_profile(center, picture_size * 0.42)
 	else:
 		draw_circle(center, picture_size * 0.3, Color(color, 0.6))
+	if has_heart and (liked or _hover > 0.05):
+		var pointed: bool = heart_rect().has_point(get_local_mouse_position())
+		var center_of_heart: Vector2 = heart_rect().get_center()
+		var reach: float = 9.5 if pointed else 8.0
+		UiIcons.draw(self, &"heart_full" if liked else &"heart_empty", Rect2(center_of_heart - Vector2(reach, reach), Vector2(reach, reach) * 2.0), Color(UiTheme.ACCENT.darkened(0.12), 1.0 if liked or pointed else _hover * 0.75))
 	var font: Font = UiTheme.font(true)
 	var label: String = title
 	# Long names get a slightly smaller font so they never run into the next card.

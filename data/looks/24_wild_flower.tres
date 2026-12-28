@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"wild_flower"
+display_name = "Ruffled flower"
+description = "Click for one whole ruffled flower."
+category = &"flowers"
+sort_order = 240
+tip = &"russian_flower"
+technique = &"drop_flower"
+size_index = 1

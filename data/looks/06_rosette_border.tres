@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"rosette_border"
+display_name = "Rosettes"
+description = "A row of little swirls. Click for just one."
+category = &"borders"
+sort_order = 60
+tip = &"open_star"
+technique = &"rosette"
+size_index = 1

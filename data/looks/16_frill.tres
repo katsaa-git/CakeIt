@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"frill"
+display_name = "Frill"
+description = "A frilly edge that folds as you go."
+category = &"swags"
+sort_order = 160
+tip = &"petal"
+technique = &"ruffle"
+size_index = 1

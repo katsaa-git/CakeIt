@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PipingLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/piping/piping_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"reverse_shells"
+display_name = "Curly shells"
+description = "Shells that curl left, then right: grand and old-fashioned."
+category = &"borders"
+sort_order = 50
+tip = &"open_star"
+technique = &"reverse_shell"
+size_index = 1

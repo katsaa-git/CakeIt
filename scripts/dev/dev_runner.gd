@@ -112,6 +112,11 @@ func _run() -> void:
 			_build_fruit_cake(context)
 		"vintage":
 			_build_vintage_cake(context)
+		"round4":
+			await _wait_for_cake(context)
+			await _round4_shots(context)
+			get_tree().quit()
+			return
 		"piping_ui":
 			await _wait_for_cake(context)
 			await _piping_ui_shots(context)
@@ -823,7 +828,7 @@ func _input_test(context: EditorContext) -> void:
 	_expect(model.tiers.size() == 1, "undo add tier")
 	# --part=e2,keeping runs only those groups.
 	var wanted: PackedStringArray = String(args.get("part", "")).split(",", false)
-	for group: String in ["tools", "decorations", "e2", "techniques", "arrange", "building", "shapes", "spatula", "sound", "keeping"]:
+	for group: String in ["tools", "decorations", "e2", "techniques", "arrange", "building", "shapes", "looks", "spatula", "sound", "keeping"]:
 		if wanted.is_empty() or group in wanted:
 			await call("_input_test_" + group, context)
 	print("INPUT_TEST %s (%d failures)" % ["PASSED" if _input_failures == 0 else "FAILED", _input_failures])
@@ -2326,6 +2331,59 @@ func _spatula_bench(context: EditorContext) -> void:
 ## just one of the cakes).
 ## The piping interface at work: a swag about to be piped, one half way, and a
 ## little motif repeating round the cake.
+## The simple shelf, favourites and the first-cake card. Run with --simple=true.
+func _round4_shots(context: EditorContext) -> void:
+	var folder: String = args.get("shots", "user://")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var hud: Hud = main.get("hud")
+	var tools: ToolController = main.get("tools")
+	context.favourites.looks.clear()
+	context.favourites.recent_looks.clear()
+	context.favourites.pieces.clear()
+	context.favourites.recent_pieces.clear()
+	hud.hide_first_hint()
+	context.set_color(Color("f3a6b8"))
+	Content.look(&"shell_border").apply(context)
+	await get_tree().create_timer(4.0).timeout
+	for tab: StringName in [&"borders", &"swags", &"flowers", &"lines", &"mine"]:
+		hud.looks_shelf().show_tab(tab)
+		await get_tree().create_timer(1.6).timeout
+		_save_shot(folder, "shelf_" + tab)
+	for id: StringName in [&"garland_swags", &"rose", &"pearls"]:
+		context.favourites.toggle_look(Content.look(id))
+	context.favourites.used_look(Content.look(&"writing"))
+	hud.looks_shelf().show_tab(&"mine")
+	Content.look(&"garland_swags").apply(context)
+	context.set_bag_colors(2)
+	await get_tree().create_timer(0.8).timeout
+	_save_shot(folder, "shelf_mine_full")
+	context.set_bag_colors(1)
+	hud.show_all_tips(true)
+	await get_tree().create_timer(0.8).timeout
+	_save_shot(folder, "shelf_all")
+	hud.show_all_tips(false)
+	context.favourites.toggle_piece(&"strawberry")
+	context.favourites.toggle_piece(&"macaron")
+	tools.select_tool(&"decorate")
+	((hud.get("_shelves") as Dictionary)[&"decorate"] as Shelves.DecorationShelf).call("_show_category", &"mine")
+	await get_tree().create_timer(1.5).timeout
+	_save_shot(folder, "deco_mine")
+	tools.select_tool(&"pipe")
+	Content.look(&"shell_border").apply(context)
+	hud.toggle_help()
+	await get_tree().create_timer(0.6).timeout
+	_save_shot(folder, "help")
+	hud.toggle_help()
+	await get_tree().create_timer(0.4).timeout
+	hud.first_cake.start()
+	for step in range(7):
+		hud.first_cake.call("_go_to", step)
+		await get_tree().create_timer(0.7).timeout
+		_save_shot(folder, "first_%d" % step)
+		if step == 2:
+			tools.select_tool(&"coat")
+
+
 func _piping_ui_shots(context: EditorContext) -> void:
 	var folder: String = args.get("shots", "user://")
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -3462,6 +3520,133 @@ func _input_test_swags(context: EditorContext, tier: TierData, to_window: Transf
 	_expect(model.strokes.size() == before, "undo takes all eight off")
 	context.set_repeat_around(false)
 	context.set_guide(PipingGuides.Mode.RING)
+
+
+## The simple shelf, hearts, and the walk through a first cake, all by mouse.
+func _input_test_looks(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var hud: Hud = main.get("hud")
+	var tools: ToolController = main.get("tools")
+	var shelf: LookShelf = hud.looks_shelf()
+	var to_window: Transform2D = get_viewport().get_final_transform()
+	context.turntable.stop()
+	context.favourites.looks.clear()
+	context.favourites.recent_looks.clear()
+	context.favourites.pieces.clear()
+	context.favourites.recent_pieces.clear()
+	tools.select_tool(&"pipe")
+	hud.show_all_tips(true)
+	await _wait_frames(4)
+	_expect(await _press_button("Simple") and shelf.is_visible_in_tree(), "Simple opens the ready-made shelf")
+	await get_tree().create_timer(0.4).timeout
+	_expect(await _press_button("Borders"), "the Borders tab opens")
+	await _click(to_window * shelf.card_of(&"rope").get_global_rect().get_center())
+	_expect(context.tip.id == &"open_star" and context.technique.id == &"rope", "one click on Rope sets tip and technique")
+	_send_key(KEY_TAB, false)
+	await _wait_frames(2)
+	_expect(context.technique.id == &"reverse_shell", "Tab goes to the next look (%s)" % context.technique_id())
+	_expect(not (hud.get("_route_bar") as Control).visible, "no line bar for a plain border")
+	_expect(await _press_button("Swags & frills"), "the swags tab opens")
+	await _click(to_window * shelf.card_of(&"garland_swags").get_global_rect().get_center())
+	_expect(context.route.course == PipingGuides.Course.SWAGS and (hud.get("_route_bar") as Control).visible, "swags bring their line bar")
+	# A heart does not choose the card.
+	var rose_before: StringName = context.technique.id
+	_expect(await _press_button("Flowers & leaves"), "the flowers tab opens")
+	var rose: TipCard = shelf.card_of(&"rose")
+	await _click(to_window * (rose.global_position + rose.heart_rect().get_center()))
+	_expect(context.favourites.likes_look(Content.look(&"rose")) and context.technique.id == rose_before, "a heart keeps the rose without choosing it")
+	_expect(await _press_button("Favourites"), "the Favourites tab opens")
+	var shown: Array[TipCard] = shelf.call("_shown")
+	_expect(shown.size() == 1, "the rose is there")
+	await _click(to_window * shown[0].get_global_rect().get_center())
+	_expect(context.technique.id == &"rose", "and can be picked")
+	_expect(await _press_button("+") and context.bag_colors == 2, "+ puts a second colour in the bag")
+	_expect(await _press_button("\u2212") and context.bag_colors == 1, "and - takes it out")
+	_expect(await _press_button("All tips") and not shelf.visible, "All tips opens the full shelf")
+	await get_tree().create_timer(0.4).timeout
+	context.set_tip(Content.tip(&"french_star"))
+	context.set_technique(Content.technique(&"heart"))
+	await _wait_frames(4)
+	await _click(to_window * (hud.find_child("Keep", true, false) as Control).get_global_rect().get_center())
+	_expect(context.favourites.looks.size() == 2, "your own mix can be kept")
+	tools.select_tool(&"decorate")
+	await get_tree().create_timer(0.4).timeout
+	var deco: Shelves.DecorationShelf = (hud.get("_shelves") as Dictionary)[&"decorate"]
+	context.set_decoration(Content.decoration(&"strawberry"))
+	await _wait_frames(3)
+	var berry: TipCard = (deco.get("_cards") as Dictionary)[&"strawberry"]
+	await _click(to_window * (berry.global_position + berry.heart_rect().get_center()))
+	_expect(context.favourites.likes_piece(&"strawberry"), "decorations have hearts too")
+
+	# The walk: started from the help card, done by hand. (Something is on the
+	# cake, so a fresh one has to come first.)
+	tools.select_tool(&"pipe")
+	context.set_guide(PipingGuides.Mode.FREE)
+	await _click(_front_of(context, model.tiers[0], 0.5))
+	await _wait_frames(4)
+	_expect(not model.is_bare(), "a cake with a dot on it")
+	hud.toggle_help()
+	await get_tree().create_timer(0.4).timeout
+	_expect(await _press_button("Show me a first cake"), "the help card offers a first cake")
+	for i in range(240):
+		await get_tree().process_frame
+		if hud.first_cake.is_running():
+			break
+	await get_tree().create_timer(0.8).timeout
+	var walk: FirstCake = hud.first_cake
+	_expect(walk.is_running() and walk.step == FirstCake.Step.LOOK and model.is_bare(), "it starts on a fresh cake")
+	context.camera.orbit(Vector2(-160.0, 0.0))
+	await _until_step(walk, FirstCake.Step.COAT)
+	context.camera.orbit(Vector2(160.0, 0.0))
+	await _click(to_window * hud.tool_button(&"coat").get_global_rect().get_center())
+	await get_tree().create_timer(0.8).timeout
+	var tier: TierData = model.tiers[0]
+	context.set_color(Color("f3b6c3"))
+	await _click(_front_of(context, tier, 0.6))
+	await _until_step(walk, FirstCake.Step.BORDER)
+	await _click(to_window * hud.tool_button(&"pipe").get_global_rect().get_center())
+	await get_tree().create_timer(0.4).timeout
+	_expect(context.technique.id == &"shell" and shelf.visible, "a shell border is ready in the bag")
+	_expect(not context.color.is_equal_approx(tier.coat_color), "in a colour that shows on the cake")
+	var path: Array[Vector2] = []
+	for i in range(24):
+		path.append(_front_of(context, tier, 0.1, -0.3 + float(i) * 0.025))
+	await _drag(path)
+	await _until_step(walk, FirstCake.Step.RING)
+	_expect(await _press_button("Full ring") and context.guide == PipingGuides.Mode.RING, "the Full ring button")
+	await _click(_front_of(context, tier, 0.93))
+	await _until_step(walk, FirstCake.Step.DECORATE)
+	await _click(to_window * hud.tool_button(&"decorate").get_global_rect().get_center())
+	await get_tree().create_timer(0.4).timeout
+	await _click(_screen_of(context, Vector3(0.0, tier.height, 0.0)))
+	await _until_step(walk, FirstCake.Step.PHOTO)
+	await _click(to_window * hud.photo_button().get_global_rect().get_center())
+	await get_tree().create_timer(0.8).timeout
+	var photo: PhotoMode = main.get("photo_mode")
+	_expect(photo.is_open(), "the camera button opens photo mode")
+	await _click(to_window * (photo.find_child("Shutter", true, false) as Control).get_global_rect().get_center())
+	await get_tree().create_timer(1.6).timeout
+	_expect(walk.step == FirstCake.Step.PHOTO, "the walk waits while the photo is looked at")
+	photo.close()
+	await _until_step(walk, FirstCake.Step.DONE)
+	await get_tree().create_timer(0.4).timeout
+	if args.has("shots"):
+		_save_shot(args["shots"], "first_done")
+	_expect(await _press_button("Lovely!"), "the last card closes")
+	await get_tree().create_timer(0.4).timeout
+	_expect(not walk.is_running(), "and is gone")
+	# Later parts know the full shelf.
+	hud.show_all_tips(true)
+	context.set_guide(PipingGuides.Mode.GUIDED)
+	tools.select_tool(&"pipe")
+
+
+func _until_step(walk: FirstCake, step: int) -> void:
+	var start: int = Time.get_ticks_msec()
+	while walk.step != step and Time.get_ticks_msec() - start < 9000:
+		await get_tree().process_frame
+	_expect(walk.step == step, "the walk goes on to step %d (%d)" % [step, walk.step])
+	await get_tree().create_timer(0.3).timeout
 
 
 func _input_test_techniques(context: EditorContext) -> void:
