@@ -7,18 +7,21 @@ extends Node3D
 ##    is bright and airy (no harsh dark side).
 ##  - Window glow: warm bounce light near the window.
 ##  - A reflection probe so glossy and metal things reflect the room.
-##  - Post: AgX tone mapping, gentle ambient occlusion, mild bloom, a little
+##  - Post: filmic tone mapping, gentle ambient occlusion, mild bloom, a little
 ##    warm haze for depth, and dust motes drifting in the window light.
 
 const REFLECTED_ROOM: Shader = preload("res://art/shaders/reflected_room.gdshader")
 ## Seen by the reflection probe only (the cameras leave this layer out).
 const REFLECTED_LAYER: int = 1 << 18
+const SUN_COLOR := Color(1.0, 0.95, 0.87)
+const FILL_COLOR := Color(1.0, 0.975, 0.97)
 const VIGNETTE: Shader = preload("res://art/shaders/vignette.gdshader")
 
 var environment: Environment
 var sun: DirectionalLight3D
 var fill: DirectionalLight3D
 var dust: GPUParticles3D
+var probe: ReflectionProbe
 
 
 func _ready() -> void:
@@ -35,14 +38,14 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.93, 0.88, 0.82)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.96, 0.95, 0.97)
+	environment.ambient_light_color = Color(1.0, 0.93, 0.965)
 	environment.ambient_light_energy = 0.5
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# White frosting has to look white and chocolate dark: this curve keeps a
 	# swatch's colour (AgX greyed every pastel) and still rolls off softly.
-	environment.tonemap_exposure = 1.3
-	environment.tonemap_white = 2.6
+	environment.tonemap_exposure = 1.32
+	environment.tonemap_white = 3.0
 	environment.ssao_enabled = true
 	# Contact shade between things that touch: piping, petals, sprinkles, folds
 	# of frosting. The wide soft shade round whole tiers is worked out in the
@@ -78,17 +81,22 @@ func _build_environment() -> void:
 func _build_lights() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "WindowLight"
-	# Through the window onto the whole cake (from further left its edge cut
-	# the cake in two); the shadows of the frame fall beside the stand.
+	# Through the window onto the whole cake: from further left the window's
+	# edge cuts the cake in two. What shapes the patch of sun is
+	# `BakerySet._build_sun_mask`; the bar's shadow falls beside the stand.
+	# Low, so that it rakes over the top and draws the swirls in the frosting.
+	# The top faces both this and the sky, so it is easily the brightest thing in
+	# the picture: keep a white cake's top under 246 (`--scenario=light_audit`),
+	# or the swirls in its frosting bleach away.
 	# (A sun with a size, for shadows that soften with distance, cost 2 ms.)
-	sun.basis = Basis.looking_at(Vector3(0.36, -0.6, 0.66).normalized(), Vector3.UP)
-	sun.light_color = Color(1.0, 0.95, 0.87)
-	sun.light_energy = 1.7
+	sun.basis = Basis.looking_at(Vector3(0.25, -0.46, 0.66).normalized(), Vector3.UP)
+	sun.light_color = SUN_COLOR
+	sun.light_energy = 0.75
 	sun.light_specular = 0.35
 	sun.shadow_enabled = true
 	sun.shadow_blur = 3.2
 	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 1.2
+	sun.shadow_normal_bias = 3.0
 	sun.directional_shadow_max_distance = 16.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_split_1 = 0.6
@@ -96,9 +104,12 @@ func _build_lights() -> void:
 
 	fill = DirectionalLight3D.new()
 	fill.name = "FrontFill"
-	fill.basis = Basis.looking_at(Vector3(0.7, -0.5, -0.62).normalized(), Vector3.UP)
-	fill.light_color = Color(1.0, 0.985, 0.97)
-	fill.light_energy = 1.35
+	# (Further round to the left, the line where it ends crosses the cake's face
+	# and shows up the frosting's fine grain.)
+	# Low and from the left: it models the cake's side and leaves the top to the sun.
+	fill.basis = Basis.looking_at(Vector3(0.62, -0.22, -0.75).normalized(), Vector3.UP)
+	fill.light_color = FILL_COLOR
+	fill.light_energy = 1.3
 	fill.light_specular = 0.6
 	fill.shadow_enabled = false
 	add_child(fill)
@@ -116,7 +127,7 @@ func _build_lights() -> void:
 
 
 func _build_probe() -> void:
-	var probe := ReflectionProbe.new()
+	probe = ReflectionProbe.new()
 	probe.name = "RoomReflections"
 	# It only influences the space around the cake and stand (the nozzle, the
 	# glossy frosting, the plate and the counter close by), so the far walls do
@@ -130,8 +141,10 @@ func _build_probe() -> void:
 	probe.box_projection = false
 	probe.interior = true
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	probe.ambient_color = Color(0.98, 0.92, 0.86)
-	probe.ambient_color_energy = 0.35
+	# Near the cake this, not the environment, is the colour of the shade. Blush:
+	# anything yellower turns white icing khaki.
+	probe.ambient_color = Color(1.0, 0.928, 0.922)
+	probe.ambient_color_energy = 0.46
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	probe.intensity = 0.9
 	add_child(probe)
@@ -235,7 +248,10 @@ func set_light(light: Array) -> void:
 	sun.light_color = light[1]
 	sun.light_energy = light[2]
 	fill.light_energy = light[3]
+	# The room passes some of the sun's colour on (none for the usual morning).
+	fill.light_color = FILL_COLOR.lerp(FILL_COLOR * (light[1] as Color) / SUN_COLOR, 0.45)
 	environment.ambient_light_energy = light[4]
+	probe.ambient_color_energy = light[4] * 0.92
 
 
 static func _soft_dot() -> ImageTexture:

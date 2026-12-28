@@ -14,6 +14,8 @@ const LINEN: Shader = preload("res://art/shaders/linen.gdshader")
 const CURTAIN: Shader = preload("res://art/shaders/curtain.gdshader")
 
 const WALL_Z: float = -5.6
+## Left edge of the opening the sun comes through (see `_build_sun_mask`).
+const SUN_LEFT: float = -6.3
 const WINDOW_LEFT: float = -4.4
 const WINDOW_RIGHT: float = 4.4
 const WINDOW_BOTTOM: float = 2.8
@@ -40,6 +42,30 @@ func _ready() -> void:
 	for child in get_children():
 		if child.get_class() == "Node3D":
 			StaticBatcher.merge(child)
+	for group: String in ["BackWall", "Window"]:
+		for mesh: GeometryInstance3D in get_node(group).find_children("*", "GeometryInstance3D", true, false):
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_build_sun_mask()
+
+
+## What the sun comes through, instead of the window itself: an opening a little
+## wider to the left and without the bar across, so that no edge or stripe ever
+## lies over the cake or its stand. Seen by the shadows only.
+func _build_sun_mask() -> void:
+	_target = self
+	var plain := StandardMaterial3D.new()
+	var z: float = WALL_Z - 0.6
+	var middle: float = (WINDOW_TOP + WINDOW_BOTTOM) * 0.5
+	var height: float = WINDOW_TOP - WINDOW_BOTTOM
+	var parts: Array[MeshInstance3D] = [
+		_box(Vector3(14.0, 40.0, 0.2), Vector3(SUN_LEFT - 7.0, 15.0, z), plain, "SunLeft"),
+		_box(Vector3(16.0, 40.0, 0.2), Vector3(WINDOW_RIGHT + 8.0, 15.0, z), plain, "SunRight"),
+		_box(Vector3(14.0, 20.0, 0.2), Vector3(0.0, WINDOW_TOP + 10.0, z), plain, "SunAbove"),
+		_box(Vector3(14.0, 3.0, 0.2), Vector3(0.0, WINDOW_BOTTOM - 1.5, z), plain, "SunBelow"),
+		_box(Vector3(0.16, height, 0.16), Vector3(0.0, middle, z), plain, "SunBar"),
+	]
+	for part in parts:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 ## Starts a named group: everything built next goes under it.
@@ -118,8 +144,8 @@ func _build_window() -> void:
 	_box(Vector3(width + 0.5, 0.25, depth), Vector3(0.0, WINDOW_TOP + 0.125, WALL_Z - depth * 0.5), white)
 	_box(Vector3(width + 1.2, 0.22, depth + 0.7), Vector3(0.0, WINDOW_BOTTOM - 0.11, WALL_Z - depth * 0.5 + 0.35), white, "Sill")
 	var bar: float = 0.16
-	_box(Vector3(bar, height, bar), Vector3(0.0, center_y, view_z + 0.12), white)
 	_box(Vector3(width, bar, bar), Vector3(0.0, WINDOW_BOTTOM + height * 0.58, view_z + 0.12), white)
+	_box(Vector3(bar, height, bar), Vector3(0.0, center_y, view_z + 0.12), white)
 	for x in [WINDOW_LEFT + 0.12, WINDOW_RIGHT - 0.12]:
 		_box(Vector3(0.24, height, 0.24), Vector3(x, center_y, view_z + 0.12), white)
 	_box(Vector3(width, 0.24, 0.24), Vector3(0.0, WINDOW_TOP - 0.12, view_z + 0.12), white)

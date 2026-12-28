@@ -341,7 +341,7 @@ void fragment() {
 	// Even the whitest frosting swallows some light; without this a sunny patch
 	// on a pale cake would bleach to nothing.
 	// The light it keeps is warm: butter, never plaster.
-	color_now *= mix(vec3(1.0), vec3(0.92, 0.835, 0.73), smoothstep(0.62, 0.96, dot(color_now, vec3(0.3, 0.5, 0.2))));
+	color_now *= mix(vec3(1.0), vec3(0.95, 0.895, 0.84), smoothstep(0.62, 0.96, dot(color_now, vec3(0.3, 0.5, 0.2))));
 	float coated_now = mix(prev_coated, coated, is_new);
 	int look = is_new > 0.5 ? coat_look : prev_look;
 	float gold = 0.0;
@@ -506,6 +506,6 @@ void fragment() {
 	SSS_STRENGTH = mix(0.08, 0.26, max(coated_now, frost_mask)) * (1.0 - metal);
 	EMISSION = albedo * highlight * 0.32;
 	// Butter is never grey: pale frosting keeps a little warmth in the shade.
-	EMISSION += albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.048, 0.018) * (1.0 - metal);
+	EMISSION += albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.052, 0.04) * (1.0 - metal);
 	EMISSION += sparkle + fuzz * 0.12;
 }

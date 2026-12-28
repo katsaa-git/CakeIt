@@ -72,6 +72,8 @@ func _run() -> void:
 				_build_vintage_cake(context)
 			elif args["cake"] == "sweets":
 				_build_sweets_cake(context)
+			elif args["cake"] == "flowers":
+				_build_flower_cake(context)
 			elif args["cake"] == "stacks":
 				await _build_stacks(context)
 			elif args["cake"] == "tiers":
@@ -85,6 +87,10 @@ func _run() -> void:
 			return
 		"shapes":
 			await _shape_shots(context)
+			get_tree().quit()
+			return
+		"light_audit":
+			await _light_audit(context)
 			get_tree().quit()
 			return
 		"fx":
@@ -334,17 +340,83 @@ func _shape_shots(context: EditorContext) -> void:
 			context.camera.pitch_goal = pitch
 
 
+## Reads how bright bare cakes come out, spot by spot: is there room left at the
+## bright end, does the top stand apart from the side, does the side have shape?
+## Values are 0 to 255 as shown on screen. "white" = share of spots with no
+## detail left. --file= tries other settings, like light_trial.
+func _light_audit(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	main.get("hud").call("set_interface_visible", false)
+	(main.get("tools") as ToolController).set_enabled(false)
+	DirAccess.make_dir_recursive_absolute(args["shots"])
+	var trials: Array = str_to_var(FileAccess.get_file_as_string(args["file"])) if args.has("file") else [{}]
+	var tier: TierData = model.tiers[0]
+	context.commands.run(TierCommands.ResizeTier.new(model, tier.id, 1.5, 1.1))
+	tier = model.tiers[0]
+	await get_tree().create_timer(1.2).timeout
+	for t in range(trials.size()):
+		_set_light(trials[t])
+		for look: Array in [["white", Color("fffdf8"), 0.42], ["cream", Color(1.0, 0.96, 0.89), 0.8], ["pink", Color("f3b6c3"), 0.42], ["cocoa", Color("6b4431"), 0.42]]:
+			context.commands.run(TierCommands.CoatTier.new(model, tier.id, look[1], true, 0.45, false))
+			context.camera.pitch_goal = look[2]
+			await get_tree().create_timer(0.7).timeout
+			await RenderingServer.frame_post_draw
+			var image: Image = get_viewport().get_texture().get_image()
+			image.save_png("%s/%d_%s.png" % [args["shots"], t, look[0]])
+			var front: float = _front_angle(context)
+			var spots: Dictionary = {"top": [], "left": [], "front": [], "right": [], "foot": []}
+			for i in range(24):
+				for k in range(1, 7):
+					var a: float = TAU * float(i) / 24.0
+					spots["top"].append(Vector3(cos(a), 0.0, sin(a)) * tier.radius * 0.14 * float(k) + Vector3(0.0, tier.height, 0.0))
+			for name: Array in [["right", -0.95], ["front", 0.0], ["left", 0.95]]:
+				for i in range(9):
+					for k in range(9):
+						var a: float = front + float(name[1]) + (float(i) - 4.0) * 0.04
+						spots[name[0]].append(Vector3(cos(a) * tier.radius, tier.height * (0.3 + 0.06 * float(k)), sin(a) * tier.radius))
+			for i in range(40):
+				var a: float = front + (float(i) - 20.0) * 0.03
+				spots["foot"].append(Vector3(cos(a) * tier.radius, 0.05, sin(a) * tier.radius))
+			var line: String = "LIGHT %d %-6s" % [t, look[0]]
+			for name: String in spots:
+				var values: Array[float] = []
+				var white: int = 0
+				for p: Vector3 in spots[name]:
+					var at: Vector2 = _screen_of(context, p)
+					var c: Color = image.get_pixel(clampi(int(at.x), 0, image.get_width() - 1), clampi(int(at.y), 0, image.get_height() - 1))
+					values.append(c.get_luminance() * 255.0)
+					if minf(c.r, minf(c.g, c.b)) > 0.97:
+						white += 1
+				values.sort()
+				line += "  %s %3.0f (%3.0f-%3.0f)" % [name, values[values.size() / 2], values[values.size() / 20], values[values.size() * 19 / 20]]
+				if name == "top":
+					line += " white %2.0f%%" % (100.0 * float(white) / float(values.size()))
+			print(line)
+
+
+func _set_light(trial: Dictionary) -> void:
+	var light: StudioLighting = main.get("lighting")
+	var parts: Dictionary = {"env": light.environment, "sun": light.sun, "fill": light.fill, "probe": light.get_node("RoomReflections"), "glow": light.get_node("WindowGlow")}
+	if trial.has("photo"):
+		light.set_light(PhotoMode.LIGHTS[trial["photo"]])
+		return
+	for part: String in trial:
+		for key: String in trial[part]:
+			if key == "toward":
+				(parts[part] as Node3D).basis = Basis.looking_at((trial[part][key] as Vector3).normalized(), Vector3.UP)
+			else:
+				(parts[part] as Object).set(key, trial[part][key])
+
+
 func _light_trial() -> void:
 	main.get("hud").call("set_interface_visible", false)
 	(main.get("tools") as ToolController).set_enabled(false)
 	DirAccess.make_dir_recursive_absolute(args["shots"])
-	var light: StudioLighting = main.get("lighting")
-	var parts: Dictionary = {"env": light.environment, "sun": light.sun, "fill": light.fill, "probe": light.get_node("RoomReflections")}
 	var trials: Array = str_to_var(FileAccess.get_file_as_string(args["file"]))  # Colours need all four numbers.
+	if args.has("near"):
+		(main.get("context") as EditorContext).camera.distance_goal *= float(args["near"])
 	for i in range(trials.size()):
-		for part: String in trials[i]:
-			for key: String in trials[i][part]:
-				(parts[part] as Object).set(key, trials[i][part][key])
+		_set_light(trials[i])
 		await get_tree().create_timer(0.5 if i > 0 else 1.6).timeout
 		get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [args["shots"], args.get("cake", "vintage"), i])
 

@@ -95,6 +95,6 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.4;
 	BACKLIGHT = albedo * 0.2 * (1.0 - metal);
 	// Butter is never grey: pale icing keeps a little warmth in the shade.
-	EMISSION = (albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.048, 0.018) + albedo * 0.05) * (1.0 - metal);
+	EMISSION = (albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.052, 0.04) + albedo * 0.05) * (1.0 - metal);
 	EMISSION += sparkle;
 }

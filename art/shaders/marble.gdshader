@@ -3,8 +3,8 @@ shader_type spatial;
 // halos (ridges of low-frequency noise), polished but not mirror-like.
 render_mode diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 base_color : source_color = vec3(0.95, 0.935, 0.91);
-uniform vec3 vein_color : source_color = vec3(0.7, 0.66, 0.62);
+uniform vec3 base_color : source_color = vec3(0.92, 0.885, 0.855);
+uniform vec3 vein_color : source_color = vec3(0.62, 0.56, 0.52);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float scale = 0.018;
 

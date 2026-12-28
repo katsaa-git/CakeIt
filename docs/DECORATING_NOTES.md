@@ -634,6 +634,33 @@ coats on older cakes paler. Near-white coats keep a little warm shade.
 height. To add one, copy a file: `pedestal` is its outline from floor to plate.
 Saved as "stand" on the cake; changing it can be undone.
 
+## The light (audit, December 2026)
+
+Before and after: `docs/light_before_after.jpg`. Tag before it: `before-light-audit`.
+All of it is in `StudioLighting`; `--scenario=light_audit --shots=...` reads how bright
+bare cakes come out, and `--file=` tries other settings (see `light_trial`).
+
+| White cake, 0 to 255 | Before | Now |
+| --- | --- | --- |
+| Top (middle value, range) | 254 (234 to 254) | 244 (242 to 247) |
+| Shaded side | 174, khaki | about 192, neutral |
+
+- **Sun**: low, from behind and left, so it rakes over the top and draws the swirls.
+  It comes through `BakerySet._build_sun_mask` (shadow only), not the window you see,
+  so no hard edge or bar lies on the cake.
+- **Front fill**: low and from the left; shapes the side, hardly touches the top. Turned
+  further left, the line where it ends crosses the cake's face and looks grainy.
+- **Shade near the cake** is `probe.ambient_color`, *not* the environment's ambient
+  light. Yellow there turns white icing khaki.
+- **Reflections**: the window in `reflected_room.gdshader` is small and high on purpose;
+  a big one turned dark ganache into a grey sheet.
+- **Room**: tiles and counter are a step darker than the palest cake, so it stands out.
+- **Photo lights** (`PhotoMode.LIGHTS`): "Morning" must equal the usual light
+  (`tests/light_tests.gd` checks it).
+- Cost: none measurable (vintage cake, alternated: 8.8 and 9.4 ms GPU before, 9.1 and
+  9.3 ms after; 56 to 63 fps before, 54 to 58 after, with the same pauses as noted
+  under Performance).
+
 ## Adding tier sizes or colours
 
 - Tier sizes: add a `.tres` in `data/tiers/` (copy one): `kind` 0 = width
@@ -1068,7 +1095,6 @@ a long stroke cost ~39 ms. What changed then:
 
 ## Known issues
 
-- White frosting looks a little grey on the shaded side of the cake.
 - A wide tier of one shape on a smaller tier of another can stick out over it
   (a round tier over the notch of a heart); nothing warns about it.
 - Ribbon bows sparkle
@@ -1131,6 +1157,8 @@ a long stroke cost ~39 ms. What changed then:
 
 ## Milestone log
 
+- **Light audit.** The top of pale cakes no longer bleaches out, no window shadow
+  across the cake, neutral shade, brown ganache, a room the cake stands out from.
 - **Audit round 3: shapes, coats and stands.** Heart and square tiers that every
   tool follows, five new coats, six cake stands, coat colours that match their
   swatches, lighter versions of small pieces. See "Shapes, coats and stands".

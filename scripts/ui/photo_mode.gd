@@ -18,9 +18,9 @@ const LOOKS: Array = [
 ]
 ## name, sun colour, sun, fill, ambient energy
 const LIGHTS: Array = [
-	["Morning", Color(1.0, 0.95, 0.87), 1.7, 1.35, 0.5],
-	["Golden hour", Color(1.0, 0.72, 0.45), 2.5, 0.95, 0.42],
-	["Cloudy", Color(0.93, 0.95, 1.0), 0.5, 1.45, 0.68],
+	["Morning", Color(1.0, 0.95, 0.87), 0.75, 1.3, 0.5],
+	["Golden hour", Color(1.0, 0.72, 0.45), 1.35, 0.95, 0.42],
+	["Cloudy", Color(0.93, 0.95, 1.0), 0.25, 1.3, 0.62],
 ]
 const TOP_ROOM: float = 28.0
 const BOTTOM_ROOM: float = 142.0
