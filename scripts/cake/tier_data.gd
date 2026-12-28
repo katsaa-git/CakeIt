@@ -18,7 +18,7 @@ var coated: bool = true
 var smoothness: float = 0.45
 ## Finish of the coat: 0 = buttercream, 1 = metallic paint (see Finish).
 var coat_shine: float = 0.0
-## Lustre dust brushed onto this tier (and everything on it), or null.
+## Edible glitter brushed onto this tier (and everything on it), or null.
 var shimmer: ShimmerMask
 ## What the spatula did to this tier's frosting, or null.
 var paint: FrostPaint
@@ -68,6 +68,7 @@ func to_dict() -> Dictionary:
 		data["coat_shine"] = snappedf(coat_shine, 0.01)
 	if has_shimmer():
 		data["shimmer"] = shimmer.to_base64()
+		data["shimmer_kinds"] = shimmer.kinds_to_base64()
 	if has_paint():
 		data["paint"] = paint.to_array()
 	return data
@@ -84,7 +85,7 @@ static func from_dict(data: Dictionary) -> TierData:
 	tier.smoothness = float(data.get("smoothness", 0.45))
 	tier.coat_shine = clampf(float(data.get("coat_shine", 0.0)), 0.0, 1.0)
 	if data.has("shimmer"):
-		tier.shimmer = ShimmerMask.from_base64(String(data["shimmer"]))
+		tier.shimmer = ShimmerMask.from_base64(String(data["shimmer"]), String(data.get("shimmer_kinds", "")))
 	if data.get("paint") is Array:
 		tier.paint = FrostPaint.from_array(data["paint"])
 	return tier

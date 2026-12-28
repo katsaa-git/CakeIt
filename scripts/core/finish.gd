@@ -6,7 +6,7 @@ extends RefCounted
 ## vertex-colour alpha, so merged piping keeps each stroke's own finish:
 ## alpha 1 is plain and alpha 0 fully metallic.
 ##
-## Lustre dust is different: it is painted onto a tier with the dust brush
+## Edible glitter is different: it is painted onto a tier with the dust brush
 ## and lives in the tier's shimmer mask (see ShimmerMask).
 
 

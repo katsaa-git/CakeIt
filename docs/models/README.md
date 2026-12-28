@@ -108,13 +108,26 @@ Same camera, same light. Left is before, right is after.
 
 ## Chocolate
 
+Chocolate and treats were remodelled together after checkpoint A feedback (tag
+`before-sweets-and-sparkle` is the version before). Old on the left, new on the
+right:
+
+![Before and after](sweets_before_after.jpg)
+
+What fell flat: everything had the same plastic gloss, so chocolate, biscuit,
+dough and icing could not be told apart; one flat colour each; toppings stuck
+on like beads; hardly any variants. Now each part has its own surface
+(`SweetSkin`, drawn by `sweets.gdshader`).
+
+![On a cake](../sweets_cake.jpg)
+
 ![Chocolate](sheet_chocolate.jpg)
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Ganache drip | **Done** | Fat, uneven drips that flow out of the rim and end in a heavy drop. |
-| Chocolate curls | **Done** | Several curls of different length and tightness. |
-| Chocolate shard | **Done** | Several snapped shapes with drizzle and crushed topping. |
+| Ganache drip | **Remodelled** | The hem sags unevenly between the drips instead of ending in a ruled line; deeper, glossier chocolate. |
+| Chocolate curls | **Remodelled** | Tightly rolled, with feathered ends and the lines of the scraper. |
+| Chocolate shard | **Remodelled** | Real slabs with a dull snapped edge: bark with nuts and berries, marbled, or drizzled, in dark, milk and white. They face you when placed. |
 
 ## Fondant
 
@@ -139,7 +152,7 @@ Same camera, same light. Left is before, right is after.
 ## Flowers
 
 Remodelled after checkpoint A feedback (tag `before-flower-remodel` is the
-version before). Old on the left, new on the right:
+version before). Old on the left, new on the right (the sunflower on the right was swapped back for the old one since):
 
 ![Before and after](flowers_before_after.jpg)
 
@@ -162,7 +175,7 @@ per pixel, richer colour toward the heart, light through the petals.
 | Peony | **Done** | Cupped, notched petals round gold stamens. |
 | Tulip | **Done** | Six tall petals, pale at the foot. |
 | Daisy, chamomile | **Done** | Slim petals of uneven droop; a dome of tiny florets. |
-| Sunflower | **Done** | Three layers of pointed petals, dark seed head. |
+| Sunflower | **Kept** | The earlier sunflower, brought back by request: bold pointed petals and a big dark seed head. |
 | Pansy, viola | **Done** | Five petals of the right shapes, painted faces; they face the viewer. |
 | Nasturtium | **Done** | Honey lines in a deep throat. |
 | Borage, cornflower, calendula | **Done** | Each its own outline: star, toothed trumpets, layered rays. |
@@ -228,10 +241,10 @@ yellow and orange, thin peel):
 
 | Model | Rating | Why |
 | --- | --- | --- |
-| Macaron | **Done** | Uneven ruffled foot. |
-| Meringue kiss | **Done** | Soft pulled tip. |
-| Mini donut | **Done** | Dough shows under the icing; more sprinkles. |
-| Wafer roll | **Done** | Flaky wrapped layers, open end. |
+| Macaron | **Remodelled** | Smooth matt shells, a frilly foot, slightly tilted; cream, berry or chocolate filling, some drizzled. |
+| Meringue kiss | **Remodelled** | Dry, matt swirl with a curled tip and fine cracks. |
+| Mini donut | **Remodelled** | Golden dough with a pale ring, icing that runs down unevenly; sprinkles, drizzle or nuts. |
+| Wafer roll | **Remodelled** | Baked wafer with chocolate stripes, a visible seam and a cream-filled end. |
 
 ## Ribbons
 

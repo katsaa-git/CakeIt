@@ -139,7 +139,7 @@ class PaintShimmer extends CakeCommand:
 		rect = changed
 		before = old_part
 		after = new_part
-		label = "Brushing off dust" if erasing else "Lustre dust"
+		label = "Brushing off glitter" if erasing else "Edible glitter"
 
 	func execute(model: CakeModel) -> void:
 		model.set_shimmer(tier_id, rect, after)
@@ -148,7 +148,7 @@ class PaintShimmer extends CakeCommand:
 		model.set_shimmer(tier_id, rect, before)
 
 
-## Removes all piping, decorations, spatula work and lustre dust but keeps the tiers and
+## Removes all piping, decorations, spatula work and edible glitter but keeps the tiers and
 ## their coats.
 class ClearAll extends CakeCommand:
 	var strokes: Array[StrokeData] = []

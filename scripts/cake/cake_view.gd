@@ -143,7 +143,7 @@ func _all_views() -> Array[TierView]:
 
 func _process(_delta: float) -> void:
 	# Lets the decoration shaders find where each piece sits on its tier
-	# (for lustre dust), however the turntable has turned.
+	# (for edible glitter), however the turntable has turned.
 	RenderingServer.global_shader_parameter_set(&"cake_from_world", Projection(get_parent_node_3d().global_transform.affine_inverse() if get_parent_node_3d() != null else Transform3D.IDENTITY))
 	if _build_queue.is_empty():
 		if _was_building:

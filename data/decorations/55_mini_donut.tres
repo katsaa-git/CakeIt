@@ -1,22 +1,37 @@
 [gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/sweets.gdshader" id="9_shader"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/donut_builder.gd" id="2_builder"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 size = 0.36
 
+[sub_resource type="Resource" id="Drizzled"]
+script = ExtResource("2_builder")
+size = 0.36
+topping = 1
+shape_seed = 2
+
+[sub_resource type="Resource" id="Nutty"]
+script = ExtResource("2_builder")
+size = 0.36
+topping = 2
+shape_seed = 3
+
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Drizzled"), SubResource("Nutty")])
+shader_override = ExtResource("9_shader")
 id = &"mini_donut"
 display_name = "Mini Donut"
-description = "A tiny donut with a glossy glaze in the picked colour and rainbow sprinkles."
+description = "Tiny golden donuts glazed in the picked colour, with sprinkles, a chocolate zigzag or chopped nuts."
 category = &"treats"
 sort_order = 3
 tags = PackedStringArray("treat", "donut", "playful")
 sink = 0.05
 max_tilt = 15.0
 roughness = 0.3
-clearcoat = 0.5

@@ -68,12 +68,16 @@ func _run() -> void:
 		"fx":
 			await _wait_for_cake(context)
 			await _fx_shots(context)
+		"glitter":
+			_build_glitter(context)
 		"weave":
 			_build_weave(context)
 		"tips":
 			_build_tip_sampler(context)
 		"rings":
 			_build_ring_cake(context)
+		"sweets_cake":
+			_build_sweets_cake(context)
 		"flower_cake":
 			_build_flower_cake(context)
 		"fruit_cake":
@@ -147,10 +151,12 @@ func _run() -> void:
 			return
 		"decorations":
 			_build_decorated(context)
-		"deco_bench", "fruit_bench", "flower_bench":
+		"deco_bench", "fruit_bench", "flower_bench", "sweets_bench":
 			if scenario != "deco_bench":
 				if scenario == "fruit_bench":
 					_build_fruit_cake(context)
+				elif scenario == "sweets_bench":
+					_build_sweets_cake(context)
 				else:
 					_build_flower_cake(context)
 				context.camera.pitch_goal = 0.6
@@ -200,7 +206,7 @@ func _run() -> void:
 		(main.get("tools") as ToolController).select_tool(StringName(args["tool"]))
 	if args.has("shots") and scenario != "proof" and scenario != "catalog" and scenario != "fringe" and scenario != "fast_strokes":
 		await _take_shots(context)
-	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "fruit_bench" or scenario == "flower_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
+	if args.has("shots") or scenario == "bench" or scenario == "sweep" or scenario == "shadow_sweep" or scenario == "set_sweep" or scenario == "deco_bench" or scenario == "fruit_bench" or scenario == "flower_bench" or scenario == "sweets_bench" or scenario == "proof" or scenario == "catalog" or scenario == "fringe" or scenario == "input_test" or scenario == "fast_strokes":
 		get_tree().quit()
 
 
@@ -346,6 +352,9 @@ func _benchmark(context: EditorContext) -> void:
 	var result_spin: Dictionary = await _measure(context, 6.0, func(t: float) -> void:
 		context.camera.yaw_goal = 0.35 + t * 0.3)
 	print("BENCH spinning heavy cake: %s" % _describe(result_spin))
+	if args.has("quick"):
+		get_tree().quit()
+		return
 	context.turntable.auto_spin = false
 	context.turntable.stop()
 
@@ -888,6 +897,52 @@ func _set_sweep(context: EditorContext) -> void:
 			print("SET   without %-24s GPU %.2f ms  (saves %.2f)  draw calls %d" % [part[0], r["gpu_ms"], base["gpu_ms"] - r["gpu_ms"], r["draw_calls"]])
 
 
+## Chocolate and treats: a ganache drip, shards and wafers stood up on top,
+## donuts, macarons and meringues round the ledge, curls all over.
+func _build_sweets_cake(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tool: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
+	context.commands.run(TierCommands.ResizeTier.new(model, model.tiers[0].id, 1.55, 0.95))
+	var upper := TierData.new()
+	upper.id = model.new_id()
+	upper.radius = 0.95
+	upper.height = 0.9
+	context.commands.run(TierCommands.AddTier.new(upper, 1))
+	for tier in model.tiers:
+		context.commands.run(TierCommands.CoatTier.new(model, tier.id, Color(0.98, 0.88, 0.87), true, 0.9, false))
+	var low: TierData = model.tiers[0]
+	var high: TierData = model.tiers[1]
+	var front: float = _front_angle(context)
+	context.set_color(Color(0.24, 0.12, 0.07))
+	tool.pour_drip(Content.decoration(&"ganache_drip"), high.id, 0.0, TAU)
+	var put: Callable = func(id: StringName, tier: TierData, angle: float, reach: float, color: Color) -> void:
+		context.set_color(color)
+		tool.place_one(Content.decoration(id), tier.id, Vector3(cos(front + angle) * reach, tier.height, sin(front + angle) * reach), Vector3.UP)
+	var pink := Color(0.96, 0.62, 0.7)
+	var mint := Color(0.68, 0.87, 0.74)
+	var lilac := Color(0.79, 0.72, 0.93)
+	var cream := Color(1.0, 0.95, 0.86)
+	var lemon := Color(1.0, 0.87, 0.52)
+	for k in range(5):
+		put.call(&"chocolate_shards", high, PI + (float(k) - 2.0) * 0.5, 0.42, cream)
+	for k in range(3):
+		put.call(&"wafer_roll", high, 1.75 + 0.16 * float(k), 0.55, cream)
+	put.call(&"macaron", high, 0.35, 0.5, pink)
+	put.call(&"macaron", high, -0.5, 0.52, mint)
+	put.call(&"mini_donut", high, -1.3, 0.55, lilac)
+	put.call(&"meringue_kiss", high, 1.0, 0.6, cream)
+	put.call(&"meringue_kiss", high, 0.0, 0.16, pink)
+	for k in range(14):
+		put.call(&"chocolate_curls", high, float(k) * 2.4, 0.2 + 0.045 * float(k), cream)
+	var ledge: float = (low.radius + high.radius) * 0.5 + 0.02
+	var round: Array = [[&"mini_donut", pink], [&"macaron", lilac], [&"meringue_kiss", cream], [&"macaron", mint], [&"mini_donut", cream], [&"meringue_kiss", pink], [&"macaron", lemon]]
+	for k in range(21):
+		var spec: Array = round[k % round.size()]
+		put.call(spec[0], low, TAU * (float(k) - 0.5) / 21.0, ledge, spec[1])
+	for k in range(26):
+		put.call(&"chocolate_curls", low, float(k) * 2.4, low.radius - 0.09, cream)
+
+
 ## Two tiers of flowers: piped icing ones below, fresh edible ones on top.
 func _build_flower_cake(context: EditorContext) -> void:
 	var model: CakeModel = context.model
@@ -1011,7 +1066,7 @@ func _build_gallery(context: EditorContext) -> void:
 	print("GALLERY %s: %d decorations" % [tab, defs.size()])
 
 
-## Lustre dust and metallic colours: a two-tier cake with piping and sugar
+## Edible glitter and metallic colours: a two-tier cake with piping and sugar
 ## flowers, gold dust brushed in a band across the front of the bottom tier
 ## (over coat, piping and pearls alike), pearl dust over the top tier, gold
 ## painted roses, gold leaf stars and a metallic piped scroll.
@@ -1081,6 +1136,41 @@ func _build_shimmer(context: EditorContext) -> void:
 		veil.append(Vector3(cos(a) * r, top.height, sin(a) * r))
 	dust.brush_path(top.id, veil, 0.2)
 	context.set_color(Color(1.0, 0.97, 0.92))
+
+
+## The four kinds of edible glitter: a quarter of the tier each on the side,
+## one kind on top (`--kind=0..3`), over piping and strawberries too.
+func _build_glitter(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var deco: DecorationTool = (main.get("tools") as ToolController).tools[&"decorate"]
+	var dust: DustTool = (main.get("tools") as ToolController).tools[&"dust"]
+	var tier: TierData = model.tiers[0]
+	context.commands.run(TierCommands.CoatTier.new(model, tier.id, Color(args.get("coat", "f7dcdf")), true, 0.95, false))
+	_add(context, DemoCake.side_ring(model, tier, 0.06, &"shell", 1, Color(1.0, 0.97, 0.93), 0.0, 0, 1.0))
+	_add(context, DemoCake.top_ring(model, tier, tier.radius - 0.1, &"rope", 1, Color(1.0, 0.97, 0.93), 1.03))
+	var front: float = _front_angle(context)
+	for k in range(5):
+		var a: float = front + (float(k) - 2.0) * 0.6
+		deco.place_one(Content.decoration(&"strawberry"), tier.id, Vector3(cos(a) * 0.62, tier.height, sin(a) * 0.62), Vector3.UP)
+	var colors: Array[Color] = [Color(1.0, 0.76, 0.32), Color(0.95, 0.45, 0.62), Color(1.0, 0.8, 0.36), Color(0.8, 0.84, 0.95)]
+	for kind in range(4):
+		context.set_color(colors[kind], 1.0)
+		context.set_dust_kind(kind)
+		context.set_dust(2, int(args.get("much", "1")), false)
+		var band := PackedVector3Array()
+		for pass_index in range(4):
+			for k in range(16):
+				var a: float = front - 1.2 + 0.6 * float(kind) + 0.6 * (float(k) + 0.5) / 16.0
+				band.append(Vector3(cos(a) * tier.radius, tier.height * (0.2 + 0.24 * float(pass_index)), sin(a) * tier.radius))
+		dust.brush_path(tier.id, band, 0.25)
+	var on_top: int = int(args.get("kind", "0"))
+	context.set_color(colors[on_top], 1.0)
+	context.set_dust_kind(on_top)
+	var disc := PackedVector3Array()
+	for k in range(150):
+		var r: float = tier.radius * 0.92 * sqrt((float(k) + 0.5) / 150.0)
+		disc.append(Vector3(cos(float(k) * 2.4) * r, tier.height, sin(float(k) * 2.4) * r))
+	dust.brush_path(tier.id, disc, 0.25)
 
 
 ## A basket cake: the whole side woven with the serrated basketweave tip
@@ -1792,10 +1882,12 @@ func _input_test_keeping(context: EditorContext) -> void:
 	await _click(_spot(photo.find_child("Print", true, false)))
 	_expect(photo.shape == 1 and photo.frame_style == &"print", "a square print")
 	await _click(_spot(photo.find_child("Shutter", true, false)))
-	for i in range(300):
+	# By the clock, not in frames: a fast computer draws 300 frames before the
+	# picture is written.
+	await _wait_frames(6)
+	var latest: int = Time.get_ticks_msec() + 20000
+	while photo._busy and Time.get_ticks_msec() < latest:
 		await get_tree().process_frame
-		if i > 5 and not photo._busy:
-			break
 	var photos: PackedStringArray = DirAccess.get_files_at(photo.folder)
 	var image: Image = Image.load_from_file(photo.folder.path_join(photos[0])) if photos.size() == 1 else null
 	_expect(image != null and image.get_size() == Vector2i(2400, 2400), "the shutter saves one big photo")

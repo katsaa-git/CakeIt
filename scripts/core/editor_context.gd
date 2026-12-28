@@ -88,6 +88,8 @@ var color_slot: int = 0
 var dust_size_index: int = 1
 var dust_strength_index: int = 1
 var dust_erase: bool = false
+## What the glitter is made of (ShimmerMask.Kind).
+var dust_kind: int = 0
 ## The spatula: what it does (SpatulaTool.Mode), and its size, strength (0..1)
 ## in each mode, and the pattern it combs.
 var spatula_mode: int = 0
@@ -263,6 +265,12 @@ func set_bag_colors(count: int) -> void:
 func set_color_slot(slot: int) -> void:
 	color_slot = clampi(slot, 0, 2)
 	color_slot_changed.emit(color_slot)
+
+
+func set_dust_kind(kind: int) -> void:
+	dust_kind = clampi(kind, 0, 3)
+	dust_erase = false
+	dust_changed.emit()
 
 
 func set_dust(size_index: int, strength_index: int, erase: bool) -> void:

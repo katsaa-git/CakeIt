@@ -87,7 +87,8 @@ void fragment() {
 	// Strokes live in their tier's frame, so the object position is the
 	// tier-local position the dust mask needs.
 	vec3 normal = NORMAL;
-	apply_shimmer(obj_pos, mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX), albedo, rough, metal, spec, normal);
+	vec3 sparkle = vec3(0.0);
+	apply_shimmer(obj_pos, mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX), albedo, rough, metal, spec, normal, VIEW, sparkle);
 	NORMAL = normal;
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
@@ -98,4 +99,5 @@ void fragment() {
 	EMISSION = albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.048, 0.018) * (1.0 - metal);
 	RIM = sheen;
 	RIM_TINT = 0.7;
+	EMISSION += sparkle;
 }

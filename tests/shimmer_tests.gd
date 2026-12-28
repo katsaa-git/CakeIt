@@ -1,5 +1,5 @@
 extends RefCounted
-## Lustre dust: the mask wraps the tier consistently, brushing adds (and
+## Edible glitter: the mask wraps the tier consistently, brushing adds (and
 ## brushing off removes) dust where it should, one press is one exact undo
 ## step, the dust survives resizing, saving and loading, and Clear all
 ## takes it away (undoably).
@@ -18,16 +18,16 @@ func _cake() -> CakeModel:
 
 
 ## Paints one press the way the dust tool does, as one command.
-static func paint(model: CakeModel, stack: CommandStack, tier_id: int, points: PackedVector3Array, color: Color, strength: float, limit: float) -> void:
+static func paint(model: CakeModel, stack: CommandStack, tier_id: int, points: PackedVector3Array, color: Color, strength: float, limit: float, kind: int = 0) -> void:
 	var tier: TierData = model.tier_by_id(tier_id)
-	var before: Image = tier.ensure_shimmer().image.duplicate() as Image
+	var before: ShimmerMask = tier.ensure_shimmer().duplicate_mask()
 	var changed := Rect2i()
 	for p in points:
-		var rect: Rect2i = tier.shimmer.dab(p, 0.13, color, strength, limit, tier.radius, tier.height)
+		var rect: Rect2i = tier.shimmer.dab(p, 0.13, color, strength, limit, tier.radius, tier.height, kind)
 		if rect.has_area():
 			changed = rect if not changed.has_area() else changed.merge(rect)
 	if changed.has_area():
-		stack.run(TierCommands.PaintShimmer.new(tier_id, changed, before.get_region(changed), tier.shimmer.region(changed), strength < 0.0))
+		stack.run(TierCommands.PaintShimmer.new(tier_id, changed, before.region(changed), tier.shimmer.region(changed), strength < 0.0))
 
 
 func _amount_at(tier: TierData, p: Vector3) -> float:
@@ -91,6 +91,33 @@ func test_dust_survives_resize_save_and_clear() -> void:
 	check(not model.tiers[0].has_shimmer(), "Clear all brushes the dust off too")
 	stack.undo()
 	check(CommandTests.snapshot(model) == with_dust, "and undoing Clear all brings it back")
+
+
+func test_kinds_of_glitter() -> void:
+	var model := _cake()
+	var stack := CommandStack.new(model)
+	var tier: TierData = model.tiers[0]
+	var spot := Vector3(tier.radius, tier.height * 0.5, 0.0)
+	var spots := PackedVector3Array([spot, spot, spot, spot, spot, spot])
+	paint(model, stack, tier.id, spots, Color(1.0, 0.8, 0.42), 0.3, 0.6, ShimmerMask.Kind.STARS)
+	check(_kind_at(tier, spot).g > 0.9, "stars are remembered as stars (%.2f)" % _kind_at(tier, spot).g)
+	var stars: String = CommandTests.snapshot(model)
+	paint(model, stack, tier.id, spots, Color(0.4, 0.6, 1.0), 0.3, 0.6, ShimmerMask.Kind.CHUNKY)
+	check(_kind_at(tier, spot).r > 0.6, "a full spot still takes new glitter over the old (%.2f)" % _kind_at(tier, spot).r)
+	check(_amount_at(tier, spot) <= 0.61, "without piling up past the chosen amount")
+	stack.undo()
+	check(CommandTests.snapshot(model) == stars, "undo brings the stars back exactly")
+	var loaded: TierData = TierData.from_dict(JSON.parse_string(JSON.stringify(tier.to_dict())))
+	check(loaded.shimmer.kinds.get_data() == tier.shimmer.kinds.get_data(), "the kind survives saving and loading")
+	var old: Dictionary = tier.to_dict()
+	old.erase("shimmer_kinds")
+	var from_old: TierData = TierData.from_dict(old)
+	check(from_old.has_shimmer() and _kind_at(from_old, spot).g == 0.0, "dust from an older save turns into fine glitter")
+
+
+func _kind_at(tier: TierData, p: Vector3) -> Color:
+	var uv: Vector2 = ShimmerMask.uv_of(p, tier.radius, tier.height)
+	return tier.shimmer.kinds.get_pixel(clampi(int(uv.x * float(ShimmerMask.WIDTH)), 0, ShimmerMask.WIDTH - 1), clampi(int(uv.y * float(ShimmerMask.HEIGHT)), 0, ShimmerMask.HEIGHT - 1))
 
 
 func test_finish_is_saved() -> void:

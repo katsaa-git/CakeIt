@@ -1,6 +1,6 @@
 // Shared by the tier frosting, piping and decoration shaders:
 //  - the metallic finish (gold paint, pearl), stored per item as `shine`;
-//  - lustre dust, painted with the dust brush into each tier's shimmer mask.
+//  - edible glitter, brushed into each tier's shimmer mask.
 //
 // The mask is wrapped round the tier like a label: u goes round (the angle),
 // v goes up the side (0 to 0.5) and then in across the top to the middle
@@ -12,6 +12,8 @@
 global uniform mat4 cake_from_world;
 // Premultiplied dust colour (linear rgb * amount) and amount.
 uniform sampler2D shimmer_mask : filter_linear, repeat_enable;
+// What the glitter is made of: share of chunky flakes, of stars, of rainbow.
+uniform sampler2D shimmer_kinds : filter_linear, repeat_enable;
 // x radius, y height, z height of the tier's bottom in the cake frame,
 // w 1 when this tier has any dust at all.
 uniform vec4 shimmer_tier = vec4(1.0, 1.0, 0.0, 0.0);
@@ -64,35 +66,128 @@ void apply_finish(float shine, vec3 normal, vec3 view, inout vec3 albedo, inout 
 	albedo = mix(albedo, albedo * 0.72 + rainbow * 0.32, f * pearl_amount);
 }
 
-// Lustre dust at `local` (tier frame). A soft pearly sheen in the dust
-// colour, and fine flakes, each a tiny tilted mirror, that catch the light
-// one by one as the cake turns. Flakes are about half a millimetre and fade
-// out when they would be smaller than a pixel, so they never fizz.
-void apply_shimmer(vec3 local, mat3 view_from_cake, inout vec3 albedo, inout float rough, inout float metal, inout float spec, inout vec3 normal) {
+// One layer of flakes on a grid of `cell` units. `q` runs along the surface in
+// x and y and into it in z; `fill` is the share of cells with a flake. Gives
+// how much of this pixel the flake covers; `h` and `k` are its own numbers.
+float glitter_flake(vec3 q, float cell, float fill, float seed, float pixel, bool star, out vec4 h, out vec4 k) {
+	// Each layer's grid is turned its own way, so no rows show.
+	float way = 0.5 + seed * 0.37;
+	vec2 g = mat2(vec2(cos(way), sin(way)), vec2(-sin(way), cos(way))) * q.xy / cell;
+	vec2 id = floor(g);
+	float layer = floor(q.z / max(cell, 0.03) + 0.5);
+	h = shimmer_hash(vec3(id, layer * 7.0 + seed));
+	k = vec4(0.0);
+	if (h.x > fill) {
+		return 0.0;
+	}
+	k = shimmer_hash(vec3(id.yx + 31.0, layer * 5.0 + seed + 11.0));
+	vec2 d = g - id - 0.5 - (k.xy - 0.5) * (star ? 0.16 : 0.6);
+	float turn = h.y * 6.2831853;
+	d = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * d;
+	float soft = clamp(pixel / cell, 0.02, 0.5) * 0.7;
+	float away;
+	if (star) {
+		// Five points: the distance to the edge between a point and a notch.
+		float a = abs(mod(atan(d.y, d.x) + 0.6283185, 1.2566371) - 0.6283185);
+		vec2 p = length(d) * vec2(cos(a), sin(a));
+		vec2 tip = vec2(0.42, 0.0);
+		vec2 notch = 0.2 * vec2(0.809017, 0.5877853);
+		vec2 edge = normalize(notch - tip);
+		away = dot(p - tip, vec2(edge.y, -edge.x));
+	} else {
+		// A cut hexagon.
+		vec2 b = abs(d);
+		away = max(dot(b, vec2(0.8660254, 0.5)), b.y) - mix(0.17, 0.3, h.w);
+	}
+	return 1.0 - smoothstep(-soft, soft, away);
+}
+
+// Edible glitter at `local` (tier frame): flat, shiny flakes lying at all
+// angles, each flashing in its own time as the cake turns, the camera moves
+// or the light plays over it. Fine flakes grow with distance so that they
+// are never smaller than a few pixels: glitter is seen from anywhere, and it
+// never turns into noise. `sparkle` is the light the flashes give off.
+void apply_shimmer(vec3 local, mat3 view_from_cake, inout vec3 albedo, inout float rough, inout float metal, inout float spec, inout vec3 normal, vec3 view, inout vec3 sparkle) {
 	if (shimmer_tier.w < 0.5) {
 		return;
 	}
-	vec4 dust = texture(shimmer_mask, shimmer_uv(local));
+	vec2 where = shimmer_uv(local);
+	vec4 dust = texture(shimmer_mask, where);
 	float amount = dust.a;
-	if (amount < 0.006) {
+	if (amount < 0.012) {
 		return;
 	}
 	vec3 dust_color = dust.rgb / amount;
-	float cover = smoothstep(0.0, 0.85, amount);
-	albedo = mix(albedo, dust_color, cover * 0.55);
-	metal = mix(metal, 0.9, cover * 0.6);
-	rough = mix(rough, 0.3, cover * 0.65);
-	spec = mix(spec, 0.7, cover);
-	const float CELLS = 300.0;
-	vec3 cell = floor(local * CELLS);
-	vec4 h = shimmer_hash(cell);
-	float pixel = length(fwidth(local)) * CELLS;
-	float visible = 1.0 - smoothstep(0.7, 1.6, pixel);
-	if (h.x < cover * 0.32 * visible) {
-		vec3 tilt = normalize(shimmer_hash(cell + 17.0).xyz * 2.0 - 1.0);
-		normal = normalize(normal + view_from_cake * tilt * 0.7);
-		albedo = mix(albedo, dust_color, 0.85);
-		metal = 1.0;
-		rough = 0.08;
+	vec3 kinds = texture(shimmer_kinds, where).rgb;
+	// Lay the flakes flat on whatever is here. Round the side the first axis
+	// is the way round the tier, so flakes are not cut by its curve.
+	vec3 dx = dFdx(local);
+	vec3 dy = dFdy(local);
+	vec3 face = cross(dx, dy);
+	float ring = length(local.xz);
+	vec3 round_way = vec3(-local.z, 0.0, local.x) / max(ring, 0.001);
+	vec3 out_way = vec3(local.x, 0.0, local.z) / max(ring, 0.001);
+	float side_gap = shimmer_tier.x - ring;
+	float top_gap = shimmer_tier.y - local.y;
+	bool on_top = top_gap < side_gap;
+	vec3 q = on_top ? vec3(local.x, local.z, top_gap) : vec3(atan(local.z, local.x) * shimmer_tier.x, local.y, side_gap);
+	vec3 tilt = on_top ? abs(face.xzy) : abs(vec3(dot(face, round_way), face.y, dot(face, out_way)));
+	if (tilt.x > tilt.y && tilt.x > tilt.z) {
+		q = q.yzx;
+	} else if (tilt.y > tilt.z) {
+		q = q.xzy;
+	}
+	float pixel = max(length(dx), length(dy));
+	vec3 toward = transpose(view_from_cake) * view;
+
+	// A breath of the colour between the flakes.
+	albedo = mix(albedo, dust_color, 0.14 * amount);
+	float fine_share = clamp(1.0 - kinds.r - kinds.g, 0.0, 1.0);
+	float level = max(log2(pixel * 3.4 / 0.0095), 0.0);
+	float step_up = fract(level);
+	float cell = 0.0095 * exp2(floor(level));
+	for (int i = 0; i < 6; i++) {
+		float fill;
+		float size;
+		float light;
+		bool star = false;
+		if (i < 3) {
+			// Fine glitter, one size melting into the next with distance.
+			if (fine_share < 0.03) {
+				continue;
+			}
+			fill = fine_share * pow(amount, 1.25) * (i == 0 ? 0.62 * (1.0 - step_up) : (i == 1 ? 0.62 * step_up : 0.45));
+			size = i == 0 ? cell : cell * 2.0;
+			light = 1.9;
+		} else if (i < 5) {
+			fill = kinds.r * pow(amount, 1.2) * (i == 3 ? 0.5 : 0.4);
+			size = max(i == 3 ? 0.03 : 0.024, pixel * 4.0);
+			light = 2.6;
+		} else {
+			fill = kinds.g * pow(amount, 1.2) * 0.62;
+			size = max(0.062, pixel * 7.0);
+			light = 1.7;
+			star = true;
+		}
+		if (fill < 0.004) {
+			continue;
+		}
+		vec4 h;
+		vec4 k;
+		float cover = glitter_flake(q + float(i) * 0.137, size, fill, float(i) * 13.0, pixel, star, h, k);
+		if (cover < 0.01) {
+			continue;
+		}
+		vec3 mirror = normalize(k.xyz * 2.0 - 1.0);
+		vec3 rainbow = 0.55 + 0.45 * cos(6.2831853 * (h.w + dot(toward, mirror) * 0.5 + vec3(0.0, 0.33, 0.67)));
+		vec3 flake = mix(dust_color, rainbow * rainbow, kinds.b * 0.85) * mix(0.5, 1.15, h.z);
+		float flash = sin(dot(toward, mirror) * 34.0 + h.w * 6.2831853 + TIME * mix(0.7, 2.2, k.w));
+		flash = smoothstep(0.8, 1.0, flash);
+		albedo = mix(albedo, flake, cover);
+		metal = mix(metal, 0.72, cover);
+		rough = mix(rough, 0.24, cover);
+		spec = mix(spec, 0.7, cover);
+		normal = normalize(normal + view_from_cake * mirror * 0.45 * cover);
+		sparkle = mix(sparkle, mix(vec3(1.0, 0.98, 0.94), flake / max(max(flake.r, max(flake.g, flake.b)), 0.05), 0.45) * flash * light, cover);
 	}
 }

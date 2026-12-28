@@ -34,7 +34,7 @@ class Group:
 var tier_id: int = 0
 ## Used to look up the tier's size for pieces built to fit it (drips).
 var model: CakeModel
-## The tier's own materials (they carry its lustre dust).
+## The tier's own materials (they carry its edible glitter).
 var materials: TierMaterials
 ## Drawn instead of the pieces' own material: the glow round chosen pieces.
 var look: Material

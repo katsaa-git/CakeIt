@@ -1,15 +1,24 @@
 [gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/sweets.gdshader" id="9_shader"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/wafer_roll_builder.gd" id="2_builder"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 length = 0.7
 
+[sub_resource type="Resource" id="Second"]
+script = ExtResource("2_builder")
+length = 0.66
+shape_seed = 2
+
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Second")])
+shader_override = ExtResource("9_shader")
 id = &"wafer_roll"
 display_name = "Wafer Roll"
 description = "A rolled wafer stick with a chocolate spiral, stood up in the top of a tier."

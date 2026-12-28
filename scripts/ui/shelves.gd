@@ -450,11 +450,12 @@ class SpatulaShelf extends HBoxContainer:
 		_updating = false
 
 
-## Lustre dust: brush size, how rich the shimmer gets, and brushing it off.
+## Edible glitter: brush size, how rich the shimmer gets, and brushing it off.
 class DustShelf extends HBoxContainer:
 	var context: EditorContext
 	var _sizes: Array[Button] = []
 	var _strengths: Array[Button] = []
+	var _kinds: Array[Button] = []
 	var _erase: Button
 
 	func setup(new_context: EditorContext) -> void:
@@ -472,23 +473,36 @@ class DustShelf extends HBoxContainer:
 			size_row.add_child(button)
 			_sizes.append(button)
 		add_child(Shelves.divider())
-		var strength_box := Shelves.section("Shimmer")
+		var kind_box := Shelves.section("Glitter")
+		add_child(kind_box)
+		var kind_row := HBoxContainer.new()
+		kind_row.add_theme_constant_override("separation", 4)
+		kind_box.add_child(kind_row)
+		var kind_group := ButtonGroup.new()
+		var kind_hints: Array[String] = ["Fine edible glitter", "Big, flat flakes that flash", "Tiny edible stars", "Fairy dust: fine flakes in every colour, over the one you picked"]
+		for i in range(4):
+			var button := Shelves.pill(DustTool.KIND_NAMES[i], kind_hints[i], kind_group)
+			button.pressed.connect(func() -> void: context.set_dust_kind(i))
+			kind_row.add_child(button)
+			_kinds.append(button)
+		add_child(Shelves.divider())
+		var strength_box := Shelves.section("How much")
 		add_child(strength_box)
 		var strength_row := HBoxContainer.new()
 		strength_row.add_theme_constant_override("separation", 4)
 		strength_box.add_child(strength_row)
 		var strength_group := ButtonGroup.new()
-		var hints: Array[String] = ["A faint pearly glow", "A soft, sparkling sheen (like real lustre dust)", "Brushed on thick, like gold paint"]
+		var hints: Array[String] = ["A few sparkles here and there", "A good sprinkling", "Glitter all over"]
 		for i in range(3):
 			var button := Shelves.pill(DustTool.STRENGTH_NAMES[i], hints[i], strength_group)
 			button.pressed.connect(func() -> void: context.set_dust(context.dust_size_index, i, false))
 			strength_row.add_child(button)
 			_strengths.append(button)
-		_erase = Shelves.pill("Brush off", "Brush dust away again", strength_group)
+		_erase = Shelves.pill("Brush off", "Brush the glitter away again", strength_group)
 		_erase.pressed.connect(func() -> void: context.set_dust(context.dust_size_index, context.dust_strength_index, true))
 		strength_row.add_child(_erase)
 		add_child(Shelves.divider())
-		add_child(Shelves.hint("Pick a colour (Metallic works best), then brush over\nthe cake: the longer you brush, the more it shimmers."))
+		add_child(Shelves.hint("Pick a colour, then brush over the\ncake: the longer, the more sparkle."))
 		context.dust_changed.connect(_refresh)
 		_refresh()
 
@@ -497,6 +511,8 @@ class DustShelf extends HBoxContainer:
 			_sizes[i].button_pressed = i == context.dust_size_index
 		for i in range(_strengths.size()):
 			_strengths[i].button_pressed = not context.dust_erase and i == context.dust_strength_index
+		for i in range(_kinds.size()):
+			_kinds[i].button_pressed = i == context.dust_kind
 		_erase.button_pressed = context.dust_erase
 
 

@@ -13,7 +13,7 @@ var mesh_instance: MeshInstance3D
 var strokes: StrokeBatch
 ## The decorations on this tier.
 var decorations: DecorationLayer
-## Per-tier copies of the piping and decoration materials (for lustre dust).
+## Per-tier copies of the piping and decoration materials (for edible glitter).
 var materials: TierMaterials
 ## This tier's frame in the collision tree.
 var collision_frame: Node3D
@@ -27,6 +27,7 @@ var _shape_tween: Tween
 var _highlight: float = 0.0
 var _highlight_goal: float = 0.0
 var _dust_base: float = 0.0
+var _sparkles: SparkleField
 ## The spatula's work on the graphics card (made on first use), whose data it
 ## shows, and whether it shows anything.
 var _canvas: PaintCanvas
@@ -107,10 +108,15 @@ func set_neighbours(ground_radius: float, above_radius: float, above_height: flo
 		material.set_shader_parameter("above", Vector2(above_radius, above_height))
 
 
-## Shows the tier's lustre dust (`rect` is the part of the mask that changed).
+## Shows the tier's edible glitter (`rect` is the part of the mask that changed).
 func apply_shimmer(tier: TierData, rect: Rect2i = Rect2i()) -> void:
 	if materials != null:
 		materials.set_dust(tier.shimmer, rect)
+	if _sparkles == null and tier.has_shimmer():
+		_sparkles = SparkleField.new()
+		add_child(_sparkles)
+	if _sparkles != null:
+		_sparkles.refresh(tier.shimmer, tier.radius, tier.height, rect)
 
 
 ## This tier's canvas for the spatula, showing its paint as it is now. Null

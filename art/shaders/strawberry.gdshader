@@ -193,7 +193,8 @@ void fragment() {
 	apply_finish(shine, NORMAL, VIEW, albedo, rough, metal, spec);
 	vec3 normal = NORMAL;
 	mat3 view_from_cake = mat3(VIEW_MATRIX) * transpose(mat3(cake_from_world));
-	apply_shimmer(shimmer_local(world_pos), view_from_cake, albedo, rough, metal, spec, normal);
+	vec3 sparkle = vec3(0.0);
+	apply_shimmer(shimmer_local(world_pos), view_from_cake, albedo, rough, metal, spec, normal, VIEW, sparkle);
 	NORMAL = normal;
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
@@ -203,4 +204,5 @@ void fragment() {
 	AO = open;
 	AO_LIGHT_AFFECT = 0.4;
 	BACKLIGHT = glow * (1.0 - metal);
+	EMISSION += sparkle;
 }

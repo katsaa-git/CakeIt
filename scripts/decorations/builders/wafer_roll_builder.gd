@@ -8,12 +8,9 @@ extends DecorationBuilder
 ## Length of the roll, in game units (0.7 = 7 cm).
 @export_range(0.2, 1.5) var length: float = 0.7
 @export_range(0.02, 0.15) var thickness: float = 0.05
-@export var wafer: Color = Color(0.9, 0.72, 0.46)
-@export var chocolate: Color = Color(0.36, 0.21, 0.13)
-## Turns of the chocolate spiral along the roll.
-@export_range(0.0, 12.0) var turns: float = 5.0
-
-const RINGS: int = 36
+@export var wafer: Color = Color(0.89, 0.64, 0.32)
+@export var chocolate: Color = Color(0.26, 0.13, 0.07)
+@export var shape_seed: int = 1
 
 
 func radius() -> float:
@@ -22,40 +19,48 @@ func radius() -> float:
 
 func build() -> MeshArrays:
 	var out := MeshArrays.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = shape_seed * 577
+	var wave: float = rng.randf() * TAU
 	var r: float = thickness * 0.5
-	var slant: float = turns * TAU
-	var dark := Color(chocolate, 0.0)
 	var gold := Color(wafer, 0.0)
-	# Two strips wound round the stick, so the stripe's edges stay crisp. The
-	# wafer is the wider one; the chocolate sits a hair lower.
-	for strip: Array in [[0.0, 0.36, dark, 0.965], [0.36, 1.0, gold, 1.0]]:
-		add_surface(out, RINGS, 5 if float(strip[1]) < 0.5 else 9, func(u: float, v: float) -> Vector3:
-			var f: float = lerpf(float(strip[0]), float(strip[1]), u)
-			var a: float = f * TAU + v * slant
-			var edge: float = 1.0 - 0.05 * pow(absf(u * 2.0 - 1.0), 6.0)
-			var ring: float = r * float(strip[3]) * edge
-			return Vector3(cos(a) * ring, v * length, sin(a) * ring),
-			func(u: float, v: float) -> Color:
-				# Baked a little darker along the seams.
-				var c: Color = strip[2]
-				var toast: float = pow(absf(u * 2.0 - 1.0), 4.0) * 0.14 + 0.05 * sin(v * 40.0 + u * 9.0)
-				return Color(c.darkened(clampf(toast, 0.0, 1.0)), 0.0))
-	# The open end: a rolled sheet with a dark, hollow middle.
-	add_surface(out, 1, 20, func(u: float, v: float) -> Vector3:
-		var ring: float = r * lerpf(0.97, 0.62, v)
-		return Vector3(cos(u * TAU) * ring, length, sin(u * TAU) * ring),
-		func(_u: float, v: float) -> Color: return Color(gold.darkened(0.1 + 0.15 * v), 0.0))
-	add_surface(out, 4, 20, func(u: float, v: float) -> Vector3:
-		var ring: float = r * 0.62 * (1.0 - 0.5 * v * v)
-		return Vector3(cos(u * TAU) * ring, length * (1.0 - 0.08 * v), sin(u * TAU) * ring),
-		func(_u: float, v: float) -> Color: return Color(dark.darkened(0.3 * v), 0.0))
-	# The sheet's loose end, a thin ridge curling into the middle.
+	# How far out the rolled sheet lies: its loose edge winds round the stick
+	# as a low step, and the baked sheet is never perfectly even.
+	var wall: Callable = func(a: float, v: float) -> float:
+		var seam: float = fposmod(a / TAU + v * 1.6, 1.0)
+		var step: float = 0.075 * seam * (1.0 - smoothstep(0.94, 1.0, seam))
+		return r * (0.95 + step + 0.012 * sin(a * 3.0 + v * 23.0 + wave) + 0.01 * sin(v * 61.0 + a))
+	# The rim is a little broken.
+	var rim: Callable = func(a: float) -> float: return length * (1.0 + 0.004 * sin(a * 5.0 + wave) + 0.003 * sin(a * 11.0))
+	add_surface(out, 40, 30, func(u: float, v: float) -> Vector3:
+		var a: float = u * TAU
+		var ring: float = wall.call(a, v)
+		return Vector3(cos(a) * ring, v * rim.call(a), sin(a) * ring),
+		func(_u: float, _v: float) -> Color: return gold, SweetSkin.charted(SweetSkin.Kind.WAFER))
+	# The open end: a lip, then the hollow inside, dark with chocolate cream.
+	add_surface(out, 2, 30, func(u: float, v: float) -> Vector3:
+		var a: float = u * TAU
+		return Vector3(cos(a), 0.0, sin(a)) * wall.call(a, 1.0) * lerpf(1.0, 0.84, v) + Vector3(0.0, rim.call(a) + r * 0.03 * sin(v * PI), 0.0),
+		func(_u: float, v: float) -> Color: return Color(gold.lightened(0.18 * sin(v * PI)), 0.0), SweetSkin.charted(SweetSkin.Kind.WAFER_END))
+	add_surface(out, 4, 26, func(u: float, v: float) -> Vector3:
+		var a: float = u * TAU
+		return Vector3(cos(a), 0.0, sin(a)) * wall.call(a, 1.0) * lerpf(0.84, 0.74, v) + Vector3(0.0, rim.call(a) - length * 0.09 * v, 0.0),
+		func(_u: float, v: float) -> Color: return Color(gold.darkened(0.25 + 0.4 * v), 0.0), SweetSkin.charted(SweetSkin.Kind.WAFER_END))
+	# Chocolate cream filling the middle, with a swirl on top.
+	add_surface(out, 6, 24, func(u: float, v: float) -> Vector3:
+		var a: float = u * TAU
+		var d: float = 1.0 - v
+		return Vector3(cos(a) * r * 0.8 * d, length * 0.955 + r * (0.1 * sin(a + d * 7.0) * d * (1.0 - d) * 4.0 + 0.16 * v), sin(a) * r * 0.8 * d),
+		func(_u: float, _v: float) -> Color: return Color(chocolate, 0.0), SweetSkin.charted(SweetSkin.Kind.CREAM))
+	# The sheet's inner end curls into it.
+	var from: int = out.vertex_count()
 	var curl := PackedVector3Array()
 	var radii := PackedFloat32Array()
-	for k in range(15):
-		var t: float = float(k) / 14.0
-		var a: float = t * TAU * 1.4
-		curl.append(Vector3(cos(a) * r * lerpf(0.72, 0.2, t), length - r * 0.06, sin(a) * r * lerpf(0.72, 0.2, t)))
-		radii.append(r * 0.08)
-	add_tube(out, curl, radii, Color(gold.lightened(0.08), 0.0), 5)
+	for k in range(25):
+		var t: float = float(k) / 24.0
+		var a: float = wave + t * TAU * 1.2
+		curl.append(Vector3(cos(a) * r * lerpf(0.72, 0.28, t), length * 0.985 - r * 0.1 * t, sin(a) * r * lerpf(0.72, 0.28, t)))
+		radii.append(r * 0.06)
+	add_tube(out, curl, radii, Color(gold.lightened(0.1), 0.0), 6)
+	SweetSkin.paint(out, from, SweetSkin.Kind.WAFER_END)
 	return out

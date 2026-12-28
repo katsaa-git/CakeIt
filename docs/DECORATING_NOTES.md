@@ -120,10 +120,10 @@ The sections below describe the older milestones A to F, all finished.
   silver, bronze, copper, champagne and four pearls) that makes piping,
   coats and decorations shine, named colour mixes for decorations, and a
   custom colour picker.
-- **Lustre dust** (tool L): a soft brush that dusts shimmer over the coat,
-  piping and decorations where you paint it.
+- **Edible glitter** (tool L; it was lustre dust before): a soft brush that
+  sprinkles sparkles over the coat, piping and decorations, in four kinds.
 - Paged shelves (arrows, wheel, page counter), metallic swatches, a tool
-  rail button and shelf for the dust brush.
+  rail button and shelf for the glitter brush.
 
 **Milestone F (juice and audio) is finished too**:
 
@@ -134,7 +134,7 @@ The sections below describe the older milestones A to F, all finished.
   for pearls, dragées and candles, soft pats for fondant, flowers and
   fruit, a glug for ganache, a satin swish for ribbons, a smooth swoosh
   for a new coat, the scraper's rasp while smoothing and a little chime at
-  silky smooth, a brushing whisper and faint glints for lustre dust, a
+  silky smooth, a brushing whisper and faint glints for glitter, a
   deep thunk as a tier lands, airy whooshes for undo and redo, wooden toks
   for changing tool, soft taps for buttons, swatches and cards, the low
   rumble of the turntable, and the sea washing outside the window.
@@ -179,9 +179,9 @@ photo mode, and a bundled cosy font (an outside asset: ask first).
   piece is not allowed.
 - Single-click shapes point along the camera's right at the moment of the
   click, and that direction is saved with the stroke.
-- Lustre dust is one mask per tier, wrapped round it, read by everything
-  near the tier (coat, piping, decorations), so one brush stroke dusts
-  whatever is under it, the dust survives resizing, and it saves as a
+- Glitter is one mask per tier, wrapped round it, read by everything
+  near the tier (coat, piping, decorations), so one brush stroke covers
+  whatever is under it, the glitter survives resizing, and it saves as a
   small PNG. Undo stores only the changed rectangle, before and after.
 - Metallic colours are a per-item `shine` (vertex-colour alpha for piping,
   so merged strokes keep their own finish; packed into the MultiMesh
@@ -220,7 +220,7 @@ photo mode, and a bundled cosy font (an outside asset: ask first).
 | Spatula: Q | Next mode: Dabs, Blend, Texture, Smooth |
 | Spatula: , and . or Shift + wheel | Thickness, strength or depth |
 | Arrange: Ctrl + D, Delete, Esc | Copy, remove, let go (Esc during a drag puts it back) |
-| Lustre dust: hold and brush | Dust shimmer where you brush; the longer, the richer |
+| Edible glitter: hold and brush | Sprinkle sparkles where you brush; the longer, the more |
 | Right-drag | Orbit the camera |
 | Mouse wheel | Zoom (over a shelf: next / previous page) |
 | Middle-drag | Pan up and down |
@@ -232,7 +232,7 @@ photo mode, and a bundled cosy font (an outside asset: ask first).
 | Ctrl + wheel, or [ and ] | Fine-tune that size |
 | Tab / Shift + Tab | Next / previous tip |
 | N, X, - and = (piping) | Straight, swags or waves / repeat round the cake / fewer or more |
-| B, C, F, V, M, L, T | Tools: piping bag, frosting coat, spatula, decorations, arrange, lustre dust, tiers |
+| B, C, F, V, M, L, T | Tools: piping bag, frosting coat, spatula, decorations, arrange, edible glitter, tiers |
 | Turntable ring (bottom right) | Drag round to spin; click the middle for auto-spin |
 | H | Controls card |
 | Ctrl + O, or the button top left | My cakes and photos |
@@ -295,11 +295,12 @@ Everything is created from code; there are no hand-made models.
   a colour from it) unless the item has its own (cherries, gold dragées).
 - **Arrange (M)**: pick up anything already placed and move, turn, resize,
   recolour, copy or remove it (see "Arranging placed pieces").
-- **Lustre dust (L)**: a soft dusting brush. Pick a colour (the palette
-  opens on Metallic), a brush size and how rich the shimmer gets
-  (Whisper / Shimmer / Gold paint), then brush over the cake: coat, piping
-  and decorations under the brush all take the dust. "Brush off" takes it
-  away. One undo step per press. See "Lustre dust and metallic colours".
+- **Edible glitter (L)**: a soft brush. Pick a colour (the palette opens on
+  Metallic), a brush size, a kind (Fine, Chunky, Stars, Rainbow) and how much
+  (A pinch, Sparkly, Lots), then brush over the cake: coat, piping and
+  decorations under the brush all take it. New glitter goes over old. "Brush
+  off" takes it away. One undo step per press. See "Edible glitter and
+  metallic colours".
 - **Tiers (T)**: click a tier to select it, then pick a width (Petite, Small,
   Medium, Large) and height (Short, Classic, Tall), add a tier on top or
   remove one. Piping, decorations and dust on a resized tier move with its
@@ -580,7 +581,9 @@ How it works:
   lists, or a new palette by adding a file. Keep the first fourteen frosting
   colours where they are (tests and scenarios use them).
 
-## Lustre dust and metallic colours
+## Edible glitter and metallic colours
+
+![The four kinds of glitter](edible_glitter.jpg)
 
 - **Metallic colours** are a finish, `shine` (0 plain, 1 metallic, about
   0.5 pearl), stored with each stroke, decoration and coat. Piping carries
@@ -588,23 +591,38 @@ How it works:
   decorations in the MultiMesh custom data, coats in a uniform. The shaders
   share `apply_finish` (`art/shaders/shimmer.gdshaderinc`): metal and lower
   roughness for gold and silver, a soft rainbow sheen for pearl.
-- **Lustre dust** lives in one `ShimmerMask` per tier: a 256x128 picture
-  wrapped round the tier (round the side, then in across the top), holding
-  the dust colour (premultiplied, linear) and amount. The coat, piping and
-  decoration shaders all look it up at their own position (`apply_shimmer`),
-  so a brush stroke dusts whatever is under it. It adds a soft metallic
-  sheen in the dust colour and fine flakes (about 0.3 mm tilted mirrors
-  that catch the light one by one as the cake turns, fading out before they
-  get smaller than a pixel so they never fizz).
-- Because the picture is stretched over the tier, dust stays put when the
-  tier is resized. It saves as a small PNG in base64 (`TierData.to_dict`).
+- **Edible glitter** replaced lustre dust after checkpoint A feedback ("too
+  subtle"). The audit: from normal distance the dust was only a peachy stain.
+  Its flakes were 0.3 mm and faded out once smaller than a pixel, and they
+  could only glint by mirroring a plain room.
+- It lives in one `ShimmerMask` per tier: a 256x128 picture wrapped round the
+  tier (round the side, then in across the top) with the colour (premultiplied,
+  linear) and amount, and a second one, `kinds`: the share of chunky flakes
+  (r), stars (g) and rainbow (b); the rest is fine. The coat, piping and
+  decoration shaders look both up at their own position (`apply_shimmer`).
+- The flakes are drawn in the shader, on turned grids laid along the surface.
+  A flake is never smaller than a few pixels: fine glitter melts into the next
+  size with distance, so it is seen from anywhere and never fizzes. Each one
+  has its own angle and flashes brighter than white (`sparkle`, added to
+  EMISSION, over the glow threshold) as the cake or camera turns, and now and
+  then by itself.
+- `SparkleField` (one per glittered tier, one draw call) adds the four-point
+  star glints. They animate in `sparkle.gdshader`. While brushing only the
+  spots inside the changed rectangle are looked at: doing the whole tier each
+  frame was far too slow.
+- The tool id, `DustTool` and the save key `shimmer` keep their old names.
+  Cakes saved with lustre dust have no `shimmer_kinds` and get fine glitter.
+- Because the picture is stretched over the tier, glitter stays put when the
+  tier is resized. Both save as small PNGs in base64 (`TierData.to_dict`).
   One press of the brush is one `TierCommands.PaintShimmer` holding only the
-  changed rectangle, before and after. Clear all brushes dust off too.
+  changed rectangle, before and after. Clear all brushes glitter off too.
 - Each tier has its own copies of the piping and decoration materials
-  (`TierMaterials`) carrying its dust picture and size. Decorations find
+  (`TierMaterials`) carrying its glitter pictures and size. Decorations find
   their place on the tier through the global shader parameter
   `cake_from_world` (declared in `project.godot`, set each frame by
   `CakeView`).
+- The four kinds side by side: `--scenario=glitter` (`--much=0..2`, `--kind=0..3`
+  for the top, `--coat=<hex>`).
 - Sampler: `--scenario=shimmer` (gold dust, gold-painted roses, gold leaf
   stars, a metallic piped scroll and pearl dust).
 
@@ -685,9 +703,11 @@ How it works:
 - Every fruit on one cake: `--scenario=fruit_cake --shots=...`; its speed: `--scenario=fruit_bench`
 - Some models, close: `--scenario=catalog --only=strawberry,cherry --big=true --near=0.62 --tilt=0.7` (`--off=sss,probe` without an effect)
 - One tab of decorations up close: `... --path . -- --scenario=gallery --tab=fruit --shots=C:/some/folder --angles=overhead,front`
-- Lustre dust and metallic colours: `... --path . -- --scenario=shimmer --shots=C:/some/folder --angles=close,front`
+- The four kinds of edible glitter: `--scenario=glitter --shots=...`
+- Chocolate and treats on one cake: `--scenario=sweets_cake --shots=...`; its speed: `--scenario=sweets_bench`
+- Glitter and metallic colours: `... --path . -- --scenario=shimmer --shots=C:/some/folder --angles=close,front`
 - A basketweave cake: `... --path . -- --scenario=weave --shots=C:/some/folder`
-- Benchmark with every tier fully dusted: `... --path . -- --scenario=bench --dust=true`
+- Benchmark with every tier fully dusted: `... --path . -- --scenario=bench --dust=true` (`--quick=true` stops after the first measurement)
 - Sound and juice moments: `... --path . -- --scenario=fx --shots=C:/some/folder`
 - `--hide_ui=true` hides the interface during a benchmark (its draw calls
   are then only the 3D scene's).
@@ -706,6 +726,22 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### Edible glitter, chocolate and treats (December 2026)
+
+Old and new taking turns on the overloaded bench cake (2.5 million
+primitives), with the user's own game window open as well:
+
+| Case | Before | After |
+| --- | --- | --- |
+| Every tier covered in lustre / glitter | 13.0 ms GPU, 66 fps | 13.8 ms GPU, 63 fps |
+| No glitter | 11.8 and 13.3 ms GPU, 71 and 65 fps | 12.3 and 13.8 ms GPU, 69 and 62 fps |
+
+So glitter over the whole cake costs about 0.8 ms more than lustre did, and
+about 0.4 ms of that is there without any glitter (the longer shader). Per
+brush dab: 1.4 ms, plus 0.1 ms for the star glints (1.2 ms before). A cake full
+of sweets takes as long to draw as one full of flowers (15.7 ms GPU each, on a
+hot, busy card). Models build in 4 to 32 ms each.
 
 ### Fruit remodel (December 2026)
 
@@ -926,7 +962,7 @@ a long stroke cost ~39 ms. What changed then:
 ## Known issues
 
 - White frosting looks a little grey on the shaded side of the cake.
-- Dust flakes can show as dark specks very close up; ribbon bows sparkle
+- Ribbon bows sparkle
   along their edges; peonies sink under piped rims.
 
 - The sounds were tuned by measuring them (level, length, smooth endings,
@@ -937,10 +973,7 @@ a long stroke cost ~39 ms. What changed then:
   usually covers it.
 - The seaside ambience is a 10.5 s loop of two waves; a longer or
   varied loop (or occasional gulls) would hide the repetition better.
-- The dust brush deposits per frame, so a fast scripted path (or a very
-  fast hand) dusts more where it lingers; by hand it feels natural.
-- Dust colours are stored at 8 bits, so very dark dust colours band a
-  little (metallic and pearl colours look right).
+- Very dark glitter colours are stored a little coarsely (8 bits).
 - Fondant letters and plaque words use a system font (Segoe UI); letters
   have crisp, unbevelled edges. A bundled cosy font would look better (G).
 - The colour panel and paged shelves add about 190 interface draw calls
@@ -990,6 +1023,15 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **Checkpoint A feedback: chocolate, treats, edible glitter.** Chocolate and
+  treats remodelled, each part with its own surface (`SweetSkin`,
+  `sweets.gdshader`; what was wrong is in `docs/models/README.md`). The earlier
+  sunflower is back. Lustre dust became edible glitter: four kinds, flakes that
+  show at any distance and flash, star glints (`SparkleField`), new shelf. Old
+  cakes with lustre load with fine glitter. The photo step of the `keeping`
+  input test waited 300 frames, too short on a fast card: it now waits by the
+  clock.
 
 - **Checkpoint A feedback: flowers, citrus and strawberries.** All nine flowers
   remodelled, eight new edible ones, and a new tab of eleven icing flowers

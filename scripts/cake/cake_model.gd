@@ -15,7 +15,7 @@ extends RefCounted
 
 signal tiers_changed
 signal tier_coat_changed(tier: TierData, animate: bool)
-## A tier's lustre dust changed (in `rect` of its mask; empty = all of it).
+## A tier's edible glitter changed (in `rect` of its mask; empty = all of it).
 signal tier_shimmer_changed(tier: TierData, rect: Rect2i)
 ## The spatula changed a tier's frosting.
 signal tier_paint_changed(tier: TierData, patches: Array[FrostPaint.Patch])

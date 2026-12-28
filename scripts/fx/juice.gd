@@ -156,7 +156,7 @@ func _launch(particles: CPUParticles3D, at: Vector3) -> void:
 func _make_trail() -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
 	particles.name = "DustTrail"
-	particles.amount = 40
+	particles.amount = 90
 	particles.lifetime = 0.7
 	particles.local_coords = false
 	particles.emitting = false
@@ -172,7 +172,7 @@ func _make_trail() -> CPUParticles3D:
 	particles.scale_amount_curve = _fade_curve()
 	particles.color_ramp = _alpha_ramp()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.035, 0.035)
+	quad.size = Vector2(0.05, 0.05)
 	quad.material = _glint_material
 	particles.mesh = quad
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

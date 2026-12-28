@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/sweets.gdshader" id="9_shader"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/meringue_builder.gd" id="2_builder"]
 
 [sub_resource type="Resource" id="Builder"]
@@ -10,6 +12,7 @@ size = 0.26
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+shader_override = ExtResource("9_shader")
 id = &"meringue_kiss"
 display_name = "Meringue Kiss"
 description = "A crisp little meringue kiss with a curled peak. Click for one, drag for a row."

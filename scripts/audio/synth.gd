@@ -363,7 +363,7 @@ static func brush_loop() -> PackedFloat32Array:
 	return normalize(make_loop(air, 0.2, rate), 0.35)
 
 
-## One glint of lustre dust: a high, faint, shimmering ping.
+## One glint of edible glitter: a high, faint, shimmering ping.
 static func twinkle(variant: int) -> PackedFloat32Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 120 + variant

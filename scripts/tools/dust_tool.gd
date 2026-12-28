@@ -1,28 +1,31 @@
 class_name DustTool
 extends DecoratingTool
-## Lustre dust: a soft round brush that dusts shimmer onto a tier where you
-## paint it, over the coat, the piping and the decorations alike, in the
-## picked colour (metallic and pearl colours look best). The longer you
-## brush one spot, the richer it gets, up to the chosen strength; "brush
-## off" takes it away again. Each press is one undo step.
+## Edible glitter: a soft round brush that sprinkles sparkles onto a tier
+## where you paint, over the coat, the piping and the decorations alike, in
+## the picked colour (metallic colours look best). There are four kinds, from
+## fine glitter to tiny stars. The longer you brush one spot, the more lies
+## there, up to the chosen amount; "Brush off" takes it away again. Each press
+## is one undo step.
 ##
-## The dust lives in the tier's ShimmerMask; the shaders add a soft sheen
-## and fine glinting flakes there (art/shaders/shimmer.gdshaderinc).
+## The glitter lives in the tier's ShimmerMask; the shaders draw the flakes
+## (art/shaders/shimmer.gdshaderinc) and SparkleField the star glints.
 
 signal dusting(world_position: Vector3)
 
 ## Brush radius for each size preset, in game units (1.5 to 4 cm across).
 const SIZES: Array[float] = [0.075, 0.13, 0.2]
 const SIZE_NAMES: Array[String] = ["Small", "Medium", "Large"]
-## Most dust a press can build up, for each strength preset.
-const LIMITS: Array[float] = [0.32, 0.6, 1.0]
-const STRENGTH_NAMES: Array[String] = ["Whisper", "Shimmer", "Gold paint"]
+## Most glitter a press can build up, for each amount.
+const LIMITS: Array[float] = [0.34, 0.64, 1.0]
+const STRENGTH_NAMES: Array[String] = ["A pinch", "Sparkly", "Lots"]
+## In the order of ShimmerMask.Kind.
+const KIND_NAMES: Array[String] = ["Fine", "Chunky", "Stars", "Rainbow"]
 ## How fast dust builds up (amount per second at the middle of the brush).
-const RATE: float = 1.6
+const RATE: float = 2.4
 
 var _pressing: bool = false
 var _tier_id: int = 0
-var _before: Image
+var _before: ShimmerMask
 var _changed := Rect2i()
 var _brush: Node3D
 var _ring := MeshInstance3D.new()
@@ -82,17 +85,17 @@ func press(hit: CakePicker.Hit, _screen_position: Vector2) -> bool:
 	if hit == null:
 		return false
 	if hit.tier_id == CakeModel.BOARD_ID:
-		context.toast("Dust the cake itself: brush over a tier")
+		context.toast("Sprinkle it on the cake itself: brush over a tier")
 		return true
 	var tier: TierData = context.model.tier_by_id(hit.tier_id)
 	if tier == null:
 		return false
 	if context.dust_erase and not tier.has_shimmer():
-		context.toast("No dust to brush off here")
+		context.toast("No glitter to brush off here")
 		return true
 	_pressing = true
 	_tier_id = tier.id
-	_before = tier.ensure_shimmer().image.duplicate() as Image
+	_before = tier.ensure_shimmer().duplicate_mask()
 	_changed = Rect2i()
 	return true
 
@@ -105,7 +108,7 @@ func release() -> void:
 	if tier == null or not _changed.has_area():
 		_before = null
 		return
-	var old_part: Image = _before.get_region(_changed)
+	var old_part: Image = _before.region(_changed)
 	var new_part: Image = tier.shimmer.region(_changed)
 	_before = null
 	context.commands.run(TierCommands.PaintShimmer.new(tier.id, _changed, old_part, new_part, context.dust_erase))
@@ -128,7 +131,7 @@ func dab(local_position: Vector3, delta: float) -> void:
 	var strength: float = RATE * limit * delta
 	if context.dust_erase:
 		strength = -RATE * delta
-	var rect: Rect2i = tier.ensure_shimmer().dab(local_position, brush_radius(), context.color, strength, limit, tier.radius, tier.height)
+	var rect: Rect2i = tier.ensure_shimmer().dab(local_position, brush_radius(), context.color, strength, limit, tier.radius, tier.height, context.dust_kind)
 	if not rect.has_area():
 		return
 	_changed = rect if not _changed.has_area() else _changed.merge(rect)
@@ -146,7 +149,7 @@ func brush_path(tier_id: int, points: PackedVector3Array, seconds_per_point: flo
 		return
 	_pressing = true
 	_tier_id = tier_id
-	_before = tier.ensure_shimmer().image.duplicate() as Image
+	_before = tier.ensure_shimmer().duplicate_mask()
 	_changed = Rect2i()
 	for p in points:
 		dab(p, seconds_per_point)

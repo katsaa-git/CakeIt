@@ -4,6 +4,8 @@ extends DecorationBuilder
 ## Fresh, edible flowers made of thin petals (PetalShape), drawn by
 ## flower.gdshader. `shape_seed` gives a different bloom of the same kind.
 
+## (SUNFLOWER is unused: the sunflower is DaisyBuilder's. Its place in the list
+## stays, because the .tres files store the numbers.)
 enum Kind { ROSE, PEONY, TULIP, DAISY, SUNFLOWER, FORGET_ME_NOT, PANSY, VIOLA, NASTURTIUM, BORAGE, CORNFLOWER, MARIGOLD, CHAMOMILE, ROSE_PETAL }
 
 @export var kind: Kind = Kind.ROSE
@@ -55,8 +57,6 @@ func build() -> MeshArrays:
 			_daisy(out, rng)
 		Kind.CHAMOMILE:
 			_chamomile(out, rng)
-		Kind.SUNFLOWER:
-			_sunflower(out, rng)
 		Kind.FORGET_ME_NOT:
 			_forget_me_not(out, rng)
 		Kind.PANSY:
@@ -241,29 +241,6 @@ func _calyx(out: MeshArrays, _rng: RandomNumberGenerator, r: float, tall: float)
 	var from: int = out.vertex_count()
 	add_lathe(out, PackedVector2Array([Vector2(r * 0.55, 0.0), Vector2(r * 0.8, tall * 0.4), Vector2(r * 1.3, tall)]) , LEAF_GREEN, 10, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), Vector3.ZERO))
 	FlowerSkin.paint(out, from, FlowerSkin.Kind.PLAIN)
-
-
-func _sunflower(out: MeshArrays, rng: RandomNumberGenerator) -> void:
-	for row in range(3):
-		for i in range(15):
-			var petal: PetalShape = _petal(rng, 0.6 - 0.03 * float(row), 0.13)
-			petal.foot_radius = 0.38
-			petal.foot_height = 0.05 + 0.05 * float(row)
-			petal.rise_from = 0.25 + 0.2 * float(row)
-			petal.rise_to = rng.randf_range(-0.15, 0.3) + 0.12 * float(row)
-			petal.foot = 0.5
-			petal.belly = 0.42
-			petal.tip_a = 1.5
-			petal.tip_b = 1.15
-			petal.cup = 0.25
-			petal.crease = 0.02
-			petal.foot_color = Color(1.0, 0.72, 0.42, 1.0)
-			petal.blend_to = 0.45
-			petal.depth = 0.12 * float(2 - row)
-			petal.rows = 6
-			petal.columns = 6
-			petal.add(out, TAU * (float(i) + float(row) / 3.0 + rng.randf_range(-0.15, 0.15)) / 15.0)
-	_button(out, rng, 0.44, 0.1, 0.3, 130, Color(0.34, 0.27, 0.12, 0.0), Color(0.3, 0.15, 0.07, 0.0))
 
 
 func _forget_me_not(out: MeshArrays, rng: RandomNumberGenerator) -> void:

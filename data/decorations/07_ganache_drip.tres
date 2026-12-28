@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/drip_builder.gd" id="2_builder"]
+[ext_resource type="Shader" path="res://art/shaders/sweets.gdshader" id="9_shader"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
@@ -11,6 +12,7 @@ thickness = 0.042
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+shader_override = ExtResource("9_shader")
 id = &"ganache_drip"
 display_name = "Ganache Drip"
 description = "Drag along the top edge of a tier to pour glossy drips over it. Pick Chocolate, or any colour for a candy drip."
@@ -20,4 +22,3 @@ tags = PackedStringArray("chocolate", "drip")
 placement = 3
 roughness = 0.16
 specular = 0.6
-clearcoat = 0.6

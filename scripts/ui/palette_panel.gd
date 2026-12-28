@@ -4,7 +4,7 @@ extends PanelContainer
 ## Mixes...) over a scrolling grid of round swatches, then a custom colour
 ## picker and the last few custom colours. Picking a swatch sets the colour
 ## (and its finish: metallic swatches make pieces shine) for piping, coats,
-## decorations and lustre dust; picking a mix gives each decoration a random
+## decorations and edible glitter; picking a mix gives each decoration a random
 ## colour from it. While the two-tone bag's stripe is chosen, picks set the
 ## stripe instead.
 

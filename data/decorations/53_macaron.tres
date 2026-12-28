@@ -1,22 +1,38 @@
 [gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
+[ext_resource type="Shader" path="res://art/shaders/sweets.gdshader" id="9_shader"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/macaron_builder.gd" id="2_builder"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
 size = 0.34
 
+[sub_resource type="Resource" id="Berry"]
+script = ExtResource("2_builder")
+size = 0.34
+filling = Color(0.8, 0.2, 0.32, 1)
+shape_seed = 2
+
+[sub_resource type="Resource" id="Drizzled"]
+script = ExtResource("2_builder")
+size = 0.34
+filling = Color(0.34, 0.18, 0.1, 1)
+shape_seed = 3
+drizzled = true
+
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+variants = Array[ExtResource("3_base")]([SubResource("Berry"), SubResource("Drizzled")])
+shader_override = ExtResource("9_shader")
 id = &"macaron"
 display_name = "Macaron"
-description = "A French macaron with ruffled feet and a creamy filling, in the picked colour. Click to place."
+description = "French macarons with frilly feet in the picked colour, filled with cream, berry jam or chocolate. Click to place."
 category = &"treats"
 sort_order = 1
 tags = PackedStringArray("treat", "macaron", "french", "pastel")
 sink = 0.05
 max_tilt = 15.0
 roughness = 0.55
-subsurface = 0.08

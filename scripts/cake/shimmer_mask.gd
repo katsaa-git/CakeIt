@@ -1,8 +1,8 @@
 class_name ShimmerMask
 extends RefCounted
-## Lustre dust on one tier: a small picture wrapped round the tier like a
-## label, holding how much dust lies where and in what colour. Painting
-## with the dust brush writes into it; the frosting, piping and decoration
+## Edible glitter on one tier: a small picture wrapped round the tier like a
+## label, holding how much glitter lies where, of what colour and kind. Painting
+## with the glitter brush writes into it; the frosting, piping and decoration
 ## shaders read it (see art/shaders/shimmer.gdshaderinc).
 ##
 ## u goes round the tier (the angle); v goes up the side (0 to 0.5) and then
@@ -10,23 +10,39 @@ extends RefCounted
 ## stretched over the tier, the dust stays put when the tier is resized.
 ##
 ## Pixels hold the dust colour in linear light, premultiplied by the amount
-## (rgb), and the amount (a, 0..1; about 0.5 is a rich dusting, 1 is painted).
+## (rgb), and the amount (a, 0..1; 0.3 is a pinch, 1 covers the cake).
+## `kinds` says what it is made of: the share of chunky flakes (r), of tiny
+## stars (g) and of rainbow colours (b); the rest is fine glitter.
 
 const WIDTH: int = 256
 const HEIGHT: int = 128
 
+enum Kind { FINE, CHUNKY, STARS, RAINBOW }
+
 var image: Image
+var kinds: Image
 
 
-func _init(source: Image = null) -> void:
+func _init(source: Image = null, kind_source: Image = null) -> void:
 	if source != null:
 		image = source
 	else:
 		image = Image.create_empty(WIDTH, HEIGHT, false, Image.FORMAT_RGBA8)
+	if kind_source != null:
+		kinds = kind_source
+	else:
+		kinds = blank_kinds()
+
+
+## All fine glitter.
+static func blank_kinds() -> Image:
+	var blank := Image.create_empty(WIDTH, HEIGHT, false, Image.FORMAT_RGBA8)
+	blank.fill(Color(0.0, 0.0, 0.0, 1.0))
+	return blank
 
 
 func duplicate_mask() -> ShimmerMask:
-	return ShimmerMask.new(image.duplicate() as Image)
+	return ShimmerMask.new(image.duplicate() as Image, kinds.duplicate() as Image)
 
 
 func is_empty() -> bool:
@@ -57,11 +73,12 @@ static func surface_point(uv: Vector2, radius: float, height: float) -> Vector3:
 	return dir * radius * (1.0 - (uv.y - 0.5) * 2.0) + Vector3(0.0, height, 0.0)
 
 
-## Dusts a soft round dab centred on tier-local `center`, `brush` units
+## Sprinkles a soft round dab centred on tier-local `center`, `brush` units
 ## across (radius), adding up to `strength` of `color` (sRGB) and never more
-## than `limit` in total. A negative strength brushes dust away. Returns the
+## than `limit` in total. Where that much lies already, the new glitter takes
+## the place of the old. A negative strength brushes glitter away. Returns the
 ## pixel rectangle that changed (empty if nothing did).
-func dab(center: Vector3, brush: float, color: Color, strength: float, limit: float, radius: float, height: float) -> Rect2i:
+func dab(center: Vector3, brush: float, color: Color, strength: float, limit: float, radius: float, height: float, kind: int = Kind.FINE) -> Rect2i:
 	var uv: Vector2 = uv_of(center, radius, height)
 	# How far the dab reaches in pixels, up/down and round.
 	var reach_v: float = brush / maxf(minf(height, radius), 0.01) * 0.5 * float(HEIGHT) + 2.0
@@ -73,6 +90,7 @@ func dab(center: Vector3, brush: float, color: Color, strength: float, limit: fl
 		cols = mini(int(ceil(brush / ring / TAU * float(WIDTH) * 1.6)) * 2 + 4, WIDTH)
 	var col_center: int = int(floor(uv.x * float(WIDTH)))
 	var linear: Color = color.srgb_to_linear()
+	var made_of := Color(1.0 if kind == Kind.CHUNKY else 0.0, 1.0 if kind == Kind.STARS else 0.0, 1.0 if kind == Kind.RAINBOW else 0.0, 1.0)
 	var changed := Rect2i()
 	var first: bool = true
 	for row in range(row0, row1 + 1):
@@ -90,15 +108,18 @@ func dab(center: Vector3, brush: float, color: Color, strength: float, limit: fl
 			var rgb: Vector3
 			if strength >= 0.0:
 				amount = minf(old.a + strength * weight * (1.0 - old.a / maxf(limit, 0.001)), maxf(limit, old.a))
-				# The new dust settles over the old: colours blend by how much is added.
-				var added: float = maxf(amount - old.a, 0.0)
-				rgb = Vector3(old.r, old.g, old.b) + Vector3(linear.r, linear.g, linear.b) * added
+				var share: float = clampf(maxf(amount - old.a, strength * weight * 0.6) / maxf(amount, 0.001), 0.0, 1.0)
+				if share <= 0.0:
+					continue
+				var was: Vector3 = Vector3(old.r, old.g, old.b) / maxf(old.a, 0.001)
+				rgb = was.lerp(Vector3(linear.r, linear.g, linear.b), share) * amount
+				kinds.set_pixel(col, row, kinds.get_pixel(col, row).lerp(made_of, share))
 			else:
 				amount = maxf(old.a + strength * weight, 0.0)
 				var keep: float = amount / maxf(old.a, 0.0001)
 				rgb = Vector3(old.r, old.g, old.b) * keep
-			if is_equal_approx(amount, old.a):
-				continue
+				if is_equal_approx(amount, old.a):
+					continue
 			image.set_pixel(col, row, Color(minf(rgb.x, amount), minf(rgb.y, amount), minf(rgb.z, amount), amount))
 			var cell := Rect2i(col, row, 1, 1)
 			changed = cell if first else changed.merge(cell)
@@ -106,21 +127,37 @@ func dab(center: Vector3, brush: float, color: Color, strength: float, limit: fl
 	return changed
 
 
-## A copy of part of the mask (for undo).
+## A copy of part of the mask (for undo): the glitter above, its kinds below.
 func region(rect: Rect2i) -> Image:
-	return image.get_region(rect)
+	var part := Image.create_empty(rect.size.x, rect.size.y * 2, false, Image.FORMAT_RGBA8)
+	part.blit_rect(image, rect, Vector2i.ZERO)
+	part.blit_rect(kinds, rect, Vector2i(0, rect.size.y))
+	return part
 
 
 func put_region(rect: Rect2i, part: Image) -> void:
 	image.blit_rect(part, Rect2i(Vector2i.ZERO, rect.size), rect.position)
+	kinds.blit_rect(part, Rect2i(Vector2i(0, rect.size.y), rect.size), rect.position)
 
 
-## Saved as a small PNG in base64 (dust is mostly empty, so it packs well).
+## Saved as small PNGs in base64 (glitter is mostly empty, so it packs well).
 func to_base64() -> String:
 	return Marshalls.raw_to_base64(image.save_png_to_buffer())
 
 
-static func from_base64(text: String) -> ShimmerMask:
+func kinds_to_base64() -> String:
+	return Marshalls.raw_to_base64(kinds.save_png_to_buffer())
+
+
+## Cakes saved before there were kinds have none: they get fine glitter.
+static func from_base64(text: String, kinds_text: String = "") -> ShimmerMask:
+	var loaded: Image = _unpack(text)
+	return ShimmerMask.new(loaded, _unpack(kinds_text)) if loaded != null else null
+
+
+static func _unpack(text: String) -> Image:
+	if text.is_empty():
+		return null
 	var data: PackedByteArray = Marshalls.base64_to_raw(text)
 	var loaded := Image.new()
 	if data.is_empty() or loaded.load_png_from_buffer(data) != OK:
@@ -128,4 +165,4 @@ static func from_base64(text: String) -> ShimmerMask:
 	loaded.convert(Image.FORMAT_RGBA8)
 	if loaded.get_width() != WIDTH or loaded.get_height() != HEIGHT:
 		loaded.resize(WIDTH, HEIGHT, Image.INTERPOLATE_BILINEAR)
-	return ShimmerMask.new(loaded)
+	return loaded

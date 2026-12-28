@@ -361,7 +361,8 @@ void fragment() {
 	float shine = mix(prev_shine, coat_shine, is_new) * coated_now * (1.0 - paint_color.a) + paint_surface.g;
 	apply_finish(shine, NORMAL, VIEW, albedo, rough, metal, spec);
 	vec3 normal = NORMAL;
-	apply_shimmer(obj_pos, mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX), albedo, rough, metal, spec, normal);
+	vec3 sparkle = vec3(0.0);
+	apply_shimmer(obj_pos, mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX), albedo, rough, metal, spec, normal, VIEW, sparkle);
 	NORMAL = normal;
 	// Shade in the corners between tiers and plate, and in the frosting's own
 	// folds. Pale frosting passes light on, so its shade stays warm and clear.
@@ -377,4 +378,5 @@ void fragment() {
 	EMISSION = albedo * highlight * 0.32;
 	// Butter is never grey: pale frosting keeps a little warmth in the shade.
 	EMISSION += albedo * min(albedo.r, min(albedo.g, albedo.b)) * vec3(0.075, 0.048, 0.018) * (1.0 - metal);
+	EMISSION += sparkle;
 }

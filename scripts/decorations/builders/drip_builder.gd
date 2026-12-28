@@ -93,12 +93,23 @@ func _build_pool(out: MeshArrays, tier: TierData, angles: Vector2, color: Color,
 			var a: float = lerpf(angles.x, angles.y, float(j) / float(segments))
 			var c: float = cos(a)
 			var s: float = sin(a)
-			out.add_vertex(Vector3(points[i].x * c, points[i].y, points[i].x * s), Vector3(normals[i].x * c, normals[i].y, normals[i].x * s).normalized(), color, Vector2(float(j) / float(segments), float(i)))
+			# The hem sags unevenly between the drips.
+			var y: float = points[i].y
+			if y < h:
+				y = h - (h - y) * _hem(a, r)
+			out.add_vertex(Vector3(points[i].x * c, y, points[i].x * s), Vector3(normals[i].x * c, normals[i].y, normals[i].x * s).normalized(), color, SweetSkin.chart(SweetSkin.Kind.GLAZE, Vector2(0.5, 0.5)))
 	for i in range(points.size() - 1):
 		for j in range(segments):
 			var a: int = i * stride + j
 			out.add_triangle(a, a + 1, a + stride)
 			out.add_triangle(a + 1, a + stride + 1, a + stride)
+
+
+## How far the pool's hem has run down here (1 = furthest). Whole waves
+## only, so it meets itself all the way round.
+static func _hem(angle: float, tier_radius: float) -> float:
+	var waves: float = roundf(tier_radius * 7.0)
+	return 0.72 + 0.17 * sin(angle * waves + 1.0) + 0.11 * sin(angle * roundf(waves * 1.7) + 2.6)
 
 
 ## How far the pool stands out from the side, `down` below the tier's top.
@@ -148,16 +159,19 @@ func _build_drip(out: MeshArrays, tier: TierData, angle: float, length: float, w
 			down = straight + sin(phi) * drop
 			reach = maxf(cos(phi) * drop, half * 0.03)
 			depth = cos(phi) * drop * 0.86
-		var skirt: float = _skirt(down)
 		for j in range(COLUMNS + 1):
 			var x: float = -cos(PI * float(j) / float(COLUMNS))
 			var bead: float = depth * sqrt(maxf(1.0 - x * x, 0.0)) if depth > 0.0 else depth
 			if j == 0 or j == COLUMNS:
 				bead = minf(bead, -0.004)
-			var stand: float = _melt(bead, skirt, SOFT) if down < 0.16 else bead
 			var a: float = angle + x * reach / tier.radius
+			var stand: float = bead
+			if down < 0.16:
+				var skirt: float = _skirt(down / _hem(a, tier.radius))
+				# Where the drip is not above the pool it dips just under it.
+				stand = _melt(bead, skirt, SOFT) - 0.004 * (1.0 - smoothstep(-SOFT, 0.0, bead - skirt))
 			var r: float = tier.radius + maxf(stand, -0.004)
-			out.add_vertex(Vector3(cos(a) * r, tier.height - down, sin(a) * r), Vector3(cos(a), 0.0, sin(a)), color, Vector2(float(j) / float(COLUMNS), float(i) / float(rows)))
+			out.add_vertex(Vector3(cos(a) * r, tier.height - down, sin(a) * r), Vector3(cos(a), 0.0, sin(a)), color, SweetSkin.chart(SweetSkin.Kind.GLAZE, Vector2(0.5, 0.5)))
 	var stride: int = COLUMNS + 1
 	for i in range(rows):
 		for j in range(COLUMNS):

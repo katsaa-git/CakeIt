@@ -1,13 +1,14 @@
 class_name TierMaterials
 extends RefCounted
 ## The materials one tier's piping and decorations are drawn with, so each
-## tier can show its own lustre dust. They are copies of the shared
+## tier can show its own edible glitter. They are copies of the shared
 ## materials (same shader, so no extra cost per draw) that also carry this
 ## tier's dust mask and size. The stand's plate uses the shared materials
 ## (it has no dust).
 
 var buttercream: ShaderMaterial
 var mask_texture: ImageTexture
+var kinds_texture: ImageTexture
 var has_dust: bool = false
 
 var _board: bool = false
@@ -24,6 +25,7 @@ func _init(board: bool = false) -> void:
 		return
 	buttercream = Materials.buttercream().duplicate() as ShaderMaterial
 	mask_texture = ImageTexture.create_from_image(Image.create_empty(ShimmerMask.WIDTH, ShimmerMask.HEIGHT, false, Image.FORMAT_RGBA8))
+	kinds_texture = ImageTexture.create_from_image(ShimmerMask.blank_kinds())
 	_apply(buttercream)
 
 
@@ -61,6 +63,7 @@ func set_dust(mask: ShimmerMask, _rect: Rect2i = Rect2i()) -> void:
 	var any: bool = mask != null and not mask.is_empty()
 	if any:
 		mask_texture.update(mask.image)
+		kinds_texture.update(mask.kinds)
 	var on: float = 1.0 if any else 0.0
 	if on != _frame.w:
 		_frame.w = on
@@ -80,4 +83,5 @@ func _apply(material: ShaderMaterial) -> void:
 	if _board:
 		return
 	material.set_shader_parameter("shimmer_mask", mask_texture)
+	material.set_shader_parameter("shimmer_kinds", kinds_texture)
 	material.set_shader_parameter("shimmer_tier", _frame)

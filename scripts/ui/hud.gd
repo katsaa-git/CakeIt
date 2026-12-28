@@ -19,7 +19,7 @@ const TOOL_BUTTONS: Array = [
 	[&"spatula", "Spatula: dabs, blending, texture, smoothing", "F"],
 	[&"decorate", "Decorations", "V"],
 	[&"arrange", "Arrange decorations", "M"],
-	[&"dust", "Lustre dust", "L"],
+	[&"dust", "Glitter: edible sparkles", "L"],
 	[&"tiers", "Tiers", "T"],
 ]
 
@@ -402,7 +402,7 @@ func _build_help() -> void:
 		["E", "Look straight down on the cake, and back"],
 		["Turntable ring, stand rim, Space + drag", "Spin the cake (flick it to let it coast)"],
 		["A / D  ·  R", "Spin smoothly  ·  auto-spin"],
-		["B  C  F  V  M  L  T", "Piping, coat, spatula, decorations, arrange, lustre dust, tiers"],
+		["B  C  F  V  M  L  T", "Piping, coat, spatula, decorations, arrange, glitter, tiers"],
 		["1 2 3  ·  [ ]  ·  Ctrl + wheel", "Size presets  ·  fine-tune size"],
 		[",  .  ·  Shift + wheel", "Turn a decoration, before or after placing it"],
 		["Delete  ·  Ctrl+D", "Remove or copy the chosen decoration"],

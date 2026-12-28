@@ -1,34 +1,40 @@
 [gd_resource type="Resource" script_class="DecorationDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/decorations/decoration_definition.gd" id="1_def"]
+[ext_resource type="Shader" path="res://art/shaders/sweets.gdshader" id="9_shader"]
 [ext_resource type="Script" path="res://scripts/decorations/builders/curl_builder.gd" id="2_builder"]
 [ext_resource type="Script" path="res://scripts/decorations/decoration_builder.gd" id="3_base"]
 
 [sub_resource type="Resource" id="Builder"]
 script = ExtResource("2_builder")
-length = 0.17
-turns = 1.7
+length = 0.19
+turns = 2.6
+start_radius = 0.006
+growth = 0.0095
 shape_seed = 1
 
 [sub_resource type="Resource" id="Builder2"]
 script = ExtResource("2_builder")
 length = 0.13
-turns = 1.25
-growth = 0.02
-drift = 0.05
+turns = 1.35
+start_radius = 0.012
+growth = 0.021
+drift = 0.04
 shape_seed = 2
 
 [sub_resource type="Resource" id="Builder3"]
 script = ExtResource("2_builder")
-length = 0.1
-turns = 2.1
-drift = 0.42
+length = 0.085
+turns = 2.0
+drift = 0.5
+start_radius = 0.008
 growth = 0.009
 shape_seed = 3
 
 [resource]
 script = ExtResource("1_def")
 builder = SubResource("Builder")
+shader_override = ExtResource("9_shader")
 variants = Array[ExtResource("3_base")]([SubResource("Builder2"), SubResource("Builder3")])
 id = &"chocolate_curls"
 display_name = "Chocolate Curls"
