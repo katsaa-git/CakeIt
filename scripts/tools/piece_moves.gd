@@ -38,7 +38,7 @@ static func calm_normal(hit: CakePicker.Hit, model: CakeModel) -> Vector3:
 static func tier_normal(local: Vector3, tier: TierData) -> Vector3:
 	if tier == null or local.y > tier.height - 0.02:
 		return Vector3.UP
-	return Vector3(local.x, 0.0, local.z).normalized()
+	return TierOutline.of_tier(tier).outward(atan2(local.z, local.x))
 
 
 ## `basis` carried from a spot facing `from` to one facing `to`, without any

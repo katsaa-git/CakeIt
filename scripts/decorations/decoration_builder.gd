@@ -441,4 +441,8 @@ static func side_curve(decoration: DecorationData, tier: TierData) -> float:
 	if absf(basis.y.y) > 0.5 or absf(basis.z.y) < 0.6:
 		return 0.0
 	var scale: float = maxf(absf(decoration.transform.basis.get_scale().x), 0.001)
-	return tier.radius / scale
+	var outline := TierOutline.of_tier(tier)
+	if outline.is_round:
+		return tier.radius / scale
+	var bend: float = outline.bend(atan2(decoration.transform.origin.z, decoration.transform.origin.x), tier.radius, 0.5 * scale)
+	return 1.0 / (bend * scale) if bend > 0.05 else 0.0

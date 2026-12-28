@@ -292,29 +292,34 @@ class PipeShelf extends HBoxContainer:
 		_updating = false
 
 
-## Coat: full smooth coat or semi-naked, applied by clicking a tier.
+## Coat: what kind of coat, applied by clicking a tier.
 class CoatShelf extends HBoxContainer:
 	var context: EditorContext
 
 	func setup(new_context: EditorContext) -> void:
 		context = new_context
 		add_theme_constant_override("separation", 14)
-		var style := Shelves.section("Coat")
-		add_child(style)
+		var box := Shelves.section("Coat")
+		add_child(box)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
-		style.add_child(row)
+		box.add_child(row)
 		var group := ButtonGroup.new()
-		var smooth := Shelves.pill("Smooth buttercream", "A full, even coat of frosting", group)
-		var naked := Shelves.pill("Semi-naked", "A thin scraped coat with the sponge layers peeking through", group)
-		smooth.button_pressed = not context.coat_naked
-		naked.button_pressed = context.coat_naked
-		smooth.pressed.connect(func() -> void: context.set_coat_naked(false))
-		naked.pressed.connect(func() -> void: context.set_coat_naked(true))
-		row.add_child(smooth)
-		row.add_child(naked)
+		var buttons: Dictionary = {}
+		for style in CoatStyle.all():
+			var button := Shelves.pill(style.title, style.hint, group)
+			button.button_pressed = style.id == context.coat_style
+			button.pressed.connect(context.set_coat_style.bind(style.id))
+			row.add_child(button)
+			buttons[style.id] = button
 		add_child(Shelves.divider())
-		add_child(Shelves.hint("Pick a colour, then click a tier to coat it."))
+		var hint := Shelves.hint("")
+		add_child(hint)
+		var tell := func(id: StringName) -> void:
+			(buttons[id] as Button).set_pressed_no_signal(true)
+			hint.text = "%s.\nPick a colour, then click a tier." % CoatStyle.of(id).hint
+		context.coat_style_changed.connect(tell)
+		tell.call(context.coat_style)
 
 
 ## Spatula: what it does, how big and how strong, and the patterns.
@@ -522,12 +527,25 @@ class TierShelf extends HBoxContainer:
 	var tool: TierTool
 	var _width_buttons: Dictionary = {}
 	var _height_buttons: Dictionary = {}
+	var _shape_buttons: Dictionary = {}
+	var _stand_name: Button
 	var _remove: Button
 
 	func setup(new_context: EditorContext, tier_tool: TierTool) -> void:
 		context = new_context
 		tool = tier_tool
 		add_theme_constant_override("separation", 14)
+		var shape_box := Shelves.section("Shape")
+		var shape_row := HBoxContainer.new()
+		shape_row.add_theme_constant_override("separation", 4)
+		shape_box.add_child(shape_row)
+		var shape_group := ButtonGroup.new()
+		for shape_id in TierOutline.SHAPES:
+			var button := Shelves.pill(String(shape_id).capitalize(), "Make the selected tier %s; what is on it moves along" % shape_id, shape_group)
+			button.pressed.connect(tool.set_shape.bind(shape_id))
+			shape_row.add_child(button)
+			_shape_buttons[shape_id] = button
+		add_child(shape_box)
 		var width_box := Shelves.section("Width")
 		var height_box := Shelves.section("Height")
 		var width_row := HBoxContainer.new()
@@ -567,13 +585,39 @@ class TierShelf extends HBoxContainer:
 		_remove.pressed.connect(tool.remove_selected)
 		action_row.add_child(_remove)
 		add_child(actions)
+		add_child(Shelves.divider())
+		var stand_box := Shelves.section("Cake stand")
+		var stand_row := HBoxContainer.new()
+		stand_row.add_theme_constant_override("separation", 2)
+		stand_box.add_child(stand_row)
+		var back := Shelves.pill("‹", "The stand before")
+		back.pressed.connect(_step_stand.bind(-1))
+		_stand_name = Shelves.pill("", "")
+		_stand_name.custom_minimum_size.x = 156.0
+		_stand_name.pressed.connect(_step_stand.bind(1))
+		var next := Shelves.pill("›", "The next stand")
+		next.pressed.connect(_step_stand.bind(1))
+		for button: Button in [back, _stand_name, next]:
+			stand_row.add_child(button)
+		add_child(stand_box)
+		context.model.stand_changed.connect(_refresh)
 		context.tier_selection_changed.connect(func(_id: int) -> void: _refresh())
 		context.model.tiers_changed.connect(_refresh)
 		context.model.reset.connect(_refresh)
 		_refresh()
 
+	func _step_stand(by: int) -> void:
+		var stands: Array[StandDefinition] = Content.stands()
+		var at: int = stands.find(Content.stand(context.model.stand_id))
+		tool.set_stand(stands[posmod(at + by, stands.size())].id)
+
 	func _refresh() -> void:
 		var tier: TierData = context.model.tier_by_id(context.selected_tier_id)
+		var stand: StandDefinition = Content.stand(context.model.stand_id)
+		_stand_name.text = stand.display_name
+		_stand_name.tooltip_text = stand.description
+		for shape_id: StringName in _shape_buttons:
+			(_shape_buttons[shape_id] as Button).set_pressed_no_signal(tier != null and tier.shape_id == shape_id)
 		for value: float in _width_buttons:
 			(_width_buttons[value] as Button).button_pressed = tier != null and is_equal_approx(tier.radius, value)
 		for value: float in _height_buttons:

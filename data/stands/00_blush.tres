@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StandDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cake/stand_definition.gd" id="1_stand"]
+
+[resource]
+script = ExtResource("1_stand")
+id = &"blush"
+display_name = "Blush Scallop"
+description = "Cream ceramic with a blush glaze along its scalloped edge"
+sort_order = 0
+pedestal = PackedVector2Array(0,0, 1.06,0, 1.13,0.02, 1.14,0.05, 1.11,0.08, 1.02,0.1, 0.94,0.11, 0.9,0.135, 0.84,0.15, 0.66,0.18, 0.48,0.23, 0.36,0.3, 0.31,0.36, 0.33,0.385, 0.375,0.41, 0.385,0.435, 0.37,0.46, 0.32,0.485, 0.29,0.52, 0.3,0.6, 0.36,0.68, 0.5,0.75, 0.72,0.79, 0.8,0.8)
+foot_waves = 12
+foot_depth = 0.03
+rim_waves = 24
+rim_depth = 0.012
+trim_bands = PackedVector2Array(-0.01, 0.085, 0.4, 0.465)
+plate_color = Color(0.94, 0.91, 0.86, 1)
+foot_color = Color(0.94, 0.91, 0.86, 1)
+trim_color = Color(0.893, 0.655, 0.602, 1)

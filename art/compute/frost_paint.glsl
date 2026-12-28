@@ -21,6 +21,10 @@ layout(set = 0, binding = 5, rgba16f) uniform restrict image2D out_surface;
 layout(set = 0, binding = 6, rgba16f) uniform restrict image2D stroke_mask;
 layout(set = 0, binding = 7, std430) restrict buffer Packed { uint data[]; } packed_pixels;
 
+// The tier's outline, per angle: distance to the edge, its slope, the way
+// round, and the reach (0 for round; see TierOutline and outline.gdshaderinc).
+layout(set = 0, binding = 8) uniform sampler2D outline_map;
+
 layout(push_constant, std430) uniform Params {
 	vec4 a;      // where the knife came from; w brush radius
 	vec4 b;      // where it is now; w length of the stroke so far
@@ -53,11 +57,44 @@ float noise(vec3 x) {
 		mix(mix(hash(p + vec3(0, 0, 1)), hash(p + vec3(1, 0, 1)), f.x), mix(hash(p + vec3(0, 1, 1)), hash(p + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+vec4 outline_at(vec2 xz) {
+	return textureLod(outline_map, vec2(atan(xz.y, xz.x) / TAU + 0.5, 0.5), 0.0);
+}
+
+float to_round(vec4 e, float r) {
+	if (e.w < 0.5) {
+		return r;
+	}
+	float slant = length(e.xy) / e.x;
+	float inside = e.x - r / pc.tier.x;
+	float x = inside / slant;
+	if (inside > 0.0) {
+		x = 2.0 * inside / (slant + sqrt(max(slant * slant + 4.0 * (e.x - slant) * inside, 0.0)));
+	}
+	return pc.tier.x * (1.0 - min(x, 1.0));
+}
+
+float to_real(vec4 e, float r) {
+	if (e.w < 0.5) {
+		return r;
+	}
+	float slant = length(e.xy) / e.x;
+	float x = 1.0 - r / pc.tier.x;
+	return pc.tier.x * max(e.x - slant * x - (x > 0.0 ? (e.x - slant) * x * x : 0.0), 0.0);
+}
+
+// Half the width the picture of the top covers.
+float extent() {
+	return pc.tier.x * max(textureLod(outline_map, vec2(0.5), 0.0).w, 1.0);
+}
+
 // The nearest point of the tier's surface.
 vec3 snap(vec3 p) {
 	float R = pc.tier.x, H = pc.tier.y, e = pc.tier.z;
 	float r = length(p.xz);
 	vec2 d = r > 1e-5 ? p.xz / r : vec2(1.0, 0.0);
+	vec4 e4 = outline_at(d);
+	r = to_round(e4, r);
 	vec2 q = vec2(r, p.y);
 	vec2 core = min(q, vec2(R - e, H - e));
 	vec2 away = q - core;
@@ -71,13 +108,17 @@ vec3 snap(vec3 p) {
 	} else {
 		s = R - r < H - p.y ? vec2(R, p.y) : vec2(r, H);
 	}
-	return vec3(d.x * s.x, max(s.y, 0.0), d.y * s.x);
+	float real = to_real(e4, s.x);
+	return vec3(d.x * real, max(s.y, 0.0), d.y * real);
 }
 
 vec3 normal_at(vec3 p) {
 	float R = pc.tier.x, H = pc.tier.y, e = pc.tier.z;
 	float r = length(p.xz);
 	vec2 d = r > 1e-5 ? p.xz / r : vec2(1.0, 0.0);
+	vec4 e4 = outline_at(d);
+	r = to_round(e4, r);
+	d = normalize(e4.x * d + e4.y * vec2(d.y, -d.x));
 	vec2 n = max(vec2(r - (R - e), p.y - (H - e)), vec2(0.0));
 	n = dot(n, n) > 1e-10 ? normalize(n) : vec2(0.0, 1.0);
 	return vec3(d.x * n.x, n.y, d.y * n.x);
@@ -88,10 +129,12 @@ vec3 surface_point(ivec2 px, ivec2 size, bool top) {
 	float R = pc.tier.x, H = pc.tier.y, e = pc.tier.z;
 	vec2 uv = (vec2(px) + 0.5) / vec2(size);
 	if (top) {
-		vec2 xz = (uv * 2.0 - 1.0) * R;
-		float r = length(xz);
+		vec2 xz = (uv * 2.0 - 1.0) * extent();
+		float real = length(xz);
+		vec4 e4 = outline_at(xz);
+		float r = to_round(e4, real);
 		if (r > R) {
-			xz *= R / r;
+			xz *= to_real(e4, R) / real;
 			r = R;
 		}
 		float over = max(r - (R - e), 0.0);
@@ -101,17 +144,19 @@ vec3 surface_point(ivec2 px, ivec2 size, bool top) {
 	float y = uv.y * H;
 	float over = max(y - (H - e), 0.0);
 	float r = R - e + sqrt(max(e * e - over * over, 0.0));
-	return vec3(cos(angle) * r, y, sin(angle) * r);
+	vec2 way = vec2(cos(angle), sin(angle));
+	way *= to_real(outline_at(way), r);
+	return vec3(way.x, y, way.y);
 }
 
 bool on_top(vec3 p) {
-	return p.y - (pc.tier.y - pc.tier.z) > length(p.xz) - (pc.tier.x - pc.tier.z);
+	return p.y - (pc.tier.y - pc.tier.z) > to_round(outline_at(p.xz), length(p.xz)) - (pc.tier.x - pc.tier.z);
 }
 
 void sample_base(vec3 where, out vec4 color, out vec4 surface) {
 	vec3 p = snap(where);
 	if (on_top(p)) {
-		vec2 uv = p.xz / pc.tier.x * 0.5 + 0.5;
+		vec2 uv = p.xz / extent() * 0.5 + 0.5;
 		color = textureLod(base_color_top, uv, 0.0);
 		surface = textureLod(base_surface_top, uv, 0.0);
 	} else {
@@ -134,7 +179,7 @@ float texture_height(vec3 p, vec4 mask, bool top) {
 	float spacing = pc.misc.w;
 	float turns = pc.extra.w;
 	float R = pc.tier.x, H = pc.tier.y;
-	float r = length(p.xz);
+	float r = to_round(outline_at(p.xz), length(p.xz));
 	float angle = atan(p.z, p.x);
 	// A hand is never perfectly steady.
 	float wobble = (noise(p * vec3(2.2, 5.0, 2.2) + pc.misc.y) - 0.5) * 0.22;

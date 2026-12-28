@@ -151,8 +151,24 @@ func builder_for(variant: int) -> DecorationBuilder:
 ## The shared mesh for one piece at size 1 (built once per shape).
 func mesh(variant: int = 0) -> ArrayMesh:
 	if not _meshes.has(variant):
-		_meshes[variant] = arrays(variant).to_mesh()
+		_meshes[variant] = _with_lods(arrays(variant))
 	return _meshes[variant]
+
+
+## Pieces with more triangles than this get lighter versions as well.
+const LOD_FROM: int = 600
+
+
+## The mesh with lighter versions inside, which the engine picks by itself when
+## a piece is so small on screen that nobody could see the difference (and for
+## its shadow). A cluster of a few hundred roses needs them.
+static func _with_lods(from: MeshArrays) -> ArrayMesh:
+	if from.indices.size() < LOD_FROM * 3 or DisplayServer.get_name() == "headless":
+		return from.to_mesh()
+	var maker := ImporterMesh.new()
+	maker.add_surface(Mesh.PRIMITIVE_TRIANGLES, from.to_surface_arrays())
+	maker.generate_lods(60.0, 25.0, [])
+	return maker.get_mesh()
 
 
 ## The raw geometry for one piece at size 1, for baking previews.

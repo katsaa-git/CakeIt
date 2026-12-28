@@ -15,6 +15,7 @@ static var _material: ShaderMaterial
 static var _quad: QuadMesh
 
 var _size: Vector2 = Vector2.ZERO
+var _outline: TierOutline
 var _pixels: Array[Vector2i] = []
 
 
@@ -38,13 +39,14 @@ func _init() -> void:
 ## Puts the glints where the glitter is now. `rect` is the part of the mask
 ## that changed (empty = all): while brushing only the spots under the brush
 ## are looked at, so it stays cheap.
-func refresh(mask: ShimmerMask, radius: float, height: float, rect: Rect2i = Rect2i()) -> void:
+func refresh(mask: ShimmerMask, radius: float, height: float, rect: Rect2i = Rect2i(), outline: TierOutline = TierOutline.of(&"round")) -> void:
 	if mask == null or mask.is_empty():
 		visible = false
 		_size = Vector2.ZERO
 		return
 	var all: bool = not rect.has_area()
-	if _size != Vector2(radius, height):
+	if _size != Vector2(radius, height) or _outline != outline:
+		_outline = outline
 		_size = Vector2(radius, height)
 		_place(radius, height)
 		all = true
@@ -78,8 +80,9 @@ func _place(radius: float, height: float) -> void:
 		else:
 			v = 1.0 - 0.5 * sqrt((along - side) / (1.0 - side))
 		_pixels[i] = Vector2i(mini(int(across * float(ShimmerMask.WIDTH)), ShimmerMask.WIDTH - 1), mini(int(v * float(ShimmerMask.HEIGHT)), ShimmerMask.HEIGHT - 1))
-		var at: Vector3 = ShimmerMask.surface_point(Vector2(across, v), radius, height)
-		var up: Vector3 = Vector3(at.x, 0.0, at.z).normalized() if v < 0.5 else Vector3.UP
+		var at: Vector3 = ShimmerMask.surface_point(Vector2(across, v), radius, height, _outline)
+		var up: Vector3 = _outline.outward((across - 0.5) * TAU) if v < 0.5 else Vector3.UP
 		multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, at + up * 0.012))
 		multimesh.set_instance_custom_data(i, Color(fposmod(float(i) * 0.8191725, 1.0), fposmod(float(i) * 0.6710436, 1.0), up.x * 0.5 + 0.5, up.z * 0.5 + 0.5))
+	radius *= _outline.reach
 	custom_aabb = AABB(Vector3(-radius, 0.0, -radius), Vector3(radius * 2.0, height, radius * 2.0)).grow(0.1)

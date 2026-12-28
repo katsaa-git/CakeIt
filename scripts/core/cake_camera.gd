@@ -25,7 +25,7 @@ func take_card() -> Image:
 	var height: float = maxf(context.model.total_height(), _highest(context.view) - context.turntable.spin_root.global_position.y)
 	var widest: float = 0.0
 	for tier in context.model.tiers:
-		widest = maxf(widest, tier.radius)
+		widest = maxf(widest, tier.radius * TierOutline.of_tier(tier).reach)
 	var middle: Vector3 = context.turntable.spin_root.global_position + Vector3(0.0, height * 0.47, 0.0)
 	# Far enough for the tallest or the widest, with toppers in mind.
 	var reach: float = maxf(height * 0.5 + 0.3, widest * 0.95)

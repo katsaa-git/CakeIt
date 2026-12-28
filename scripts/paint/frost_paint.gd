@@ -98,11 +98,11 @@ func is_empty() -> bool:
 
 
 ## How far the frosting stands out at a point of the tier (tier space).
-func height_at(p: Vector3, tier_radius: float, tier_height: float, edge: float) -> float:
-	var r: float = Vector2(p.x, p.z).length()
+func height_at(p: Vector3, tier_radius: float, tier_height: float, edge: float, outline: TierOutline = TierOutline.of(&"round")) -> float:
+	var r: float = outline.round_radius(p, tier_radius)
 	var part: int = Part.TOP if p.y - tier_height + edge > r - tier_radius + edge else Part.SIDE
 	var size: Vector2i = SIZES[part]
-	var uv: Vector2 = Vector2(p.x, p.z) / tier_radius * 0.5 + Vector2(0.5, 0.5) if part == Part.TOP else Vector2(atan2(p.z, p.x) / TAU + 0.5, p.y / tier_height)
+	var uv: Vector2 = Vector2(p.x, p.z) / (tier_radius * outline.reach) * 0.5 + Vector2(0.5, 0.5) if part == Part.TOP else Vector2(atan2(p.z, p.x) / TAU + 0.5, p.y / tier_height)
 	var at := Vector2i(uv * Vector2(size))
 	var sum: float = 0.0
 	# A few pixels round it, so one drag line does not make a piece jump.

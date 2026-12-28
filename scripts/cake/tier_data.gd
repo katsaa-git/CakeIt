@@ -7,13 +7,15 @@ extends RefCounted
 ## Scale: 1 unit = 10 cm.
 
 var id: int = 0
-## Which TierShape builds this tier. Only "round" exists for now.
+## Which TierShape builds this tier. "round", "square" or "heart" (see TierOutline).
 var shape_id: StringName = &"round"
 var radius: float = 1.4
 var height: float = 1.1
 var coat_color: Color = Color(1.0, 0.96, 0.89)
 ## False shows the "semi-naked" sponge look; true is a full smooth coat.
 var coated: bool = true
+## What covers the tier: see CoatStyle. (Not looked at while `coated` is false.)
+var coat_style: StringName = CoatStyle.DEFAULT
 ## 0 = rustic spatula marks, 1 = glass smooth.
 var smoothness: float = 0.45
 ## Finish of the coat: 0 = buttercream, 1 = metallic paint (see Finish).
@@ -32,6 +34,7 @@ func duplicate_data() -> TierData:
 	copy.height = height
 	copy.coat_color = coat_color
 	copy.coated = coated
+	copy.coat_style = coat_style
 	copy.smoothness = smoothness
 	copy.coat_shine = coat_shine
 	copy.shimmer = shimmer.duplicate_mask() if shimmer != null else null
@@ -64,6 +67,8 @@ func to_dict() -> Dictionary:
 		"coated": coated,
 		"smoothness": snappedf(smoothness, 0.001),
 	}
+	if coat_style != CoatStyle.DEFAULT:
+		data["coat"] = String(coat_style)
 	if coat_shine > 0.0:
 		data["coat_shine"] = snappedf(coat_shine, 0.01)
 	if has_shimmer():
@@ -78,10 +83,13 @@ static func from_dict(data: Dictionary) -> TierData:
 	var tier := TierData.new()
 	tier.id = int(data.get("id", 0))
 	tier.shape_id = StringName(data.get("shape", "round"))
+	if not tier.shape_id in TierOutline.SHAPES:
+		tier.shape_id = &"round"
 	tier.radius = float(data.get("radius", 1.4))
 	tier.height = float(data.get("height", 1.1))
 	tier.coat_color = Color.from_string(String(data.get("coat_color", "fff5e3")), Color(1.0, 0.96, 0.89))
 	tier.coated = bool(data.get("coated", true))
+	tier.coat_style = CoatStyle.of(StringName(data.get("coat", CoatStyle.DEFAULT))).id
 	tier.smoothness = float(data.get("smoothness", 0.45))
 	tier.coat_shine = clampf(float(data.get("coat_shine", 0.0)), 0.0, 1.0)
 	if data.has("shimmer"):

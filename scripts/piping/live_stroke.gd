@@ -25,12 +25,14 @@ func setup(new_builder: StrokeBuilder, new_material: Material) -> void:
 	add_child(_tail)
 
 
-## Shows the stroke `count` times round the cake in all.
-func repeat(count: int) -> void:
+## Shows the stroke `count` times round the cake in all. On a square or heart
+## the copies are only shown stiff, set down where the first one began (`at`).
+func repeat(count: int, tier: TierData = null, at: Vector3 = Vector3.ZERO) -> void:
 	for i in range(1, count):
 		var copy := Node3D.new()
 		copy.name = "Copy%d" % i
-		copy.basis = Basis(Vector3.UP, TAU * float(i) / float(count))
+		var here := Transform3D(Basis.IDENTITY, at)
+		copy.transform = TierOutline.of_tier(tier).carried(here, TAU * float(i) / float(count), tier.radius if tier != null else 1.0) * here.affine_inverse()
 		var tail := MeshInstance3D.new()
 		tail.mesh = _tail_mesh
 		copy.add_child(tail)

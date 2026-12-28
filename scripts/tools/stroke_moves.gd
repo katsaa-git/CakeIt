@@ -20,12 +20,15 @@ class Chart:
 	var wall: float = 0.0
 	var arc: float = 0.0
 	var side: bool = false
-	var angle: float = 0.0
+	## The turn (see TierOutline) the side is unrolled from.
+	var turn: float = 0.0
+	var outline: TierOutline = TierOutline.of(&"round")
 
 	## `tier` null: the stand's plate.
-	func _init(tier: TierData, on_side: bool, at_angle: float = 0.0) -> void:
+	func _init(tier: TierData, on_side: bool, at_turn: float = 0.0) -> void:
 		if tier == null:
 			return
+		outline = TierOutline.of_tier(tier)
 		radius = tier.radius
 		height = tier.height
 		edge = maxf(TierShape.get_shape(tier.shape_id).edge_radius(tier), 0.001)
@@ -33,44 +36,46 @@ class Chart:
 		wall = height - edge
 		arc = edge * PI * 0.5
 		side = on_side
-		angle = at_angle
+		turn = at_turn
 
 	func length() -> float:
 		return flat + arc + wall
 
+	## Where the edge begins to round over, really, at an angle.
+	func _flat_at(angle: float) -> float:
+		return flat if outline.is_round else outline.real_radius(flat, angle, radius)
+
 	## Point near the surface -> chart x, y and height above the surface.
 	func to(p: Vector3) -> Vector3:
-		var r: float = Vector2(p.x, p.z).length()
-		var s: float
+		var r: float = outline.round_radius(p, radius)
+		var angle: float = atan2(p.z, p.x)
+		var over: float = -1.0
 		var above: float
 		if r > flat and p.y > wall:
 			var out := Vector2(r - flat, p.y - wall)
-			s = flat + atan2(out.x, out.y) * edge
+			over = atan2(out.x, out.y) * edge
 			above = out.length() - edge
 		elif p.y >= wall or height - p.y < radius - r:
-			s = r
 			above = p.y - height
 		else:
-			s = flat + arc + wall - p.y
+			over = arc + wall - p.y
 			above = r - radius
-		var around: float = atan2(p.z, p.x)
 		if side:
-			return Vector3(-wrapf(around - angle, -PI, PI) * radius, length() - s, above)
-		return Vector3(cos(around) * s, -sin(around) * s, above)
+			# Measured from the edge.
+			var s: float = r if over < 0.0 else flat + over
+			return Vector3(-wrapf(outline.turn_of(angle) - turn, -PI, PI) * radius * outline.girth, length() - s, above)
+		var far: float = Vector2(p.x, p.z).length() if over < 0.0 else _flat_at(angle) + over
+		return Vector3(cos(angle) * far, -sin(angle) * far, above)
 
 	## And back.
 	func from(at: Vector3) -> Vector3:
 		var way: Vector2 = _polar(at)
-		var n: Vector3 = _normal(way)
-		var p: Vector3
-		var out := Vector3(cos(way.y), 0.0, sin(way.y))
 		if way.x <= flat:
-			p = out * way.x + Vector3(0.0, height, 0.0)
-		elif way.x <= flat + arc:
-			p = out * flat + Vector3(0.0, wall, 0.0) + n * edge
-		else:
-			p = out * radius + Vector3(0.0, maxf(length() - way.x, 0.0), 0.0)
-		return p + n * at.z
+			return outline.point(way.x, way.y, height + at.z, radius)
+		if way.x <= flat + arc:
+			var lean: float = (way.x - flat) / edge
+			return outline.point(flat + sin(lean) * (edge + at.z), way.y, wall + cos(lean) * (edge + at.z), radius)
+		return outline.point(radius + at.z, way.y, maxf(length() - way.x, 0.0), radius)
 
 	## The chart's x, y and "out" directions at a chart point, on the tier.
 	func frame(at: Vector3) -> Basis:
@@ -78,20 +83,29 @@ class Chart:
 		var n: Vector3 = _normal(way)
 		var x: Vector3
 		if side:
-			x = Vector3(sin(way.y), 0.0, -cos(way.y))
+			var out: Vector3 = outline.outward(way.y)
+			x = Vector3(out.z, 0.0, -out.x)
 		else:
 			x = PieceMoves.carried(Basis.IDENTITY, Vector3.UP, n) * Vector3.RIGHT
 		return Basis(x, n.cross(x), n)
 
-	## (distance from the middle of the top along the surface, angle round)
+	## (distance from the middle of the top along the surface, in round space;
+	## angle round)
 	func _polar(at: Vector3) -> Vector2:
 		if side:
-			return Vector2(maxf(length() - at.y, 0.0), angle - at.x / radius)
-		return Vector2(Vector2(at.x, at.y).length(), atan2(-at.y, at.x))
+			return Vector2(maxf(length() - at.y, 0.0), outline.angle_of(turn - at.x / (radius * outline.girth)))
+		var angle: float = atan2(-at.y, at.x)
+		var far: float = Vector2(at.x, at.y).length()
+		if outline.is_round:
+			return Vector2(far, angle)
+		var edge_at: float = _flat_at(angle)
+		if far > edge_at:
+			return Vector2(flat + far - edge_at, angle)
+		return Vector2(outline.round_radius(Vector3(cos(angle) * far, 0.0, sin(angle) * far), radius), angle)
 
 	func _normal(way: Vector2) -> Vector3:
 		var lean: float = clampf((way.x - flat) / maxf(edge, 0.001), 0.0, PI * 0.5) if way.x > flat else 0.0
-		return Vector3(cos(way.y) * sin(lean), cos(lean), sin(way.y) * sin(lean))
+		return outline.direction(sin(lean), cos(lean), way.y)
 
 
 ## One change, from how things were to how they will be.
@@ -186,6 +200,7 @@ static func slid(stroke: StrokeData, tier: TierData, around: float, across: floa
 	if like == null:
 		like = stroke
 	var copy: StrokeData = stroke.duplicate_data()
+	var outline := TierOutline.of_tier(tier)
 	var on_top: bool = is_on_top(like)
 	var chart := Chart.new(tier, not on_top)
 	var wide: bool = is_wide(like)
@@ -195,7 +210,11 @@ static func slid(stroke: StrokeData, tier: TierData, around: float, across: floa
 		var c: Vector3 = chart.to(p)
 		middle += Vector2(c.x, c.y) / float(like.points.size())
 		reach += Vector2(c.x, c.y).length() / float(like.points.size())
-	var spin := Basis(Vector3.UP, around)
+	var stiff := Transform3D(Basis(Vector3.UP, around), Vector3.ZERO)
+	if not outline.is_round and on_top and not wide:
+		# As one piece, turning with the edge it lies along.
+		var at: Vector3 = middle_of(like)
+		stiff = outline.carried(Transform3D(Basis.IDENTITY, at), around, tier.radius) * Transform3D(Basis.IDENTITY, -at)
 	for i in range(stroke.points.size()):
 		var c: Vector3 = chart.to(stroke.points[i])
 		var moved: Vector3 = c
@@ -207,9 +226,32 @@ static func slid(stroke: StrokeData, tier: TierData, around: float, across: floa
 		elif middle.length() > 0.02:
 			var out: Vector2 = middle.normalized() * across
 			moved = Vector3(c.x + out.x, c.y + out.y, c.z)
-		copy.points[i] = spin * chart.from(moved)
-		copy.normals[i] = (spin * chart.frame(moved) * chart.frame(c).inverse() * stroke.normals[i]).normalized()
-	copy.forward = spin * stroke.forward
+		if outline.is_round or (on_top and not wide):
+			copy.points[i] = stiff * chart.from(moved)
+			copy.normals[i] = (stiff.basis * chart.frame(moved) * chart.frame(c).inverse() * stroke.normals[i]).normalized()
+			continue
+		if not on_top:
+			moved.x += around * tier.radius * outline.girth
+			copy.points[i] = chart.from(moved)
+			copy.normals[i] = (chart.frame(moved) * chart.frame(c).inverse() * stroke.normals[i]).normalized()
+		else:
+			# A ring on top keeps its distance to the edge.
+			var p: Vector3 = stroke.points[i]
+			var r: float = clampf(outline.round_radius(p, tier.radius) + across, 0.05, tier.radius)
+			var angle: float = outline.angle_of(outline.turn_at(p) - around)
+			copy.points[i] = outline.point(r, angle, p.y, tier.radius)
+	copy.forward = stiff.basis * stroke.forward
+	return copy
+
+
+## The stroke again, `around` radians further round the cake (its id still to
+## be set). It follows the outline: what lay on the side lies on the side.
+static func repeated(stroke: StrokeData, tier: TierData, around: float) -> StrokeData:
+	var outline := TierOutline.of_tier(tier)
+	if outline.is_round or stroke.points.is_empty():
+		return stroke.turned(around)
+	var copy: StrokeData = slid(stroke, tier, around, 0.0)
+	copy.forward = outline.carried(Transform3D(Basis.IDENTITY, stroke.points[0]), around, tier.radius).basis * stroke.forward
 	return copy
 
 

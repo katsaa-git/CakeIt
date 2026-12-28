@@ -391,6 +391,9 @@ func _over_rim(mouse: Vector2) -> bool:
 		return false
 	var local: Vector3 = (point as Vector3) - context.turntable.spin_root.global_position
 	var bottom_radius: float = context.model.tiers[0].radius if not context.model.tiers.is_empty() else 0.0
+	if not context.model.tiers.is_empty():
+		var turned: Vector3 = context.turntable.spin_root.global_basis.inverse() * local
+		bottom_radius *= TierOutline.of_tier(context.model.tiers[0]).spread(atan2(turned.z, turned.x))
 	return context.turntable.is_rim_point(local, bottom_radius)
 
 

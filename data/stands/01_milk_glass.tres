@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="StandDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cake/stand_definition.gd" id="1_stand"]
+
+[resource]
+script = ExtResource("1_stand")
+id = &"milk_glass"
+display_name = "Mint Milk Glass"
+description = "Old-fashioned mint glass with a petal edge and a string of pearls"
+sort_order = 1
+pedestal = PackedVector2Array(0,0, 1.16,0, 1.24,0.02, 1.25,0.06, 1.2,0.1, 1.05,0.15, 0.82,0.23, 0.6,0.33, 0.44,0.43, 0.37,0.5, 0.36,0.54, 0.42,0.58, 0.42,0.61, 0.37,0.64, 0.42,0.7, 0.6,0.76, 0.8,0.79, 0.88,0.8)
+foot_waves = 14
+foot_depth = 0.05
+rim_waves = 28
+rim_depth = 0.032
+trim_rim = false
+foot_beads = 0.595
+trim_bands = PackedVector2Array()
+plate_color = Color(0.7, 0.88, 0.81, 1)
+foot_color = Color(0.7, 0.88, 0.81, 1)
+trim_color = Color(0.93, 0.98, 0.95, 1)
+beads = 0

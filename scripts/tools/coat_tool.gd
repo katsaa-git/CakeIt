@@ -2,7 +2,7 @@ class_name CoatTool
 extends DecoratingTool
 ## Click a tier to cover its top and sides with a fresh coat of frosting in
 ## the chosen colour. The new coat spreads from the top centre down the sides.
-## With "naked" selected it scrapes back to the semi-naked sponge look.
+## The styles (fondant, glaze, semi-naked ...) are listed in CoatStyle.
 
 signal coat_applied(world_position: Vector3, color: Color)
 
@@ -23,12 +23,13 @@ func press(hit: CakePicker.Hit, _screen_position: Vector2) -> bool:
 	var tier: TierData = context.model.tier_by_id(hit.tier_id)
 	if tier == null:
 		return false
-	var coated: bool = not context.coat_naked
-	if tier.coated == coated and tier.coat_color.is_equal_approx(context.color) and is_equal_approx(tier.coat_shine, context.shine) and not tier.has_paint():
+	var style: CoatStyle = CoatStyle.of(context.coat_style)
+	var coated: bool = style.id != CoatStyle.NAKED
+	if CoatStyle.of_tier(tier) == style and tier.coat_color.is_equal_approx(context.color) and is_equal_approx(tier.coat_shine, context.shine) and not tier.has_paint():
 		context.toast("That tier already has this coat")
 		return true
-	# A fresh coat starts with soft spatula marks; the spatula smooths it.
-	context.commands.run(TierCommands.CoatTier.new(context.model, tier.id, context.color, coated, 0.45, true, context.shine))
+	# Fresh buttercream starts with soft spatula marks; the spatula smooths it.
+	context.commands.run(TierCommands.CoatTier.new(context.model, tier.id, context.color, coated, style.smoothness, true, context.shine, style.id if coated else CoatStyle.DEFAULT))
 	coat_applied.emit(hit.world_position, context.color)
 	return true
 

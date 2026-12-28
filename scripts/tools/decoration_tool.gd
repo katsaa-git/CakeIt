@@ -444,7 +444,7 @@ func _begin_rim(def: DecorationDefinition, hit: CakePicker.Hit) -> void:
 	var tier: TierData = context.model.tier_by_id(hit.tier_id)
 	_rim_band = band
 	_rim_tier = hit.tier_id
-	_rim_last = atan2(hit.local_position.z, hit.local_position.x)
+	_rim_last = TierOutline.of_tier(tier).turn_at(hit.local_position)
 	_rim_min = _rim_last
 	_rim_max = _rim_last
 	_rim_y = tier.height
@@ -486,7 +486,7 @@ func _update_rim(hit: CakePicker.Hit, screen_position: Vector2) -> void:
 			local = (point as Vector3) - Vector3(0.0, base, 0.0)
 	if local == null:
 		return
-	var angle: float = atan2((local as Vector3).z, (local as Vector3).x)
+	var angle: float = TierOutline.of_tier(tier).turn_at(local as Vector3)
 	_rim_last += wrapf(angle - _rim_last, -PI, PI)
 	var grew: bool = _rim_last < _rim_min - 0.02 or _rim_last > _rim_max + 0.02
 	_rim_min = minf(_rim_min, _rim_last)

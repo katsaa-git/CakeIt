@@ -8,6 +8,8 @@
 // the dust at its own position, so one brush stroke dusts everything under
 // it. The GDScript twin of `shimmer_uv` is ShimmerMask.uv_of.
 
+#include "res://art/shaders/outline.gdshaderinc"
+
 // World to cake frame (the turntable's spin undone), set once per frame.
 global uniform mat4 cake_from_world;
 // Premultiplied dust colour (linear rgb * amount) and amount.
@@ -31,7 +33,7 @@ vec3 shimmer_local(vec3 world_position) {
 }
 
 vec2 shimmer_uv(vec3 p) {
-	float r = length(p.xz);
+	float r = round_radius(p.xz, shimmer_tier.x);
 	float u = atan(p.z, p.x) / 6.2831853 + 0.5;
 	float side_gap = shimmer_tier.x - r;
 	float top_gap = shimmer_tier.y - p.y;
@@ -124,13 +126,18 @@ void apply_shimmer(vec3 local, mat3 view_from_cake, inout vec3 albedo, inout flo
 	vec3 dx = dFdx(local);
 	vec3 dy = dFdy(local);
 	vec3 face = cross(dx, dy);
-	float ring = length(local.xz);
-	vec3 round_way = vec3(-local.z, 0.0, local.x) / max(ring, 0.001);
-	vec3 out_way = vec3(local.x, 0.0, local.z) / max(ring, 0.001);
+	float ring = round_radius(local.xz, shimmer_tier.x);
+	vec2 outward = outline_outward(local.xz);
+	vec3 round_way = vec3(-outward.y, 0.0, outward.x);
+	vec3 out_way = vec3(outward.x, 0.0, outward.y);
 	float side_gap = shimmer_tier.x - ring;
 	float top_gap = shimmer_tier.y - local.y;
 	bool on_top = top_gap < side_gap;
 	vec3 q = on_top ? vec3(local.x, local.z, top_gap) : vec3(atan(local.z, local.x) * shimmer_tier.x, local.y, side_gap);
+	if (outline_reach > 0.5 && !on_top) {
+		// Measured along the edge, so flakes keep their shape.
+		q.x = textureLod(outline_map, vec2(atan(local.z, local.x) / 6.2831853 + 0.5, 0.5), 0.0).b * shimmer_tier.x;
+	}
 	vec3 tilt = on_top ? abs(face.xzy) : abs(vec3(dot(face, round_way), face.y, dot(face, out_way)));
 	if (tilt.x > tilt.y && tilt.x > tilt.z) {
 		q = q.yzx;

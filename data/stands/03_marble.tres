@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StandDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cake/stand_definition.gd" id="1_stand"]
+
+[resource]
+script = ExtResource("1_stand")
+id = &"marble"
+display_name = "Marble & Brass"
+description = "A slab of white marble on a slim brass foot"
+sort_order = 3
+pedestal = PackedVector2Array(0,0, 0.96,0, 1.0,0.012, 1.0,0.045, 0.97,0.055, 0.6,0.07, 0.3,0.095, 0.16,0.14, 0.115,0.2, 0.11,0.4, 0.115,0.6, 0.15,0.68, 0.28,0.74, 0.55,0.775, 0.7,0.785, 0.72,0.8)
+lip = false
+trim_rim = false
+plate_surface = 1
+foot_metal = 1.0
+trim_bands = PackedVector2Array()
+plate_color = Color(0.95, 0.945, 0.935, 1)
+foot_color = Color(0.88, 0.67, 0.39, 1)
+trim_color = Color(0.88, 0.67, 0.39, 1)

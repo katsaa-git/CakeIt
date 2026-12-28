@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StandDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cake/stand_definition.gd" id="1_stand"]
+
+[resource]
+script = ExtResource("1_stand")
+id = &"walnut"
+display_name = "Walnut Board"
+description = "Oiled wood on a turned foot, for rustic bakes"
+sort_order = 4
+pedestal = PackedVector2Array(0,0, 1.0,0, 1.05,0.015, 1.06,0.05, 1.06,0.1, 1.03,0.12, 0.9,0.125, 0.86,0.15, 0.62,0.2, 0.42,0.24, 0.34,0.27, 0.42,0.33, 0.47,0.4, 0.45,0.48, 0.36,0.55, 0.3,0.6, 0.36,0.64, 0.38,0.66, 0.36,0.68, 0.5,0.73, 0.78,0.77, 0.84,0.8)
+lip = false
+trim_rim = false
+plate_surface = 2
+foot_surface = 2
+trim_bands = PackedVector2Array()
+plate_color = Color(0.56, 0.39, 0.28, 1)
+foot_color = Color(0.52, 0.35, 0.25, 1)
+trim_color = Color(0.5, 0.33, 0.2, 1)

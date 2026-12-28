@@ -51,8 +51,8 @@ func is_empty() -> bool:
 
 ## Where a tier-local point lands on the mask (the twin of `shimmer_uv` in
 ## the shader).
-static func uv_of(p: Vector3, radius: float, height: float) -> Vector2:
-	var r: float = Vector2(p.x, p.z).length()
+static func uv_of(p: Vector3, radius: float, height: float, outline: TierOutline = TierOutline.of(&"round")) -> Vector2:
+	var r: float = outline.round_radius(p, radius)
 	var u: float = atan2(p.z, p.x) / TAU + 0.5
 	var side_gap: float = radius - r
 	var top_gap: float = height - p.y
@@ -65,12 +65,11 @@ static func uv_of(p: Vector3, radius: float, height: float) -> Vector2:
 
 
 ## The point on the tier's surface under a mask position (u, v in 0..1).
-static func surface_point(uv: Vector2, radius: float, height: float) -> Vector3:
+static func surface_point(uv: Vector2, radius: float, height: float, outline: TierOutline = TierOutline.of(&"round")) -> Vector3:
 	var angle: float = (uv.x - 0.5) * TAU
-	var dir := Vector3(cos(angle), 0.0, sin(angle))
 	if uv.y <= 0.5:
-		return dir * radius + Vector3(0.0, uv.y * 2.0 * height, 0.0)
-	return dir * radius * (1.0 - (uv.y - 0.5) * 2.0) + Vector3(0.0, height, 0.0)
+		return outline.point(radius, angle, uv.y * 2.0 * height, radius)
+	return outline.point(radius * (1.0 - (uv.y - 0.5) * 2.0), angle, height, radius)
 
 
 ## Sprinkles a soft round dab centred on tier-local `center`, `brush` units
@@ -78,10 +77,10 @@ static func surface_point(uv: Vector2, radius: float, height: float) -> Vector3:
 ## than `limit` in total. Where that much lies already, the new glitter takes
 ## the place of the old. A negative strength brushes glitter away. Returns the
 ## pixel rectangle that changed (empty if nothing did).
-func dab(center: Vector3, brush: float, color: Color, strength: float, limit: float, radius: float, height: float, kind: int = Kind.FINE) -> Rect2i:
-	var uv: Vector2 = uv_of(center, radius, height)
+func dab(center: Vector3, brush: float, color: Color, strength: float, limit: float, radius: float, height: float, kind: int = Kind.FINE, outline: TierOutline = TierOutline.of(&"round")) -> Rect2i:
+	var uv: Vector2 = uv_of(center, radius, height, outline)
 	# How far the dab reaches in pixels, up/down and round.
-	var reach_v: float = brush / maxf(minf(height, radius), 0.01) * 0.5 * float(HEIGHT) + 2.0
+	var reach_v: float = brush / maxf(minf(height, radius), 0.01) * 0.5 * float(HEIGHT) * (1.0 if outline.is_round else 2.2) + 2.0
 	var row0: int = clampi(int(floor(uv.y * float(HEIGHT) - reach_v)), 0, HEIGHT - 1)
 	var row1: int = clampi(int(ceil(uv.y * float(HEIGHT) + reach_v)), 0, HEIGHT - 1)
 	var ring: float = Vector2(center.x, center.z).length()
@@ -97,7 +96,7 @@ func dab(center: Vector3, brush: float, color: Color, strength: float, limit: fl
 		var v: float = (float(row) + 0.5) / float(HEIGHT)
 		for k in range(cols):
 			var col: int = posmod(col_center - cols / 2 + k, WIDTH) if cols < WIDTH else k
-			var point: Vector3 = surface_point(Vector2((float(col) + 0.5) / float(WIDTH), v), radius, height)
+			var point: Vector3 = surface_point(Vector2((float(col) + 0.5) / float(WIDTH), v), radius, height, outline)
 			var d: float = point.distance_to(center) / brush
 			if d >= 1.0:
 				continue

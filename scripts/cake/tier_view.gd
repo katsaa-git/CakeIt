@@ -21,6 +21,7 @@ var collision_frame: Node3D
 var _body: StaticBody3D
 var _built_radius: float = -1.0
 var _built_height: float = -1.0
+var _built_shape: StringName = &""
 var _coat_tween: Tween
 var _move_tween: Tween
 var _shape_tween: Tween
@@ -85,9 +86,12 @@ func sync(tier: TierData, base_y: float, animate: bool) -> void:
 		position.y = base_y
 	if is_board or tier == null:
 		return
-	if not is_equal_approx(tier.radius, _built_radius) or not is_equal_approx(tier.height, _built_height):
+	if not is_equal_approx(tier.radius, _built_radius) or not is_equal_approx(tier.height, _built_height) or tier.shape_id != _built_shape:
 		var had_shape: bool = _built_radius > 0.0
 		var old_scale := Vector3(_built_radius / tier.radius, _built_height / tier.height, _built_radius / tier.radius) if had_shape else Vector3.ONE
+		if tier.shape_id != _built_shape:
+			# A new outline: a soft squash, like a cake turned out of its tin.
+			old_scale = Vector3(1.05, 0.86, 1.05)
 		_rebuild_shape(tier)
 		if animate and had_shape and is_inside_tree():
 			# Grow or shrink smoothly into the new size (the data has already changed).
@@ -97,15 +101,19 @@ func sync(tier: TierData, base_y: float, animate: bool) -> void:
 			_shape_tween = create_tween()
 			_shape_tween.tween_property(self, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	apply_coat(tier, false)
-	materials.set_frame(tier.radius, tier.height, base_y)
+	materials.set_frame(tier.radius, tier.height, base_y, TierOutline.of_tier(tier))
 	apply_shimmer(tier)
 
 
 ## Tells the coat what stands around it, for the shade in the corners.
-func set_neighbours(ground_radius: float, above_radius: float, above_height: float) -> void:
+func set_neighbours(ground_radius: float, above_radius: float, above_height: float, above_outline: TierOutline = null) -> void:
 	if material != null:
 		material.set_shader_parameter("ground_radius", ground_radius)
 		material.set_shader_parameter("above", Vector2(above_radius, above_height))
+		var shaped: bool = above_outline != null and not above_outline.is_round
+		material.set_shader_parameter("above_shaped", shaped)
+		if shaped:
+			material.set_shader_parameter("above_map", above_outline.texture())
 
 
 ## Shows the tier's edible glitter (`rect` is the part of the mask that changed).
@@ -116,7 +124,7 @@ func apply_shimmer(tier: TierData, rect: Rect2i = Rect2i()) -> void:
 		_sparkles = SparkleField.new()
 		add_child(_sparkles)
 	if _sparkles != null:
-		_sparkles.refresh(tier.shimmer, tier.radius, tier.height, rect)
+		_sparkles.refresh(tier.shimmer, tier.radius, tier.height, rect, TierOutline.of_tier(tier))
 
 
 ## This tier's canvas for the spatula, showing its paint as it is now. Null
@@ -130,6 +138,7 @@ func canvas_for(tier: TierData) -> PaintCanvas:
 		for i in range(names.size()):
 			material.set_shader_parameter(names[i], _canvas.textures[i])
 	_canvas.shape = Vector3(tier.radius, tier.height, TierShape.get_shape(tier.shape_id).edge_radius(tier))
+	_canvas.set_outline(tier.shape_id)
 	return _canvas
 
 
@@ -186,7 +195,8 @@ func _use_mesh(fine: bool) -> void:
 	if mesh_instance == null or _plain_mesh == null:
 		return
 	mesh_instance.mesh = FineTierMesh.get_mesh() if fine else _plain_mesh
-	mesh_instance.custom_aabb = AABB(Vector3(-_built_radius, 0.0, -_built_radius), Vector3(_built_radius * 2.0, _built_height, _built_radius * 2.0)).grow(FrostPaint.HEIGHT_RANGE) if fine else AABB()
+	var far: float = _built_radius * TierOutline.of(_built_shape).reach
+	mesh_instance.custom_aabb = AABB(Vector3(-far, 0.0, -far), Vector3(far * 2.0, _built_height, far * 2.0)).grow(FrostPaint.HEIGHT_RANGE) if fine else AABB()
 	material.set_shader_parameter("fine_mesh", fine)
 
 
@@ -198,6 +208,7 @@ func _rebuild_shape(tier: TierData) -> void:
 	material.set_shader_parameter("tier_height", tier.height)
 	_built_radius = tier.radius
 	_built_height = tier.height
+	_built_shape = tier.shape_id
 	material.set_shader_parameter("tier_edge", shape.edge_radius(tier))
 	_use_mesh(_is_fine)
 	if _body != null:
@@ -225,10 +236,12 @@ func apply_coat(tier: TierData, animate: bool) -> void:
 			material.set_shader_parameter("prev_coated", material.get_shader_parameter("coated"))
 			material.set_shader_parameter("prev_smoothness", material.get_shader_parameter("smoothness"))
 			material.set_shader_parameter("prev_shine", material.get_shader_parameter("coat_shine"))
-		material.set_shader_parameter("coat_color", tier.coat_color)
+			material.set_shader_parameter("prev_look", material.get_shader_parameter("coat_look"))
+		material.set_shader_parameter("coat_color", _plain(tier.coat_color))
 		material.set_shader_parameter("coated", coated_value)
 		material.set_shader_parameter("smoothness", tier.smoothness)
 		material.set_shader_parameter("coat_shine", tier.coat_shine)
+		material.set_shader_parameter("coat_look", CoatStyle.of_tier(tier).look)
 		material.set_shader_parameter("sweep", 0.0)
 		var was_painted: bool = _paint_shown
 		if tier.paint != null:
@@ -244,15 +257,24 @@ func apply_coat(tier: TierData, animate: bool) -> void:
 			_sync_paint(tier))
 	else:
 		_sync_paint(tier)
-		material.set_shader_parameter("coat_color", tier.coat_color)
-		material.set_shader_parameter("prev_color", tier.coat_color)
+		material.set_shader_parameter("coat_color", _plain(tier.coat_color))
+		material.set_shader_parameter("prev_color", _plain(tier.coat_color))
 		material.set_shader_parameter("coated", coated_value)
 		material.set_shader_parameter("prev_coated", coated_value)
 		material.set_shader_parameter("smoothness", tier.smoothness)
 		material.set_shader_parameter("coat_shine", tier.coat_shine)
 		material.set_shader_parameter("prev_smoothness", tier.smoothness)
 		material.set_shader_parameter("prev_shine", tier.coat_shine)
+		material.set_shader_parameter("coat_look", CoatStyle.of_tier(tier).look)
+		material.set_shader_parameter("prev_look", CoatStyle.of_tier(tier).look)
 		material.set_shader_parameter("sweep", 1.0)
+
+
+## A colour as bare numbers: the engine turns every Color into linear light by
+## itself, and the shader does so too, which made coats far stronger than the
+## swatch that was picked (and than piping in the same colour).
+static func _plain(color: Color) -> Vector3:
+	return Vector3(color.r, color.g, color.b)
 
 
 ## Soft glow used when the tier tool hovers or selects this tier.

@@ -36,7 +36,7 @@ func _ready() -> void:
 
 
 ## Marks `count - 1` more places round the cake, for a stroke that repeats.
-func show_spots(count: int, hit: CakePicker.Hit, spin_root: Node3D) -> void:
+func show_spots(count: int, hit: CakePicker.Hit, spin_root: Node3D, tier: TierData = null) -> void:
 	_spot_root.visible = count > 1 and hit != null and _spot_root.is_inside_tree()
 	if not _spot_root.visible:
 		return
@@ -53,7 +53,7 @@ func show_spots(count: int, hit: CakePicker.Hit, spin_root: Node3D) -> void:
 	var at := Transform3D(Basis(x, up, x.cross(up)), hit.cake_position + up * 0.012)
 	for i in range(_spots.size()):
 		_spots[i].visible = i < count - 1
-		_spots[i].transform = Transform3D(Basis(Vector3.UP, TAU * float(i + 1) / float(count)), Vector3.ZERO) * at
+		_spots[i].transform = TierOutline.of_tier(tier).carried(at, TAU * float(i + 1) / float(count), tier.radius if tier != null else 1.0)
 
 
 func hide_spots() -> void:

@@ -35,12 +35,14 @@ class Route extends RefCounted:
 		return course != Course.STRAIGHT
 
 	## How far a swag on a circle this big would like to hang.
-	func wanted_drop(radius: float) -> float:
-		return depth * TAU * radius / float(count)
+	func wanted_drop(radius: float, girth: float = 1.0) -> float:
+		return depth * TAU * radius * girth / float(count)
 
 
 ## A circle round one tier: on its side at height `at`, or on its top at
-## distance `at` from the middle.
+## distance `at` from the middle. On a square or a heart it follows the
+## outline; every "angle" here is a turn (see TierOutline), so swags and shapes
+## are equally long all the way round.
 class Line extends RefCounted:
 	var tier_id: int = 0
 	var on_top: bool = false
@@ -52,6 +54,9 @@ class Line extends RefCounted:
 	var count: int = 1
 	## How far it hangs at the lowest (or, on the top, reaches inward).
 	var drop: float = 0.0
+	var outline: TierOutline = TierOutline.of(&"round")
+	## The tier's own radius.
+	var edge_radius: float = 1.0
 
 	func is_curved() -> bool:
 		return course != Course.STRAIGHT and drop > 0.0
@@ -82,13 +87,21 @@ class Line extends RefCounted:
 	func point(angle: float) -> Vector3:
 		var down: float = drop * swing(angle)
 		var r: float = radius - down if on_top else radius
-		return Vector3(cos(angle) * r, height if on_top else height - down, sin(angle) * r)
+		return outline.point(r, outline.angle_of(angle), height if on_top else height - down, edge_radius)
 
 	func normal(angle: float) -> Vector3:
-		return Vector3.UP if on_top else Vector3(cos(angle), 0.0, sin(angle))
+		return Vector3.UP if on_top else outline.outward(outline.angle_of(angle))
+
+	## Where round the line a point is.
+	func turn_at(p: Vector3) -> float:
+		return outline.turn_at(p)
+
+	## Length of the way round.
+	func length() -> float:
+		return TAU * radius * outline.girth
 
 	func same_as(other: Line) -> bool:
-		return other != null and tier_id == other.tier_id and on_top == other.on_top and is_equal_approx(at, other.at) and is_equal_approx(radius, other.radius) \
+		return other != null and tier_id == other.tier_id and on_top == other.on_top and outline == other.outline and is_equal_approx(at, other.at) and is_equal_approx(radius, other.radius) \
 			and course == other.course and count == other.count and is_equal_approx(drop, other.drop)
 
 
@@ -98,12 +111,17 @@ static func _side(tier: TierData, y: float) -> Line:
 	line.at = y
 	line.radius = tier.radius
 	line.height = y
+	line.outline = TierOutline.of_tier(tier)
+	line.edge_radius = tier.radius
 	return line
 
 
-static func _top(tier_id: int, r: float, height: float) -> Line:
+static func _top(tier: TierData, r: float, height: float) -> Line:
 	var line := Line.new()
-	line.tier_id = tier_id
+	if tier != null:
+		line.tier_id = tier.id
+		line.outline = TierOutline.of_tier(tier)
+		line.edge_radius = tier.radius
 	line.on_top = true
 	line.at = r
 	line.radius = r
@@ -116,7 +134,7 @@ static func _top(tier_id: int, r: float, height: float) -> Line:
 static func _bend(line: Line, route: Route, low: float) -> Line:
 	if route == null or not route.is_curved():
 		return line
-	line.drop = clampf(route.wanted_drop(line.radius), 0.0, maxf((line.radius if line.on_top else line.height) - low, 0.0))
+	line.drop = clampf(route.wanted_drop(line.radius, line.outline.girth), 0.0, maxf((line.radius if line.on_top else line.height) - low, 0.0))
 	if line.drop > 0.0:
 		line.course = route.course
 		line.count = route.count
@@ -149,7 +167,7 @@ static func lines_for(tier: TierData, recipe: TipDefinition, size: float, spacin
 	var base: float = minf(half * 0.95, tier.height * 0.5)
 	if route != null and route.is_curved():
 		# Low swags just touch the base.
-		out.append(_bend(_side(tier, minf(base + route.wanted_drop(tier.radius), tier.height - edge - half * 0.5)), route, base))
+		out.append(_bend(_side(tier, minf(base + route.wanted_drop(tier.radius, TierOutline.of_tier(tier).girth), tier.height - edge - half * 0.5)), route, base))
 	else:
 		out.append(_side(tier, base))
 	var under_edge: float = tier.height - edge - (size * 0.5 if hangs else half * 0.8)
@@ -157,7 +175,7 @@ static func lines_for(tier: TierData, recipe: TipDefinition, size: float, spacin
 		out.append(_bend(_side(tier, under_edge), route, base))
 	var top: float = tier.radius - edge * 0.7 - half * 0.85
 	if top > half:
-		out.append(_bend(_top(tier.id, top, tier.height), route, half * 1.5))
+		out.append(_bend(_top(tier, top, tier.height), route, half * 1.5))
 	return out
 
 
@@ -185,15 +203,17 @@ static func find(hit: CakePicker.Hit, model: CakeModel, recipe: TipDefinition, s
 ## Distance from the hit to the nearest point of a line.
 static func _distance(hit: CakePicker.Hit, model: CakeModel, line: Line) -> float:
 	var p: Vector3 = hit.cake_position
-	var on_line: Vector3 = line.point(atan2(p.z, p.x))
-	return Vector2(Vector2(p.x, p.z).length() - Vector2(on_line.x, on_line.z).length(), p.y - model.tier_base_y(line.tier_id) - on_line.y).length()
+	var on_line: Vector3 = line.point(line.turn_at(p))
+	return Vector2(line.outline.round_radius(p, line.edge_radius) - line.outline.round_radius(on_line, line.edge_radius), p.y - model.tier_base_y(line.tier_id) - on_line.y).length()
 
 
 ## The line through `hit` itself, for rings away from the border lines.
 ## Null too near the middle of the top for a ring to make sense.
 static func line_through(hit: CakePicker.Hit, model: CakeModel, half: float, route: Route = null) -> Line:
 	var p: Vector3 = hit.cake_position
-	var r: float = Vector2(p.x, p.z).length()
+	var on: TierData = model.tier_by_id(hit.tier_id)
+	var outline := TierOutline.of_tier(on)
+	var r: float = outline.round_radius(p, on.radius if on != null else 1.0)
 	var height: float = p.y - model.tier_base_y(hit.tier_id)
 	var curved: bool = route != null and route.is_curved()
 	# How far down its swag the pointer is, so the swag passes through it.
@@ -202,15 +222,14 @@ static func line_through(hit: CakePicker.Hit, model: CakeModel, half: float, rou
 		var probe := Line.new()
 		probe.course = route.course
 		probe.count = route.count
-		swing = probe.swing(atan2(p.z, p.x))
+		swing = probe.swing(outline.turn_at(p))
 	if hit.cake_normal.y > 0.6:
 		if r <= half * 1.6:
 			return null
 		if not curved or hit.tier_id == CakeModel.BOARD_ID:
-			return _top(hit.tier_id, r, height)
-		var on: TierData = model.tier_by_id(hit.tier_id)
+			return _top(on, r, height)
 		var edge_at: float = on.radius - TierShape.get_shape(on.shape_id).edge_radius(on) * 0.7 if on != null else r
-		return _bend(_top(hit.tier_id, clampf(r + route.wanted_drop(r) * swing, r, maxf(edge_at, r)), height), route, maxf(half * 1.5, _covered_radius(model, hit.tier_id) + half))
+		return _bend(_top(on, clampf(r + route.wanted_drop(r, outline.girth) * swing, r, maxf(edge_at, r)), height), route, maxf(half * 1.5, _covered_radius(model, hit.tier_id) + half))
 	var tier: TierData = model.tier_by_id(hit.tier_id)
 	if tier == null:
 		return null
@@ -220,7 +239,7 @@ static func line_through(hit: CakePicker.Hit, model: CakeModel, half: float, rou
 	var edge: float = TierShape.get_shape(tier.shape_id).edge_radius(tier)
 	var low: float = minf(half * 0.5, tier.height * 0.5)
 	if curved:
-		height += route.wanted_drop(line.radius) * swing
+		height += route.wanted_drop(line.radius, outline.girth) * swing
 	line.height = clampf(height, low, maxf(tier.height - edge, tier.height * 0.5))
 	line.at = line.height
 	return _bend(line, route, low)
@@ -230,7 +249,14 @@ static func line_through(hit: CakePicker.Hit, model: CakeModel, half: float, rou
 static func _covered_radius(model: CakeModel, tier_id: int) -> float:
 	for i in range(model.tiers.size() - 1):
 		if model.tiers[i].id == tier_id:
-			return model.tiers[i + 1].radius
+			# (In the lower tier's round space: another outline may reach further.)
+			var above: TierData = model.tiers[i + 1]
+			var below := TierOutline.of_tier(model.tiers[i])
+			var most: float = 0.0
+			for k in range(32):
+				var angle: float = TAU * float(k) / 32.0
+				most = maxf(most, below.round_radius(TierOutline.of_tier(above).point(above.radius, angle, 0.0, above.radius), model.tiers[i].radius))
+			return most
 	return 0.0
 
 
@@ -238,10 +264,10 @@ static func _covered_radius(model: CakeModel, tier_id: int) -> float:
 ## units of a swag's point it goes right onto the point (for the bows and
 ## rosettes that cover the joins).
 static func moved_to(hit: CakePicker.Hit, line: Line, model: CakeModel, spin_root: Node3D, snap: float = 0.0) -> CakePicker.Hit:
-	var angle: float = atan2(hit.cake_position.z, hit.cake_position.x)
+	var angle: float = line.turn_at(hit.cake_position)
 	if snap > 0.0 and line.is_curved():
 		var goal: float = line.nearest_point(angle)
-		if absf(angle_difference(angle, goal)) * line.radius < snap:
+		if absf(angle_difference(angle, goal)) * line.radius * line.outline.girth < snap:
 			angle = goal
 	var out := CakePicker.Hit.new()
 	out.kind = hit.kind
@@ -262,7 +288,7 @@ static func moved_to(hit: CakePicker.Hit, line: Line, model: CakeModel, spin_roo
 ## the first; along swags every swag gets the same number.
 static func ring(line: Line, start_angle: float, way: float, recipe: TipDefinition, size: float, spacing: float) -> Dictionary:
 	var parts: int = line.count if line.is_curved() else 1
-	var segments: int = maxi(ceili(TAU * line.radius / (size * 0.25)), 48)
+	var segments: int = maxi(ceili(line.length() / (size * 0.25)), 48)
 	segments = ceili(float(segments) / float(parts)) * parts
 	if line.is_curved():
 		start_angle = line.nearest_point(start_angle)

@@ -15,6 +15,7 @@ var _board: bool = false
 var _decorations: Dictionary = {}
 var _extra: Array[ShaderMaterial] = []
 ## radius, height, bottom height, dust on/off (see shimmer.gdshaderinc)
+var _outline: TierOutline = TierOutline.of(&"round")
 var _frame := Vector4(1.0, 1.0, 0.0, 0.0)
 
 
@@ -48,11 +49,12 @@ func register(material: ShaderMaterial) -> void:
 
 
 ## The tier's size and height on the stack changed.
-func set_frame(radius: float, height: float, base_y: float) -> void:
+func set_frame(radius: float, height: float, base_y: float, outline: TierOutline = _outline) -> void:
 	var frame := Vector4(radius, height, base_y, _frame.w)
-	if frame == _frame:
+	if frame == _frame and outline == _outline:
 		return
 	_frame = frame
+	_outline = outline
 	_apply_all()
 
 
@@ -85,3 +87,5 @@ func _apply(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("shimmer_mask", mask_texture)
 	material.set_shader_parameter("shimmer_kinds", kinds_texture)
 	material.set_shader_parameter("shimmer_tier", _frame)
+	material.set_shader_parameter("outline_map", _outline.texture())
+	material.set_shader_parameter("outline_reach", 0.0 if _outline.is_round else _outline.reach)

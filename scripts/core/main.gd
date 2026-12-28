@@ -46,6 +46,7 @@ func _ready() -> void:
 	commands = CommandStack.new(model)
 	cake_view = CakeView.new()
 	turntable.spin_root.add_child(cake_view)
+	model.stand_changed.connect(func() -> void: turntable.set_stand(Content.stand(model.stand_id), not _changing))
 	model.make_default()
 	cake_view.setup(model, collision_root, Turntable.PLATE_RADIUS - 0.05)
 
@@ -115,6 +116,7 @@ func _exit_tree() -> void:
 	FrostPaint.Patch.finish_jobs()
 	FineTierMesh.shut_down()
 	PaintCanvas.shut_down()
+	TierOutline.shut_down()
 
 
 func add_tier() -> void:

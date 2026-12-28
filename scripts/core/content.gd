@@ -9,6 +9,7 @@ const TECHNIQUES_DIR: String = "res://data/techniques/"
 const DECORATIONS_DIR: String = "res://data/decorations/"
 const TIER_PRESETS_DIR: String = "res://data/tiers/"
 const TEXTURES_DIR: String = "res://data/textures/"
+const STANDS_DIR: String = "res://data/stands/"
 const PALETTES_DIR: String = "res://data/palettes/"
 
 static var _tips: Array[TipDefinition] = []
@@ -19,6 +20,7 @@ static var _recipes: Dictionary = {}
 static var _decorations: Array[Resource] = []
 static var _decorations_by_id: Dictionary = {}
 static var _tier_presets: Array[Resource] = []
+static var _stands: Array[StandDefinition] = []
 static var _palettes: Dictionary = {}
 static var _textures: Array[FrostTexture] = []
 
@@ -139,6 +141,24 @@ static func tier_presets() -> Array[Resource]:
 	return _tier_presets
 
 
+## Every cake stand, in the order they are shown.
+static func stands() -> Array[StandDefinition]:
+	if _stands.is_empty():
+		for res in _load_all(STANDS_DIR):
+			if res is StandDefinition:
+				_stands.append(res)
+		_stands.sort_custom(func(a: StandDefinition, b: StandDefinition) -> bool: return a.sort_order < b.sort_order)
+	return _stands
+
+
+## The stand with this id, or the first one.
+static func stand(id: StringName) -> StandDefinition:
+	for each in stands():
+		if each.id == id:
+			return each
+	return stands()[0]
+
+
 ## Every colour palette, in colour-panel tab order.
 static func palettes() -> Array[Resource]:
 	palette(&"")
@@ -165,6 +185,7 @@ static func clear_cache() -> void:
 	_decorations.clear()
 	_decorations_by_id.clear()
 	_tier_presets.clear()
+	_stands.clear()
 	_palettes.clear()
 
 

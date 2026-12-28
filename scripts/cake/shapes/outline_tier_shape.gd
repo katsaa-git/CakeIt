@@ -1,6 +1,6 @@
-class_name RoundTierShape
+class_name OutlineTierShape
 extends TierShape
-## A round tier: a cylinder with plump, softened edges, like a cake smoothed by
+## A tier of any outline (see TierOutline): a cylinder with plump, softened edges, like a cake smoothed by
 ## hand. The visible mesh is up to about a millimetre uneven (never enough for
 ## piping or decorations to float), a little differently on every tier.
 
@@ -9,8 +9,16 @@ const SEGMENTS: int = 176
 const UNEVEN: float = 0.008
 
 
+var outline: TierOutline
+
+
+func _init(shape_id: StringName = &"round") -> void:
+	outline = TierOutline.of(shape_id)
+
+
 func build_mesh(tier: TierData) -> ArrayMesh:
-	var arrays: MeshArrays = LatheMesh.build_arrays(_profile(tier), _profile_normals(tier), SEGMENTS)
+	var arrays: MeshArrays = LatheMesh.build_arrays(_profile(tier), _profile_normals(tier), SEGMENTS if outline.is_round else SEGMENTS * 2)
+	outline.reshape(arrays, tier.radius)
 	_make_uneven(arrays, tier)
 	return arrays.to_mesh()
 
@@ -71,26 +79,14 @@ func _make_uneven(arrays: MeshArrays, tier: TierData) -> void:
 
 func build_collision(tier: TierData) -> Shape3D:
 	var profile: Dictionary = LatheMesh.rounded_cylinder_profile(tier.radius, tier.height, edge_radius(tier), 4)
-	var arrays: MeshArrays = LatheMesh.build_arrays(profile["points"], profile["normals"], 96)
+	var arrays: MeshArrays = LatheMesh.build_arrays(profile["points"], profile["normals"], 96 if outline.is_round else 224)
+	outline.reshape(arrays, tier.radius)
 	var shape := ConcavePolygonShape3D.new()
 	var faces := PackedVector3Array()
 	TubeBuilder.triangles_for_collision(arrays, faces)
 	shape.set_faces(faces)
 	shape.backface_collision = true
 	return shape
-
-
-func rim_point(tier: TierData, angle: float) -> Array:
-	var e: float = edge_radius(tier)
-	# Middle of the rounded top edge, normal pointing out and up.
-	var n := Vector3(cos(angle) * 0.7071, 0.7071, sin(angle) * 0.7071)
-	var centre := Vector3(cos(angle) * (tier.radius - e), tier.height - e, sin(angle) * (tier.radius - e))
-	return [centre + n * e, n]
-
-
-func side_point(tier: TierData, angle: float, y: float) -> Array:
-	var n := Vector3(cos(angle), 0.0, sin(angle))
-	return [n * tier.radius + Vector3(0.0, y, 0.0), n]
 
 
 ## Plumper than the base class: hand-smoothed buttercream never has a knife edge.

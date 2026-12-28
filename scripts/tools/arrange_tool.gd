@@ -860,7 +860,7 @@ func _slide_round(held: Held, screen_position: Vector2) -> void:
 		tier = context.model.tier_by_id(hit.tier_id)
 		held.now.tier_id = hit.tier_id
 		_band_grab.y = 0.0
-	var angle: float = atan2(hit.local_position.z, hit.local_position.x)
+	var angle: float = TierOutline.of_tier(tier).turn_at(hit.local_position)
 	if is_nan(_band_grab.x):
 		_band_grab = Vector2(angle, held.now.transform.origin.y - hit.local_position.y)
 	var step: float = wrapf(angle - _band_grab.x, -PI, PI)
@@ -1320,7 +1320,7 @@ func screen_bounds() -> Dictionary:
 		var to_camera: Vector3 = context.picker.spin_root.global_transform.affine_inverse() * camera.global_position
 		var angle: float = atan2(to_camera.z, to_camera.x)
 		var y: float = pieces[0].transform.origin.y if first.placement == DecorationDefinition.Placement.BAND else tier.height
-		return {"center": _screen(Vector3(cos(angle) * tier.radius, y, sin(angle) * tier.radius) + _base(tier.id)), "radius": 46.0, "ring": false}
+		return {"center": _screen(TierOutline.of_tier(tier).point(tier.radius, angle, y, tier.radius) + _base(tier.id)), "radius": 46.0, "ring": false}
 	var low := Vector2(INF, INF)
 	var high := Vector2(-INF, -INF)
 	var seen: bool = false

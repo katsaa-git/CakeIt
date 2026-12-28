@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StandDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cake/stand_definition.gd" id="1_stand"]
+
+[resource]
+script = ExtResource("1_stand")
+id = &"gilded"
+display_name = "Gilded Pearl"
+description = "Ivory porcelain with gold beads, for the grandest cakes"
+sort_order = 2
+pedestal = PackedVector2Array(0,0, 1.12,0, 1.2,0.025, 1.21,0.06, 1.17,0.095, 1.06,0.115, 1.0,0.12, 0.97,0.15, 0.87,0.175, 0.62,0.21, 0.4,0.27, 0.28,0.33, 0.25,0.37, 0.36,0.4, 0.44,0.44, 0.45,0.48, 0.38,0.52, 0.26,0.55, 0.24,0.6, 0.3,0.67, 0.46,0.74, 0.76,0.785, 0.86,0.8)
+rim_waves = 0
+beads = 132
+foot_beads = 0.075
+trim_bands = PackedVector2Array(0.39, 0.53)
+plate_color = Color(0.965, 0.945, 0.905, 1)
+foot_color = Color(0.965, 0.945, 0.905, 1)
+trim_color = Color(0.93, 0.72, 0.4, 1)
+trim_metal = 1.0

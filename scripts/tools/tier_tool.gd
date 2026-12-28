@@ -7,6 +7,7 @@ extends DecoratingTool
 signal tier_added(tier_id: int)
 signal tier_removed
 signal tier_resized(tier_id: int)
+signal stand_changed
 
 const HOVER_GLOW: float = 0.35
 const SELECTED_GLOW: float = 0.7
@@ -73,6 +74,26 @@ func set_height(height: float) -> void:
 	tier_resized.emit(tier.id)
 
 
+func set_shape(shape_id: StringName) -> void:
+	var tier: TierData = selected_tier()
+	if tier == null or tier.shape_id == shape_id:
+		return
+	context.commands.run(TierCommands.ResizeTier.new(context.model, tier.id, tier.radius, tier.height, shape_id))
+	if shape_id != &"round":
+		# Low from the side a heart looks like a square: rise a little to see it.
+		context.camera.pitch_goal = maxf(context.camera.pitch_goal, 0.68)
+		# Its corners reach further: step back so the panels do not cover them.
+		context.camera.distance_goal = maxf(context.camera.distance_goal, 5.4 + 2.0 * tier.radius * TierOutline.of(shape_id).reach)
+	tier_resized.emit(tier.id)
+
+
+func set_stand(id: StringName) -> void:
+	if id == context.model.stand_id:
+		return
+	context.commands.run(TierCommands.ChangeStand.new(context.model, id))
+	stand_changed.emit()
+
+
 ## Adds a tier on top, a size smaller than the current top tier.
 func add_tier() -> void:
 	var model: CakeModel = context.model
@@ -87,6 +108,9 @@ func add_tier() -> void:
 	if top != null:
 		tier.coat_color = top.coat_color
 		tier.coated = top.coated
+		tier.coat_style = top.coat_style
+		tier.coat_shine = top.coat_shine
+		tier.shape_id = top.shape_id
 		tier.smoothness = top.smoothness
 	context.commands.run(TierCommands.AddTier.new(tier, model.tiers.size()))
 	context.select_tier(tier.id)

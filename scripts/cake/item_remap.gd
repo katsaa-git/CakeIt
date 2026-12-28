@@ -10,6 +10,15 @@ extends RefCounted
 
 
 static func remap_point(p: Vector3, normal: Vector3, old_tier: TierData, new_tier: TierData) -> Vector3:
+	return remap_place(Transform3D(Basis.IDENTITY, p), normal, old_tier, new_tier).origin
+
+
+## A place on the old tier as it is on the new one. With another outline it
+## keeps its distance from the edge and its place along it, and turns with it.
+static func remap_place(place: Transform3D, normal: Vector3, old_tier: TierData, new_tier: TierData) -> Transform3D:
+	var from := TierOutline.of_tier(old_tier)
+	var to := TierOutline.of_tier(new_tier)
+	var p: Vector3 = from.to_round(place.origin, old_tier.radius)
 	var radial := Vector2(p.x, p.z)
 	var dist: float = radial.length()
 	var dir: Vector2 = radial / dist if dist > 0.0001 else Vector2.ZERO
@@ -23,13 +32,31 @@ static func remap_point(p: Vector3, normal: Vector3, old_tier: TierData, new_tie
 	var side := Vector3(side_radial.x, p.y * height_ratio, side_radial.y)
 
 	var top_weight: float = smoothstep(0.3, 0.8, normal.y)
-	return side.lerp(top, top_weight)
+	var out: Vector3 = side.lerp(top, top_weight)
+	if (from.is_round and to.is_round) or dist <= 0.0001:
+		return Transform3D(place.basis, out)
+	var angle: float = dir.angle()
+	var r: float = Vector2(out.x, out.z).length()
+	var share: float = lerpf(1.0, smoothstep(0.15, 0.6, r / new_tier.radius), top_weight)
+	var to_angle: float = angle
+	var yaw: float = 0.0
+	if from != to:
+		to_angle += wrapf(to.angle_of(from.turn_of(angle)) - angle, -PI, PI) * share
+		var a: Vector3 = from.outward(angle)
+		var b: Vector3 = to.outward(to_angle)
+		yaw = wrapf(atan2(a.z, a.x) - atan2(b.z, b.x), -PI, PI) * share
+	return Transform3D(Basis(Vector3.UP, yaw) * place.basis, to.point(r, to_angle, out.y, new_tier.radius))
 
 
 static func remap_stroke(stroke: StrokeData, old_tier: TierData, new_tier: TierData) -> StrokeData:
 	var copy: StrokeData = stroke.duplicate_data()
 	for i in range(copy.points.size()):
-		copy.points[i] = remap_point(copy.points[i], copy.normals[i], old_tier, new_tier)
+		var place: Transform3D = remap_place(Transform3D(Basis.IDENTITY, copy.points[i]), copy.normals[i], old_tier, new_tier)
+		copy.points[i] = place.origin
+		if old_tier.shape_id != new_tier.shape_id:
+			copy.normals[i] = place.basis * copy.normals[i]
+			if i == 0:
+				copy.forward = place.basis * copy.forward
 	return copy
 
 
@@ -45,5 +72,5 @@ static func remap_decoration(decoration: DecorationData, old_tier: TierData, new
 	# Path decorations (drips) are stored as rim angles, so they adapt by themselves.
 	if copy.path.is_empty():
 		var normal: Vector3 = copy.transform.basis.y.normalized()
-		copy.transform.origin = remap_point(copy.transform.origin, normal, old_tier, new_tier)
+		copy.transform = remap_place(copy.transform, normal, old_tier, new_tier)
 	return copy

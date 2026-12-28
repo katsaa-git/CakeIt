@@ -47,7 +47,7 @@ class RemoveTier extends CakeCommand:
 			model.add_decoration(decoration)
 
 
-## Changes a tier's radius and/or height. Items on the tier are moved so they
+## Changes a tier's radius, height and/or outline. Items on the tier are moved so they
 ## stay on its surface; the originals are kept so undo is exact.
 class ResizeTier extends CakeCommand:
 	var old_tier: TierData
@@ -57,18 +57,20 @@ class ResizeTier extends CakeCommand:
 	var old_decorations: Array[DecorationData] = []
 	var new_decorations: Array[DecorationData] = []
 
-	func _init(model: CakeModel, tier_id: int, radius: float, height: float) -> void:
+	func _init(model: CakeModel, tier_id: int, radius: float, height: float, shape: StringName = &"") -> void:
 		old_tier = model.tier_by_id(tier_id)
 		new_tier = old_tier.duplicate_data()
 		new_tier.radius = radius
 		new_tier.height = height
+		if shape != &"":
+			new_tier.shape_id = shape
 		old_strokes = model.strokes_on(tier_id)
 		old_decorations = model.decorations_on(tier_id)
 		for stroke in old_strokes:
 			new_strokes.append(ItemRemap.remap_stroke(stroke, old_tier, new_tier))
 		for decoration in old_decorations:
 			new_decorations.append(ItemRemap.remap_decoration(decoration, old_tier, new_tier))
-		label = "Resize tier"
+		label = "Resize tier" if new_tier.shape_id == old_tier.shape_id else "Change shape"
 
 	func execute(model: CakeModel) -> void:
 		_swap(model, old_strokes, old_decorations, new_tier, new_strokes, new_decorations)
@@ -99,11 +101,13 @@ class CoatTier extends CakeCommand:
 	var new_coated: bool
 	var new_smoothness: float
 	var new_shine: float
+	var old_style: StringName
+	var new_style: StringName
 	var animate: bool = true
 	## A new coat covers the spatula work; smoothing the old one does not.
 	var old_paint: FrostPaint
 
-	func _init(model: CakeModel, id: int, color: Color, coated: bool, smoothness: float, with_animation: bool = true, shine: float = -1.0) -> void:
+	func _init(model: CakeModel, id: int, color: Color, coated: bool, smoothness: float, with_animation: bool = true, shine: float = -1.0, style: StringName = &"") -> void:
 		animate = with_animation
 		tier_id = id
 		var tier: TierData = model.tier_by_id(id)
@@ -112,6 +116,8 @@ class CoatTier extends CakeCommand:
 		old_smoothness = tier.smoothness
 		old_shine = tier.coat_shine
 		old_paint = tier.paint
+		old_style = tier.coat_style
+		new_style = style if style != &"" else tier.coat_style
 		new_color = color
 		new_coated = coated
 		new_smoothness = smoothness
@@ -120,10 +126,26 @@ class CoatTier extends CakeCommand:
 		label = "Frosting coat" if with_animation else "Smoothing"
 
 	func execute(model: CakeModel) -> void:
-		model.set_fresh_coat(tier_id, new_color, new_coated, new_smoothness, animate, new_shine, null if animate else old_paint)
+		model.set_fresh_coat(tier_id, new_color, new_coated, new_smoothness, animate, new_shine, null if animate else old_paint, new_style)
 
 	func revert(model: CakeModel) -> void:
-		model.set_fresh_coat(tier_id, old_color, old_coated, old_smoothness, animate, old_shine, old_paint)
+		model.set_fresh_coat(tier_id, old_color, old_coated, old_smoothness, animate, old_shine, old_paint, old_style)
+
+
+class ChangeStand extends CakeCommand:
+	var old_id: StringName
+	var new_id: StringName
+
+	func _init(model: CakeModel, id: StringName) -> void:
+		old_id = model.stand_id
+		new_id = id
+		label = "Change stand"
+
+	func execute(model: CakeModel) -> void:
+		model.set_stand(new_id)
+
+	func revert(model: CakeModel) -> void:
+		model.set_stand(old_id)
 
 
 ## One press of the dust brush on one tier: the changed part of its dust

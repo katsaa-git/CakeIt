@@ -232,7 +232,7 @@ func _sync_tiers(animate: bool) -> void:
 		view.sync(tier, y, animate and not is_new)
 		var place: int = model.tiers.find(tier)
 		var on_top: TierData = model.tiers[place + 1] if place + 1 < model.tiers.size() else null
-		view.set_neighbours(model.tiers[place - 1].radius if place > 0 else board_radius, on_top.radius if on_top != null else 0.0, on_top.height if on_top != null else 0.0)
+		view.set_neighbours(model.tiers[place - 1].radius if place > 0 else board_radius, on_top.radius if on_top != null else 0.0, on_top.height if on_top != null else 0.0, TierOutline.of_tier(on_top) if on_top != null else null)
 		if is_new and animate:
 			view.play_drop_in()
 			tier_added_visual.emit(view)
@@ -240,6 +240,9 @@ func _sync_tiers(animate: bool) -> void:
 	_contact.visible = not model.tiers.is_empty()
 	if _contact.visible:
 		(_contact.material_override as ShaderMaterial).set_shader_parameter("cake_radius", model.tiers[0].radius)
+		var outline := TierOutline.of_tier(model.tiers[0])
+		(_contact.material_override as ShaderMaterial).set_shader_parameter("outline_map", outline.texture())
+		(_contact.material_override as ShaderMaterial).set_shader_parameter("outline_reach", 0.0 if outline.is_round else outline.reach)
 		(_contact.material_override as ShaderMaterial).set_shader_parameter("cake_height", y)
 	for id: int in _views.keys():
 		if not alive.has(id):

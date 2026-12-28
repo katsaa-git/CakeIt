@@ -105,7 +105,7 @@ func pick_ray(origin: Vector3, direction: Vector3, exclude: Array[RID] = []) -> 
 		var tier: TierData = model.tier_by_id(hit.tier_id)
 		if tier != null and tier.paint != null:
 			var from_tier: Vector3 = hit.cake_position - Vector3(0.0, model.tier_base_y(hit.tier_id), 0.0)
-			var stands_out: float = tier.paint.height_at(from_tier, tier.radius, tier.height, TierShape.get_shape(tier.shape_id).edge_radius(tier))
+			var stands_out: float = tier.paint.height_at(from_tier, tier.radius, tier.height, TierShape.get_shape(tier.shape_id).edge_radius(tier), TierOutline.of_tier(tier))
 			if stands_out > 0.0:
 				hit.cake_position += hit.cake_normal * stands_out
 	hit.local_position = hit.cake_position - Vector3(0.0, model.tier_base_y(hit.tier_id), 0.0)

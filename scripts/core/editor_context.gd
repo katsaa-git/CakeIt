@@ -21,7 +21,7 @@ signal color_changed(color: Color)
 signal decoration_changed(definition: Resource)
 signal message(text: String)
 signal tier_selection_changed(tier_id: int)
-signal coat_style_changed(naked: bool)
+signal coat_style_changed(id: StringName)
 signal decoration_size_changed(index: int)
 ## A colour mix was picked in the palette (empty = none).
 signal mix_changed(colors: PackedColorArray)
@@ -61,8 +61,8 @@ var decoration: Resource
 var pointer_over_ui: bool = false
 ## The tier picked with the tier tool (0 = none).
 var selected_tier_id: int = 0
-## Coat tool: true applies the semi-naked sponge look instead of a full coat.
-var coat_naked: bool = false
+## Coat tool: what the next coat is (see CoatStyle).
+var coat_style: StringName = CoatStyle.DEFAULT
 ## Decorations: the chosen size preset (0..2) and the words for topper signs.
 var decoration_size_index: int = 1
 ## Fine-tuning on top of the preset (1 = exactly the preset).
@@ -316,9 +316,9 @@ func select_tier(tier_id: int) -> void:
 	tier_selection_changed.emit(tier_id)
 
 
-func set_coat_naked(naked: bool) -> void:
-	coat_naked = naked
-	coat_style_changed.emit(naked)
+func set_coat_style(id: StringName) -> void:
+	coat_style = id
+	coat_style_changed.emit(id)
 
 
 ## Size of the next `definition` placed (1 = its built size).

@@ -286,8 +286,8 @@ Everything is created from code; there are no hand-made models.
 - **Piping bag (B)**: 21 tips (see below). Tips (a page at a time), the bag
   (plain or two-tone), sizes and fine size are on the bottom shelf; colours
   on the right.
-- **Frosting coat (C)**: pick a colour (and "Smooth buttercream" or
-  "Semi-naked"), then click a tier. The new coat spreads from the top centre
+- **Frosting coat (C)**: pick a coat (buttercream, ombré, semi-naked, fondant,
+  marble, mirror glaze, velvet) and a colour, then click a tier. The new coat spreads from the top centre
   down the sides. A metallic colour gives a painted gold (silver...) coat.
 - **Spatula (F)**: works the frosting already on the cake, in four modes:
   Dabs, Blend, Texture and Smooth (see "The spatula"). One undo step per
@@ -597,6 +597,43 @@ A cluster: copy `data/decorations/80_garden_roses.tres` and change its mix
    decoration, and every shape of a mix, is checked for valid data and
    sound geometry).
 
+## Shapes, coats and stands (audit round 3)
+
+Picture: `docs/shapes_coats_stands.jpg`. Tag before it: `before-shapes-and-stands`.
+
+**Round space** is the idea behind heart and square tiers
+(`scripts/cake/shapes/tier_outline.gd`, `TierOutline`). Every shape is a round
+cake with its edge drawn in or out. Tools keep doing their sums on a round cake:
+`to_round` / `round_radius` take a real point there, `point` / `real_radius`
+bring it back, `outward` is the way straight out of the side. Rules:
+
+- An *angle* is the real direction from the middle. A *turn* runs evenly along
+  the edge, so swags, repeats and drips are equally long everywhere; both agree
+  at the front. Anything stored as "angles" in a drip or ribbon path is turns.
+  Lengths along the edge are radius x `girth` x turn.
+- Never write `Vector3(cos(a) * tier.radius, ...)` in a tool: use the outline.
+- The shaders have twins of these sums: `outline.gdshaderinc` (all materials on a
+  tier) and `frost_paint.glsl` (the spatula). Change all three together. The
+  outline reaches them as a 1024 x 1 picture: edge distance, slope, way round, reach.
+- For a round tier every function returns early, so round cakes are unchanged.
+- Changing the shape is `TierCommands.ResizeTier` with a shape; `ItemRemap` carries
+  the pieces and strokes over. Spatula work and glitter stay at their angle.
+- A new shape: add its id to `SHAPES` and its line to `TierOutline`, and a word on the shelf.
+
+**Coats** are listed in `CoatStyle` and drawn by `tier_frosting.gdshader`
+(`coat_look`). Combing and smoothing need a soft coat (`takes_combing`); dabs work
+on all. Saved as "coat" on the tier, left out for plain buttercream.
+
+**Coat colours were wrong until round 3**: the engine and the shader both turned them
+into linear light, so coats came out much stronger than the swatch and than
+piping of the same colour. They now match (`TierView._plain`), which makes
+coats on older cakes paler. Near-white coats keep a little warm shade.
+
+**Stands** are `.tres` files in `data/stands/` (`StandDefinition`), built by
+`StandBuilder` and `stand.gdshader`. The plate is always the same size and
+height. To add one, copy a file: `pedestal` is its outline from floor to plate.
+Saved as "stand" on the cake; changing it can be undone.
+
 ## Adding tier sizes or colours
 
 - Tier sizes: add a `.tres` in `data/tiers/` (copy one): `kind` 0 = width
@@ -726,6 +763,7 @@ A cluster: copy `data/decorations/80_garden_roses.tres` and change its mix
 - Arrange tool cost with 2,400 pieces: `... --path . -- --scenario=arrange_bench`
 - Spatula cakes and the tool at work: `... --path . -- --scenario=spatula --shots=C:/some/folder` (`--part=1` ombre and petals, `--part=2` textures and help card, `--part=3` blending after 0, 1, 3 and 8 passes)
 - Broken frames: `... --path . -- --scenario=steady --shots=C:/some/folder` watches a still picture and saves any frame that jumps
+- Heart and square cakes: `--scenario=shapes --cake=vintage --shots=...` (`sweets`, `decorated`, `stacks`); every coat and stand: `--what=coats`
 - Decorated cake benchmark: `... --path . -- --scenario=deco_bench`
 - Both flower families on one cake: `--scenario=flower_cake --shots=...`; its speed: `--scenario=flower_bench`
 - Every fruit on one cake: `--scenario=fruit_cake --shots=...`; its speed: `--scenario=fruit_bench`
@@ -754,6 +792,28 @@ vsync off, on mains power).
 **Laptop speed changes a lot.** Throttled (hot, or on battery) the same build
 measured 47 fps where it now measures 149 fps. Only compare numbers taken
 side by side, and alternate the two builds (B, C, B, C) when you do.
+
+### Shapes, coats and stands (December 2026)
+
+Alternated with the tag `before-shapes-and-stands`:
+
+| | GPU before | GPU after |
+| --- | --- | --- |
+| Vintage cake, spinning | 8.5 to 9.4 ms | 8.9 to 9.3 ms |
+| 650 cluster pieces, close up | 12.5 to 12.8 ms | 12.5 to 12.9 ms |
+
+- Pieces now carry lighter versions of themselves (`DecorationDefinition._with_lods`):
+  the cluster cake went from 6.0 to 0.8 million triangles with no visible
+  difference. On this graphics card that does not change the time (it is busy with
+  pixels, not triangles); it should help weaker ones. Making them takes 0.35 s for
+  all pieces together, spread out as each is first used.
+- **Open:** the average frame rate is lower than the GPU time allows: 58 to 67 fps
+  (once 37) for the vintage cake and 58 to 61 for the clusters, with pauses of
+  0.2 to 0.4 s. The version before has them too, and so does a 384x216 window, so
+  it is neither round 3 nor the graphics load. A browser was using more than one
+  processor core and the desktop most of another meanwhile. Measure once with
+  everything else closed; if the pauses stay, look for them in presenting frames.
+- Heart and square cakes have not been timed on their own.
 
 ### New light, stacking and clusters (December 2026): partly measured
 
@@ -1009,6 +1069,8 @@ a long stroke cost ~39 ms. What changed then:
 ## Known issues
 
 - White frosting looks a little grey on the shaded side of the cake.
+- A wide tier of one shape on a smaller tier of another can stick out over it
+  (a round tier over the notch of a heart); nothing warns about it.
 - Ribbon bows sparkle
   along their edges; peonies sink under piped rims.
 
@@ -1069,6 +1131,9 @@ a long stroke cost ~39 ms. What changed then:
 
 ## Milestone log
 
+- **Audit round 3: shapes, coats and stands.** Heart and square tiers that every
+  tool follows, five new coats, six cake stands, coat colours that match their
+  swatches, lighter versions of small pieces. See "Shapes, coats and stands".
 - **Audit round 1: light and colour.** New tone curve, sun and fill, so white
   icing is white and colours are clearer; the hard shadow line across the cake
   is gone. Metals and glaze reflect a painted room (`reflected_room.gdshader`,

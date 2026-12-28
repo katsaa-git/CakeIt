@@ -295,3 +295,6 @@ yellow and orange, thin peel):
 | Semi-naked coat | **Done** | Sponge layers with crumb, creamy seams, a scraped veil of icing. |
 | Buttercream | **Done** | Softer shine and fine texture instead of porcelain. |
 | Clusters | **New** | Eight mixes of the existing flowers, fruit and treats (`docs/clusters.jpg`). |
+| Heart and square tiers | **New** | Same plump edges as the round one; piping, drips and ribbons follow them. |
+| Fondant, marble, glaze, velvet, ombré coats | **New** | See `docs/shapes_coats_stands.jpg`. |
+| Cake stands | **New** | Blush scallop (as before), mint milk glass, gilded pearl, marble and brass, walnut, baker's turntable. |

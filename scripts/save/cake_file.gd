@@ -32,6 +32,7 @@ var picture: Image
 var problem: Problem = Problem.NONE
 var from_backup: bool = false
 ## The cake itself (only after `read_whole`).
+var stand_id: StringName = CakeModel.DEFAULT_STAND
 var tiers: Array[TierData] = []
 var strokes: Array[StrokeData] = []
 var decorations: Array[DecorationData] = []
@@ -49,17 +50,21 @@ func take(model: CakeModel) -> void:
 		strokes.append(stroke.duplicate_data())
 	for decoration in model.decorations:
 		decorations.append(decoration.duplicate_data())
+	stand_id = model.stand_id
 	tier_count = tiers.size()
 	item_count = strokes.size() + decorations.size()
 
 
 func put_into(model: CakeModel) -> void:
+	model.set_stand(stand_id)
 	model.replace_all(tiers, strokes, decorations)
 
 
 ## Writes the file. Safe to call from a worker thread. OK or an error.
 func write(path: String) -> Error:
 	var body := {"tiers": [], "strokes": [], "decorations": []}
+	if stand_id != CakeModel.DEFAULT_STAND:
+		body["stand"] = String(stand_id)
 	for tier in tiers:
 		body["tiers"].append(tier.to_dict())
 	for stroke in strokes:
@@ -175,6 +180,7 @@ func _fill(body: Dictionary) -> bool:
 			known[tier.id] = true
 	if tiers.is_empty():
 		return false
+	stand_id = Content.stand(StringName(str(body.get("stand", CakeModel.DEFAULT_STAND)))).id
 	# Pieces whose tier or kind is gone are left out rather than breaking the cake.
 	for entry: Variant in _list(body, "strokes"):
 		if entry is Dictionary:

@@ -4,7 +4,7 @@ extends DecorationBuilder
 ## A ribbon wrapped round the side of a tier at one height: smooth satin
 ## (optionally finished with a bow where the drag began) or sugar lace with
 ## a scalloped lower edge. Built per piece to fit its tier:
-##   DecorationData.path              start and end angle round the tier (radians)
+##   DecorationData.path              start and end round the tier (turns, see TierOutline)
 ##   DecorationData.transform.origin  y = the height of the ribbon's middle
 ##   DecorationData.transform.basis   scale = the chosen size
 ## A ribbon at the base stays at the base when the tier is resized, one at
@@ -55,7 +55,7 @@ func build() -> MeshArrays:
 
 
 func shape_key(decoration: DecorationData, tier: TierData) -> Array:
-	return [decoration.color, decoration.path.duplicate(), decoration.transform.origin.y, decoration.transform.basis.get_scale().y, tier.id if tier != null else 0]
+	return [decoration.color, decoration.path.duplicate(), decoration.transform.origin.y, decoration.transform.basis.get_scale().y, tier.id if tier != null else 0, tier.shape_id if tier != null else &"round"]
 
 
 func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
@@ -71,31 +71,32 @@ func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
 		# A full wrap overlaps itself a little where it starts (under the bow).
 		angles.y = angles.x + TAU + 0.05
 	var color := Color(decoration.color.r, decoration.color.g, decoration.color.b, 0.0)
-	var r: float = tier.radius + thickness * 0.5 + 0.003
+	var outline := TierOutline.of_tier(tier)
+	var r: float = thickness * 0.5 + 0.003
 	if style == Style.LACE:
-		_build_lace(out, angles, r, y, w, color)
+		_build_lace(out, tier, outline, angles, r, y, w, color)
 	else:
-		_build_satin(out, angles, r, y, w, color)
+		_build_satin(out, tier, outline, angles, r, y, w, color)
 	if bow:
-		var a: float = angles.x
-		var outward := Vector3(cos(a), 0.0, sin(a))
+		var a: float = outline.angle_of(angles.x)
+		var outward: Vector3 = outline.outward(a)
 		var basis := Basis(outward.cross(Vector3.UP).normalized(), outward, Vector3.UP)
 		var knot: MeshArrays = BowBuilder.make(w * 3.0, w * 0.95, thickness, color)
-		add_transformed(out, knot, Transform3D(basis, outward * (r + thickness * 0.5) + Vector3(0.0, y - w * 0.15, 0.0)))
+		add_transformed(out, knot, Transform3D(basis, outline.point(tier.radius + r + thickness * 0.5, a, y - w * 0.15, tier.radius)))
 	return out
 
 
-func _build_satin(out: MeshArrays, angles: Vector2, r: float, y: float, w: float, color: Color) -> void:
+func _build_satin(out: MeshArrays, tier: TierData, outline: TierOutline, angles: Vector2, r: float, y: float, w: float, color: Color) -> void:
 	var profile: ProfileShape = _satin_profile(thickness / (w * 0.5))
 	var colors: PackedColorArray = TubeBuilder.shaded_colors(profile, color, 0.0)
-	var segments: int = maxi(int((angles.y - angles.x) * r / 0.03), 6)
+	var segments: int = maxi(int((angles.y - angles.x) * tier.radius * outline.girth / 0.03), 6)
 	var centers := PackedVector3Array()
 	var ups := PackedVector3Array()
 	var scales := PackedFloat32Array()
 	for i in range(segments + 1):
-		var a: float = lerpf(angles.x, angles.y, float(i) / float(segments))
-		var outward := Vector3(cos(a), 0.0, sin(a))
-		centers.append(outward * r + Vector3(0.0, y, 0.0))
+		var a: float = outline.angle_of(lerpf(angles.x, angles.y, float(i) / float(segments)))
+		var outward: Vector3 = outline.outward(a)
+		centers.append(outline.point(tier.radius + r, a, y, tier.radius))
 		ups.append(outward)
 		scales.append(w * 0.5)
 	TubeBuilder.sweep(out, profile, colors, centers, ups, scales, PackedFloat32Array(), true, true)
@@ -116,8 +117,8 @@ static func _satin_profile(ratio: float) -> ProfileShape:
 ## Sugar lace: a thin sheet hugging the side, scalloped along its lower edge.
 ## The holes are cut by the lace shader from the texture coordinates
 ## (u = distance along in scallops, v = 0 at the top edge, 1 at the bottom).
-func _build_lace(out: MeshArrays, angles: Vector2, r: float, y: float, w: float, color: Color) -> void:
-	var length: float = (angles.y - angles.x) * r
+func _build_lace(out: MeshArrays, tier: TierData, outline: TierOutline, angles: Vector2, r: float, y: float, w: float, color: Color) -> void:
+	var length: float = (angles.y - angles.x) * (tier.radius + r) * outline.girth
 	var count: int = maxi(int(round(length / scallop_length)), 1)
 	var per_scallop: int = 8
 	var columns: int = count * per_scallop
@@ -126,8 +127,8 @@ func _build_lace(out: MeshArrays, angles: Vector2, r: float, y: float, w: float,
 	var start: int = out.vertex_count()
 	for i in range(columns + 1):
 		var t: float = float(i) / float(columns)
-		var a: float = lerpf(angles.x, angles.y, t)
-		var outward := Vector3(cos(a), 0.0, sin(a))
+		var a: float = outline.angle_of(lerpf(angles.x, angles.y, t))
+		var outward: Vector3 = outline.outward(a)
 		var phase: float = fmod(t * float(count), 1.0)
 		var dip: float = depth * pow(sin(phase * PI), 0.7)
 		var top: float = y + w * 0.5
@@ -137,7 +138,7 @@ func _build_lace(out: MeshArrays, angles: Vector2, r: float, y: float, w: float,
 			var h: float = lerpf(top, bottom, v)
 			# The top edge curls in to meet the cake.
 			var lift: float = thickness * (1.0 - 0.6 * pow(1.0 - v, 6.0))
-			out.add_vertex(outward * (r - thickness * 0.5 + lift) + Vector3(0.0, h, 0.0), outward, color, Vector2(t * float(count), v))
+			out.add_vertex(outline.point(tier.radius + r - thickness * 0.5 + lift, a, h, tier.radius), outward, color, Vector2(t * float(count), v))
 	for i in range(columns):
 		for k in range(rows):
 			var a: int = start + i * (rows + 1) + k

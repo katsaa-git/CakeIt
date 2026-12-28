@@ -120,6 +120,7 @@ func _snapshot() -> CakeFile:
 	for property: StringName in [&"id", &"cake_name", &"created", &"edited", &"tier_count", &"item_count", &"picture"]:
 		copy.set(property, current.get(property))
 	# The lists move over: `current` only keeps the card.
+	copy.stand_id = current.stand_id
 	copy.tiers = current.tiers
 	copy.strokes = current.strokes
 	copy.decorations = current.decorations

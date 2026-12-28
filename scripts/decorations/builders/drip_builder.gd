@@ -4,8 +4,8 @@ extends DecorationBuilder
 ## Ganache drip: a glossy pool along a tier's top edge that rolls over the
 ## rim and runs down the side in drips of different lengths, each ending in
 ## a heavy, round drop. Neighbouring drips run into each other at the rim. Built per decoration from the tier's size and the rim
-## angles the player dragged across (`DecorationData.path`: start and end,
-## radians, unwrapped), so it always fits the tier, even after resizing.
+## the player dragged along (`DecorationData.path`: start and end as turns, see
+## TierOutline, unwrapped), so it always fits the tier, even after resizing.
 
 ## How far in from the edge the pool on top reaches, in game units.
 @export_range(0.05, 1.0) var pool_width: float = 0.24
@@ -39,7 +39,7 @@ static func span(path: PackedFloat32Array) -> Vector2:
 
 
 func shape_key(decoration: DecorationData, tier: TierData) -> Array:
-	return [decoration.color, decoration.path.duplicate(), decoration.transform.origin.y, decoration.transform.basis.get_scale().y, tier.id if tier != null else 0]
+	return [decoration.color, decoration.path.duplicate(), decoration.transform.origin.y, decoration.transform.basis.get_scale().y, tier.id if tier != null else 0, tier.shape_id if tier != null else &"round"]
 
 
 func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
@@ -48,15 +48,18 @@ func build_unique(decoration: DecorationData, tier: TierData) -> MeshArrays:
 		return out
 	var color := Color(decoration.color.r, decoration.color.g, decoration.color.b, 0.0)
 	var range_angles: Vector2 = span(decoration.path)
+	var outline := TierOutline.of_tier(tier)
+	# Length of edge per radian.
+	var per_turn: float = tier.radius * outline.girth
 	var full: bool = range_angles.y - range_angles.x >= TAU - 0.001
 	_build_pool(out, tier, range_angles, color, full)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = decoration.rng_seed
-	var arc: float = (range_angles.y - range_angles.x) * tier.radius
+	var arc: float = (range_angles.y - range_angles.x) * per_turn
 	var count: int = maxi(int(arc / drip_spacing), 1)
 	for k in range(count):
 		var t: float = (float(k) + 0.5) / float(count) if not full else float(k) / float(count)
-		var angle: float = range_angles.x + (range_angles.y - range_angles.x) * t + rng.randf_range(-0.3, 0.3) * drip_spacing / tier.radius
+		var angle: float = range_angles.x + (range_angles.y - range_angles.x) * t + rng.randf_range(-0.3, 0.3) * drip_spacing / per_turn
 		var length: float = rng.randf_range(drip_min, drip_max)
 		# Every few drips a short one, like real ganache.
 		if rng.randf() < 0.3:
@@ -70,6 +73,7 @@ func _build_pool(out: MeshArrays, tier: TierData, angles: Vector2, color: Color,
 	var r: float = tier.radius
 	var h: float = tier.height
 	var th: float = thickness
+	var outline := TierOutline.of_tier(tier)
 	# Poured all the way round, the ganache covers the whole top; a partial
 	# drip only spreads a band in from the edge.
 	var reach: float = r if full else minf(pool_width, r)
@@ -86,18 +90,17 @@ func _build_pool(out: MeshArrays, tier: TierData, angles: Vector2, color: Color,
 	points.append(Vector2(r - reach, h + th * (0.6 if full else 0.05)))
 	var profile: Dictionary = LatheMesh.smooth_profile(points)
 	var normals: PackedVector2Array = profile["normals"]
-	var segments: int = maxi(int((angles.y - angles.x) * r / 0.025), 4)
+	var segments: int = maxi(int((angles.y - angles.x) * r * outline.girth / 0.025), 4)
 	var stride: int = segments + 1
 	for i in range(points.size()):
 		for j in range(stride):
 			var a: float = lerpf(angles.x, angles.y, float(j) / float(segments))
-			var c: float = cos(a)
-			var s: float = sin(a)
+			var angle: float = outline.angle_of(a)
 			# The hem sags unevenly between the drips.
 			var y: float = points[i].y
 			if y < h:
 				y = h - (h - y) * _hem(a, r)
-			out.add_vertex(Vector3(points[i].x * c, y, points[i].x * s), Vector3(normals[i].x * c, normals[i].y, normals[i].x * s).normalized(), color, SweetSkin.chart(SweetSkin.Kind.GLAZE, Vector2(0.5, 0.5)))
+			out.add_vertex(outline.point(points[i].x, angle, y, r), outline.direction(normals[i].x, normals[i].y, angle).normalized(), color, SweetSkin.chart(SweetSkin.Kind.GLAZE, Vector2(0.5, 0.5)))
 	for i in range(points.size() - 1):
 		for j in range(segments):
 			var a: int = i * stride + j
@@ -137,6 +140,7 @@ func _build_drip(out: MeshArrays, tier: TierData, angle: float, length: float, w
 	const CAP: int = 5
 	const SOFT: float = 0.022
 	const START: float = 0.0185
+	var outline := TierOutline.of_tier(tier)
 	var half: float = width * 0.5
 	var drop: float = half * 1.2
 	var straight: float = START + maxf(length + 0.05 - drop, half)
@@ -164,14 +168,14 @@ func _build_drip(out: MeshArrays, tier: TierData, angle: float, length: float, w
 			var bead: float = depth * sqrt(maxf(1.0 - x * x, 0.0)) if depth > 0.0 else depth
 			if j == 0 or j == COLUMNS:
 				bead = minf(bead, -0.004)
-			var a: float = angle + x * reach / tier.radius
+			var a: float = angle + x * reach / (tier.radius * outline.girth)
 			var stand: float = bead
 			if down < 0.16:
 				var skirt: float = _skirt(down / _hem(a, tier.radius))
 				# Where the drip is not above the pool it dips just under it.
 				stand = _melt(bead, skirt, SOFT) - 0.004 * (1.0 - smoothstep(-SOFT, 0.0, bead - skirt))
 			var r: float = tier.radius + maxf(stand, -0.004)
-			out.add_vertex(Vector3(cos(a) * r, tier.height - down, sin(a) * r), Vector3(cos(a), 0.0, sin(a)), color, SweetSkin.chart(SweetSkin.Kind.GLAZE, Vector2(0.5, 0.5)))
+			out.add_vertex(outline.point(r, outline.angle_of(a), tier.height - down, tier.radius), outline.outward(outline.angle_of(a)), color, SweetSkin.chart(SweetSkin.Kind.GLAZE, Vector2(0.5, 0.5)))
 	var stride: int = COLUMNS + 1
 	for i in range(rows):
 		for j in range(COLUMNS):

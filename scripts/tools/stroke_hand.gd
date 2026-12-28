@@ -317,6 +317,9 @@ func _apply() -> void:
 					ridden.transform = _slide_rider(ridden.transform, held.before, tier)
 				_riders_now[i] = ridden
 		var live: bool = held.cost < LIVE_BUILD_USEC and _held.size() <= 4
+		if not live and _held.size() == 1 and StrokeMoves.is_wide(held.before) and not TierOutline.of_tier(tier).is_round:
+			# A ring round a heart or a square cannot be shown by just turning it.
+			live = held.cost < LIVE_BUILD_USEC * 3
 		if live or (_held.size() == 1 and held.built.radius != next.radius):
 			_build(held)
 			_show(held)
@@ -332,7 +335,7 @@ func _move_for(held: Held, tier: TierData, free: bool) -> StrokeMoves.Move:
 	var wide: bool = StrokeMoves.is_wide(held.before)
 	var middle: Vector3 = StrokeMoves.middle_of(held.before)
 	move.tier_id = held.before.tier_id
-	move.from = StrokeMoves.Chart.new(tier, not on_top, atan2(middle.z, middle.x))
+	move.from = StrokeMoves.Chart.new(tier, not on_top, TierOutline.of_tier(tier).turn_at(middle))
 	move.to = move.from
 	var c: Vector3 = move.from.to(middle)
 	move.from_at = Vector2(c.x, c.y)
@@ -346,7 +349,7 @@ func _move_for(held: Held, tier: TierData, free: bool) -> StrokeMoves.Move:
 		# beside it.
 		var goal: TierData = context.model.tier_by_id(_target.tier_id)
 		var at: Vector3 = _target.local_position
-		move.to = StrokeMoves.Chart.new(goal, not _target_on_top, atan2(at.z, at.x))
+		move.to = StrokeMoves.Chart.new(goal, not _target_on_top, TierOutline.of_tier(goal).turn_at(at))
 		move.tier_id = _target.tier_id
 		if held.before.rest_id != 0:
 			# Off the piece it was piped on, down onto the cake.
@@ -366,7 +369,10 @@ func _slide_rider(xform: Transform3D, under: StrokeData, tier: TierData) -> Tran
 	spot.points = PackedVector3Array([xform.origin])
 	spot.normals = PackedVector3Array([Vector3.UP])
 	var moved: StrokeData = StrokeMoves.slid(spot, tier, _around, _across, under)
-	return Transform3D(Basis(Vector3.UP, _around) * xform.basis, moved.points[0])
+	var outline := TierOutline.of_tier(tier)
+	if outline.is_round:
+		return Transform3D(Basis(Vector3.UP, _around) * xform.basis, moved.points[0])
+	return Transform3D(outline.carried(xform, _around, tier.radius).basis, moved.points[0])
 
 
 static func _same_shape(a: StrokeData, b: StrokeData) -> bool:
@@ -411,6 +417,12 @@ func _show_stiff(held: Held) -> void:
 	var q: Vector3 = b.points[i]
 	if Vector2(p.x, p.z).length() > 0.05 and Vector2(q.x, q.z).length() > 0.05:
 		turn = wrapf(atan2(p.z, p.x) - atan2(q.z, q.x), -PI, PI)
+	var tier: TierData = context.model.tier_by_id(b.tier_id)
+	var outline := TierOutline.of_tier(tier)
+	if not outline.is_round and not StrokeMoves.is_on_top(b):
+		var n: Vector3 = outline.outward(atan2(p.z, p.x))
+		var m: Vector3 = outline.outward(atan2(q.z, q.x))
+		turn = wrapf(atan2(n.z, n.x) - atan2(m.z, m.x), -PI, PI)
 	var grow: float = 1.0
 	if StrokeMoves.is_on_top(a) and StrokeMoves.is_wide(a):
 		grow = Vector2(q.x, q.z).length() / maxf(Vector2(p.x, p.z).length(), 0.01)
@@ -539,8 +551,9 @@ func drag_to(screen_position: Vector2) -> void:
 	var from: Vector3 = _grab.local_position
 	var to: Vector3 = hit.local_position
 	if Vector2(to.x, to.z).length() > 0.06:
-		_around = wrapf(atan2(from.z, from.x) - atan2(to.z, to.x), -PI, PI)
-	var chart := StrokeMoves.Chart.new(tier, not _grab_on_top, atan2(from.z, from.x))
+		var outline := TierOutline.of_tier(tier)
+		_around = wrapf(outline.turn_at(from) - outline.turn_at(to), -PI, PI)
+	var chart := StrokeMoves.Chart.new(tier, not _grab_on_top, TierOutline.of_tier(tier).turn_at(from))
 	var a: Vector3 = chart.to(from)
 	var b: Vector3 = chart.to(to)
 	_across = _limit(b.y - a.y if not _grab_on_top else Vector2(b.x, b.y).length() - Vector2(a.x, a.y).length())

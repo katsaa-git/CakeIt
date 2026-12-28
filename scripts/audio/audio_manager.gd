@@ -248,6 +248,7 @@ func attach(main: Node) -> void:
 	if tiers != null:
 		tiers.tier_removed.connect(func() -> void: play(&"undo", -6.0, 0.8))
 		tiers.tier_resized.connect(func(_id: int) -> void: play(&"pat", -4.0, 0.7))
+		tiers.stand_changed.connect(func() -> void: play(&"pat", -3.0, 0.5))
 	tools.undo_performed.connect(func(_c: CakeCommand) -> void: play(&"undo", -6.0))
 	tools.redo_performed.connect(func(_c: CakeCommand) -> void: play(&"redo", -6.0))
 	context.tool_changed.connect(func(_t: StringName) -> void: play(&"tok", -6.0))

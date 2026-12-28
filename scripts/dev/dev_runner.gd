@@ -83,6 +83,10 @@ func _run() -> void:
 			await _light_trial()
 			get_tree().quit()
 			return
+		"shapes":
+			await _shape_shots(context)
+			get_tree().quit()
+			return
 		"fx":
 			await _wait_for_cake(context)
 			await _fx_shots(context)
@@ -109,6 +113,7 @@ func _run() -> void:
 			return
 		"stack_bench":
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			Engine.max_fps = 0
 			await _build_stacks(context)
 			await _stack_bench(context)
 		"vintage_bench":
@@ -275,6 +280,58 @@ func _take_shots(context: EditorContext) -> void:
 		var path: String = folder.path_join("%s_%s.png" % [args.get("scenario", "empty"), angle_name])
 		image.save_png(path)
 		print("SHOT ", path)
+
+
+## Round 3: --what=coats (every coat on every stand), or a cake decorated
+## while round and then turned into a heart and a square.
+func _shape_shots(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var commands: CommandStack = context.commands
+	var shots: String = args["shots"]
+	DirAccess.make_dir_recursive_absolute(shots)
+	main.get("hud").call("set_interface_visible", false)
+	var snap: Callable = func(title: String) -> void:
+		await _wait_for_cake(context)
+		await get_tree().create_timer(0.9).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [shots, title])
+	(main.get("tools") as ToolController).set_enabled(false)
+	if args.get("what", "") == "coats":
+		var stands: Array[StandDefinition] = Content.stands()
+		var colors: Array[Color] = [Color("f3b6c3"), Color("e88fa5"), Color("f0b7a4"), Color("a9cfe6"), Color("8f9aa8"), Color("e26d86"), Color("b48ad0")]
+		commands.run(TierCommands.ResizeTier.new(model, model.tiers[0].id, 1.5, 1.15))
+		await get_tree().create_timer(1.0).timeout
+		for i in range(CoatStyle.all().size()):
+			var style: CoatStyle = CoatStyle.all()[i]
+			var tier: TierData = model.tiers[0]
+			commands.run(TierCommands.ResizeTier.new(model, tier.id, 1.5, 1.15, TierOutline.SHAPES[i % 3]))
+			commands.run(TierCommands.CoatTier.new(model, tier.id, colors[i], style.id != CoatStyle.NAKED, style.smoothness, false, 0.0, style.id))
+			commands.run(TierCommands.ChangeStand.new(model, stands[i % stands.size()].id))
+			await snap.call("coat_%d_%s" % [i, style.id])
+			if i < stands.size():
+				context.camera.pitch_goal = 0.06
+				await snap.call("stand_%d_%s" % [i, stands[i].id])
+				context.camera.pitch_goal = 0.42
+		return
+	match String(args.get("cake", "vintage")):
+		"sweets":
+			_build_sweets_cake(context)
+		"decorated":
+			_build_decorated(context)
+		"stacks":
+			await _build_stacks(context)
+		_:
+			_build_vintage_cake(context)
+	await _wait_for_cake(context)
+	for shape_id: StringName in [&"round", &"heart", &"square"]:
+		for tier in model.tiers.duplicate():
+			commands.run(TierCommands.ResizeTier.new(model, tier.id, tier.radius, tier.height, shape_id))
+		await snap.call("%s_%s" % [args.get("cake", "vintage"), shape_id])
+		if shape_id != &"round":
+			var pitch: float = context.camera.pitch_goal
+			context.camera.pitch_goal = 1.2
+			await snap.call("%s_%s_top" % [args.get("cake", "vintage"), shape_id])
+			context.camera.pitch_goal = pitch
 
 
 func _light_trial() -> void:
@@ -694,7 +751,7 @@ func _input_test(context: EditorContext) -> void:
 	_expect(model.tiers.size() == 1, "undo add tier")
 	# --part=e2,keeping runs only those groups.
 	var wanted: PackedStringArray = String(args.get("part", "")).split(",", false)
-	for group: String in ["tools", "decorations", "e2", "techniques", "arrange", "building", "spatula", "sound", "keeping"]:
+	for group: String in ["tools", "decorations", "e2", "techniques", "arrange", "building", "shapes", "spatula", "sound", "keeping"]:
 		if wanted.is_empty() or group in wanted:
 			await call("_input_test_" + group, context)
 	print("INPUT_TEST %s (%d failures)" % ["PASSED" if _input_failures == 0 else "FAILED", _input_failures])
@@ -2704,6 +2761,130 @@ func _same_as_canvas(context: EditorContext, tier: TierData) -> bool:
 
 
 ## Pieces on pieces, leaning, clusters, and changing piping afterwards.
+## Presses a button of the interface by what it says.
+func _press_button(text: String) -> bool:
+	for node: Node in (main.get("hud") as Node).find_children("*", "Button", true, false):
+		var button := node as Button
+		if button.text == text and button.is_visible_in_tree() and not button.disabled:
+			await _click(get_viewport().get_final_transform() * button.get_global_rect().get_center())
+			await _wait_frames(3)
+			return true
+	return false
+
+
+func _input_test_shapes(context: EditorContext) -> void:
+	var model: CakeModel = context.model
+	var tools: ToolController = main.get("tools")
+	var folder: String = args.get("shots", "")
+	context.turntable.stop()
+	context.turntable.angle = 0.0
+	context.commands.run(TierCommands.ClearAll.new(model))
+	tools.select_tool(&"tiers")
+	await _wait_frames(20)
+	for wanted: Array in [["Square", &"square"], ["Heart", &"heart"]]:
+		_expect(await _press_button(wanted[0]) and model.tiers[0].shape_id == wanted[1], "the %s button makes the tier a %s" % [wanted[0], wanted[1]])
+		context.commands.run(TierCommands.ClearAll.new(model))
+		var tier: TierData = model.tiers[0]
+		var outline := TierOutline.of_tier(tier)
+		await _wait_frames(80)
+		if folder != "":
+			_save_shot(folder, "shapes_%s_shelf" % wanted[1])
+
+		# Guided piping with swags, dragged along the side.
+		tools.select_tool(&"pipe")
+		context.set_guide(PipingGuides.Mode.GUIDED)
+		context.set_repeat_around(false)
+		await _wait_frames(4)
+		var front: float = outline.turn_of(_front_angle(context))
+		var along: Callable = func(from: float, to: float, y: float) -> Array[Vector2]:
+			var path: Array[Vector2] = []
+			for i in range(41):
+				path.append(_screen_of(context, outline.point(tier.radius, outline.angle_of(front + lerpf(from, to, float(i) / 40.0)), y, tier.radius)))
+			return path
+		var count: int = model.strokes.size()
+		if folder != "":
+			_save_shot(folder, "shapes_%s_pipe" % wanted[1])
+		await _drag(along.call(-0.35, 0.45, 0.07))
+		_expect(model.strokes.size() == count + 1, "%s: a guided drag pipes" % wanted[1])
+		if model.strokes.size() > count:
+			var off: float = 0.0
+			for p in model.strokes[count].points:
+				off = maxf(off, absf(outline.round_radius(p, tier.radius) - tier.radius))
+			_expect(off < 0.08, "%s: along the foot of the side (%.3f off)" % [wanted[1], off])
+
+		# The same again all round the cake.
+		context.set_guide(PipingGuides.Mode.FREE)
+		context.set_repeat_around(true)
+		await _wait_frames(3)
+		count = model.strokes.size()
+		await _drag(along.call(-0.12, 0.2, 0.6))
+		await _wait_frames(4)
+		_expect(model.strokes.size() == count + context.copies(), "%s: piped %d times round it" % [wanted[1], context.copies()])
+		var worst: float = 0.0
+		for i in range(count, model.strokes.size()):
+			for p in model.strokes[i].points:
+				worst = maxf(worst, absf(outline.round_radius(p, tier.radius) - tier.radius))
+		_expect(worst < 0.03, "%s: every copy lies on its side (%.3f off)" % [wanted[1], worst])
+		context.set_repeat_around(false)
+
+		# A whole ring with one click.
+		context.set_guide(PipingGuides.Mode.RING)
+		await _wait_frames(3)
+		count = model.strokes.size()
+		await _click(_screen_of(context, outline.point(tier.radius - 0.1, outline.angle_of(front), tier.height, tier.radius)))
+		await _wait_frames(200)
+		_expect(model.strokes.size() == count + 1, "%s: a full ring on top" % wanted[1])
+		context.set_guide(PipingGuides.Mode.GUIDED)
+
+		# Drip from the rim.
+		tools.select_tool(&"decorate")
+		context.set_decoration(Content.decoration(&"ganache_drip"))
+		context.set_color(Color(0.33, 0.18, 0.11))
+		await _wait_frames(3)
+		count = model.decorations.size()
+		await _drag(along.call(-0.6, 0.6, tier.height - 0.03))
+		_expect(model.decorations.size() == count + 1, "%s: ganache drips from its rim" % wanted[1])
+
+		# Spatula.
+		tools.select_tool(&"spatula")
+		context.set_spatula_mode(SpatulaTool.Mode.values()[0])
+		context.set_color(Color(0.62, 0.8, 0.9))
+		await _wait_frames(3)
+		await _drag(along.call(-0.3, 0.3, 0.35))
+		await _wait_frames(6)
+		_expect(model.tiers[0].has_paint(), "%s: the spatula paints it" % wanted[1])
+		await _wait_frames(40)
+		if folder != "":
+			_save_shot(folder, "shapes_%s_used" % wanted[1])
+		context.set_color(Color(0.97, 0.78, 0.81))
+		tools.select_tool(&"tiers")
+		await _wait_frames(4)
+	var before: String = CommandTests.snapshot(model)
+	_expect(await _press_button("Round") and model.tiers[0].shape_id == &"round", "and round again")
+	_send_key(KEY_Z, true)
+	await _wait_frames(3)
+	_expect(CommandTests.snapshot(model) == before, "undo gives the heart back with everything on it")
+	_expect(await _press_button("›") and model.stand_id == Content.stands()[1].id, "the arrow brings the next stand")
+	_expect(await _press_button("‹") and model.stand_id == Content.stands()[0].id, "and back")
+
+	# Coats.
+	context.commands.run(TierCommands.ClearAll.new(model))
+	tools.select_tool(&"coat")
+	await _wait_frames(4)
+	_expect(await _press_button("Mirror glaze") and context.coat_style == &"glaze", "mirror glaze is on the coat shelf")
+	await _click(_front_of(context, model.tiers[0], 0.5))
+	_expect(CoatStyle.of_tier(model.tiers[0]).id == &"glaze", "a click pours it")
+	await _wait_frames(75)
+	if folder != "":
+		_save_shot(folder, "shapes_glaze")
+	tools.select_tool(&"spatula")
+	context.set_spatula_mode(SpatulaTool.Mode.TEXTURE)
+	await _wait_frames(3)
+	var steps: int = context.commands.undo_count()
+	await _click(_front_of(context, model.tiers[0], 0.5))
+	_expect(context.commands.undo_count() == steps, "glaze cannot be combed")
+
+
 func _input_test_building(context: EditorContext) -> void:
 	var model: CakeModel = context.model
 	var tools: ToolController = main.get("tools")

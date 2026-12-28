@@ -167,6 +167,10 @@ func press(hit: CakePicker.Hit, _screen_position: Vector2) -> bool:
 	if not tier.coated and mode() >= Mode.TEXTURE:
 		context.toast("Give this tier a smooth coat first (C), then shape it")
 		return true
+	var style: CoatStyle = CoatStyle.of_tier(tier)
+	if tier.coated and not style.takes_combing and mode() >= Mode.TEXTURE:
+		context.toast("%s is already set: use the spatula on a buttercream coat (C)" % style.title)
+		return true
 	if mode() == Mode.BLEND and not tier.has_paint():
 		context.toast("Nothing to blend yet: add a few dabs of colour first")
 		return true
@@ -265,7 +269,7 @@ func _follow(hit: CakePicker.Hit, screen_position: Vector2) -> float:
 func _step_to(point: Vector3) -> float:
 	var tier: TierData = context.model.tier_by_id(_tier_id)
 	var edge: float = TierShape.get_shape(tier.shape_id).edge_radius(tier)
-	var goal: Vector3 = snap_to(point, tier.radius, tier.height, edge)
+	var goal: Vector3 = snap_to(point, tier.radius, tier.height, edge, TierOutline.of_tier(tier))
 	if not _has_last:
 		_has_last = true
 		_last = goal
@@ -295,7 +299,7 @@ func _step_to(point: Vector3) -> float:
 	var start: Vector3 = _last
 	var travelled: float = 0.0
 	for i in range(steps):
-		var next: Vector3 = snap_to(start.lerp(goal, float(i + 1) / float(steps)), tier.radius, tier.height, edge)
+		var next: Vector3 = snap_to(start.lerp(goal, float(i + 1) / float(steps)), tier.radius, tier.height, edge, TierOutline.of_tier(tier))
 		travelled += _last.distance_to(next)
 		_paint_step(_last, next, tier, edge)
 		_last = next
@@ -306,7 +310,7 @@ func _paint_step(from: Vector3, to: Vector3, tier: TierData, edge: float) -> voi
 	if _canvas == null:
 		return
 	var dab := _new_dab(from, to)
-	var normal: Vector3 = normal_of(to, tier.radius, tier.height, edge)
+	var normal: Vector3 = normal_of(to, tier.radius, tier.height, edge, TierOutline.of_tier(tier))
 	var way: Vector3 = to - from
 	way -= normal * way.dot(normal)
 	if way.length_squared() > 1e-8:
@@ -328,9 +332,8 @@ func _oval(at: Vector3, tier: TierData, edge: float) -> void:
 	_is_oval = true
 	var dab := _new_dab(at, at)
 	dab.oval = true
-	var normal: Vector3 = normal_of(at, tier.radius, tier.height, edge)
-	var outward := Vector3(at.x, 0.0, at.z)
-	outward = outward.normalized() if outward.length() > 0.02 else Vector3.RIGHT
+	var normal: Vector3 = normal_of(at, tier.radius, tier.height, edge, TierOutline.of_tier(tier))
+	var outward: Vector3 = TierOutline.of_tier(tier).outward(atan2(at.z, at.x)) if Vector2(at.x, at.z).length() > 0.02 else Vector3.RIGHT
 	var way: Vector3 = Vector3.UP if normal.y < 0.7 else outward
 	# No two presses are quite alike.
 	way = way.rotated(normal, sin(_seed * 12.9) * 0.16)
@@ -419,9 +422,8 @@ func work_path(tier_id: int, points: PackedVector3Array) -> void:
 
 # --- The tier's surface (the twins of `snap` and `normal_at` in the paint program) ---
 
-static func snap_to(p: Vector3, tier_radius: float, tier_height: float, edge: float) -> Vector3:
-	var r: float = Vector2(p.x, p.z).length()
-	var out: Vector2 = Vector2(p.x, p.z) / r if r > 0.00001 else Vector2.RIGHT
+static func snap_to(p: Vector3, tier_radius: float, tier_height: float, edge: float, outline: TierOutline = TierOutline.of(&"round")) -> Vector3:
+	var r: float = outline.round_radius(p, tier_radius)
 	var core := Vector2(minf(r, tier_radius - edge), minf(p.y, tier_height - edge))
 	var away: Vector2 = Vector2(r, p.y) - core
 	var s: Vector2
@@ -433,15 +435,14 @@ static func snap_to(p: Vector3, tier_radius: float, tier_height: float, edge: fl
 		s = Vector2(r, tier_height)
 	else:
 		s = Vector2(tier_radius, p.y)
-	return Vector3(out.x * s.x, maxf(s.y, 0.0), out.y * s.x)
+	return outline.point(s.x, atan2(p.z, p.x), maxf(s.y, 0.0), tier_radius)
 
 
-static func normal_of(p: Vector3, tier_radius: float, tier_height: float, edge: float) -> Vector3:
-	var r: float = Vector2(p.x, p.z).length()
-	var out: Vector2 = Vector2(p.x, p.z) / r if r > 0.00001 else Vector2.RIGHT
+static func normal_of(p: Vector3, tier_radius: float, tier_height: float, edge: float, outline: TierOutline = TierOutline.of(&"round")) -> Vector3:
+	var r: float = outline.round_radius(p, tier_radius)
 	var n := Vector2(maxf(r - tier_radius + edge, 0.0), maxf(p.y - tier_height + edge, 0.0))
 	n = n.normalized() if n.length_squared() > 1e-10 else Vector2(0.0, 1.0)
-	return Vector3(out.x * n.x, n.y, out.y * n.x)
+	return outline.direction(n.x, n.y, atan2(p.z, p.x))
 
 
 # --- The tool in the hand -------------------------------------------------------------

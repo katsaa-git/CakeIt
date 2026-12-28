@@ -250,7 +250,7 @@ func _show_guide(hit: CakePicker.Hit) -> CakePicker.Hit:
 		hit = _guided(hit)
 		line = _line
 	_guide_ring.show_line(line, context.model.tier_base_y(line.tier_id) if line != null else 0.0, context.turntable.spin_root)
-	_guide_ring.show_spots(context.copies() if _builder == null and (hit == null or hit.kind != &"decoration") else 1, hit, context.turntable.spin_root)
+	_guide_ring.show_spots(context.copies() if _builder == null and (hit == null or hit.kind != &"decoration") else 1, hit, context.turntable.spin_root, context.model.tier_by_id(hit.tier_id) if hit != null else null)
 	return hit
 
 
@@ -261,10 +261,10 @@ func _begin_ring(hit: CakePicker.Hit) -> bool:
 		return false
 	# (Swags begin at a point.)
 	var start: CakePicker.Hit = PipingGuides.moved_to(hit, line, context.model, context.turntable.spin_root, INF)
-	var angle: float = atan2(hit.cake_position.z, hit.cake_position.x)
+	var angle: float = line.turn_at(hit.cake_position)
 	# Set off toward the right of the screen.
 	var right: Vector3 = context.turntable.spin_root.global_basis.inverse() * context.camera.global_basis.x
-	var way: float = 1.0 if right.dot(Vector3(-sin(angle), 0.0, cos(angle))) >= 0.0 else -1.0
+	var way: float = 1.0 if right.dot(line.point(angle + 0.01) - line.point(angle - 0.01)) >= 0.0 else -1.0
 	var ring: Dictionary = PipingGuides.ring(line, angle, way, context.recipe(), context.size, context.spacing)
 	_begin(start, ring["spacing"], (ring["pressures"] as PackedFloat32Array)[0])
 	if _builder == null:
@@ -335,7 +335,7 @@ func _begin(hit: CakePicker.Hit, spacing: float = -1.0, pressure: float = -1.0) 
 	_live.setup(_builder, view.strokes.material)
 	view.add_child(_live)
 	if _ring.is_empty() and pressure <= 0.0 and hit.kind != &"decoration":
-		_live.repeat(context.copies())
+		_live.repeat(context.copies(), context.model.tier_by_id(_tier_id), hit.local_position)
 	_press_time = 0.0
 	_speed = 0.0
 	_dwell_time = 0.0
@@ -466,12 +466,12 @@ func _continue(delta: float, hit: CakePicker.Hit) -> void:
 ## Keeps count of how far round a guided line has gone. Once it is back where
 ## it began it ends there by itself, so nothing is piped over the start.
 func _close_ring(from: Vector3, to: Vector3) -> bool:
-	_swept += wrapf(atan2(to.z, to.x) - atan2(from.z, from.x), -PI, PI)
+	_swept += wrapf(_line.turn_at(to) - _line.turn_at(from), -PI, PI)
 	var recipe: TipDefinition = _builder.tip
 	var gap: float = context.size * 0.2
 	if recipe.behavior == TipDefinition.Behavior.STAMP:
 		gap = recipe.stamp_spacing * _builder.radius * _builder.spacing_scale * 0.6
-	if absf(_swept) < TAU - gap / _line.radius:
+	if absf(_swept) < TAU - gap / (_line.radius * _line.outline.girth):
 		return false
 	_closed = true
 	_finish()
@@ -498,7 +498,7 @@ func _pressure() -> float:
 		thinning = _builder.tip.speed_thinning * smoothstep(0.3, 2.0, relative_speed)
 	var swell: float = 1.0
 	if _line != null and _line.is_curved():
-		swell = _line.pressure(atan2(_path_point.z, _path_point.x))
+		swell = _line.pressure(_line.turn_at(_path_point))
 	return pop * (1.0 - thinning) * (1.0 + _dwell_extra) * swell
 
 
@@ -549,8 +549,21 @@ func _offer_copies(stroke: StrokeData, builder: StrokeBuilder, live: LiveStroke)
 	var nodes: Array[Node3D] = live.copy_nodes()
 	if not nodes.is_empty():
 		stroke.set_id = stroke.id
+	var tier: TierData = context.model.tier_by_id(stroke.tier_id)
 	for i in range(nodes.size()):
 		var turn: float = TAU * float(i + 1) / float(nodes.size() + 1)
+		if not TierOutline.of_tier(tier).is_round:
+			# Bent to where it lies, so it is made afresh.
+			var bent: StrokeData = StrokeMoves.repeated(stroke, tier, turn)
+			bent.id = context.model.new_id()
+			var again := StrokeBuilder.for_stroke(bent, Content.recipe(bent.tip_id, bent.technique_id))
+			for k in range(bent.points.size()):
+				again.add_sample(bent.points[k], bent.normals[k], bent.pressures[k])
+			again.finish()
+			context.view.offer_geometry(bent.id, again.pieces, again.collision_faces)
+			nodes[i].visible = false
+			out.append(bent)
+			continue
 		var copy: StrokeData = stroke.turned(turn)
 		copy.id = context.model.new_id()
 		var pieces: Array[MeshArrays] = []

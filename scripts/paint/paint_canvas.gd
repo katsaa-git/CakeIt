@@ -31,7 +31,12 @@ var textures: Array[Texture2DRD] = []
 ## Tier size: radius, height, edge radius.
 var shape := Vector3(1.0, 1.0, 0.05)
 
+## Shared outline pictures: shape -> RID.
+static var _outline_maps: Dictionary = {}
+var outline: TierOutline = TierOutline.of(&"round")
+
 var _pictures: Array[RID] = []
+var _shape_id: StringName = &""
 var _paint_sets: Array[RID] = []
 var _half_sets: Array = []
 ## What the current stroke changed, per part. The side's columns may run past
@@ -108,9 +113,10 @@ static func shut_down() -> void:
 		if canvas != null:
 			_free_pictures(canvas.textures, canvas._pictures)
 	_canvases.clear()
-	for rid: RID in _base + _mask + [_sampler, _buffer, _paint_shader, _half_shader]:
+	for rid: RID in _outline_maps.values() + _base + _mask + [_sampler, _buffer, _paint_shader, _half_shader]:
 		if rid.is_valid():
 			_device.free_rid(rid)
+	_outline_maps.clear()
 	_base.clear()
 	_mask.clear()
 	_device = null
@@ -146,6 +152,18 @@ func _init() -> void:
 		var texture := Texture2DRD.new()
 		texture.texture_rd_rid = picture
 		textures.append(texture)
+	set_outline(&"round")
+
+
+## Which outline the tier has.
+func set_outline(shape_id: StringName) -> void:
+	if shape_id == _shape_id or _device == null:
+		return
+	_shape_id = shape_id
+	outline = TierOutline.of(shape_id)
+	for old in _paint_sets:
+		_device.free_rid(old)
+	_paint_sets.clear()
 	for part in range(2):
 		var numbers := RDUniform.new()
 		numbers.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
@@ -153,7 +171,18 @@ func _init() -> void:
 		numbers.add_id(_buffer)
 		_paint_sets.append(_device.uniform_set_create([
 			_sampled(0, _base[0]), _sampled(1, _base[1]), _sampled(2, _base[2]), _sampled(3, _base[3]),
-			_stored(4, _half_sets[part][0][0]), _stored(5, _half_sets[part + 2][0][0]), _stored(6, _mask[part]), numbers], _paint_shader, 0))
+			_stored(4, _half_sets[part][0][0]), _stored(5, _half_sets[part + 2][0][0]), _stored(6, _mask[part]), numbers, _sampled(8, _outline_map(shape_id))], _paint_shader, 0))
+
+
+static func _outline_map(shape_id: StringName) -> RID:
+	if not _outline_maps.has(shape_id):
+		var format := RDTextureFormat.new()
+		format.width = TierOutline.STEPS
+		format.height = 1
+		format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
+		format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+		_outline_maps[shape_id] = _device.texture_create(format, RDTextureView.new(), [TierOutline.of(shape_id).image().get_data()])
+	return _outline_maps[shape_id]
 
 
 func _notification(what: int) -> void:
@@ -305,9 +334,9 @@ func _reach(dab: Dab) -> float:
 func _side_area(dab: Dab) -> Rect2i:
 	var size: Vector2i = FrostPaint.SIZES[FrostPaint.Part.SIDE]
 	var reach: float = _reach(dab)
-	var inner: float = minf(Vector2(dab.from.x, dab.from.z).length(), Vector2(dab.to.x, dab.to.z).length())
-	if inner + reach < shape.x - shape.z:
+	if maxf(outline.round_radius(dab.from, shape.x), outline.round_radius(dab.to, shape.x)) + reach < shape.x - shape.z:
 		return Rect2i()
+	var inner: float = minf(Vector2(dab.from.x, dab.from.z).length(), Vector2(dab.to.x, dab.to.z).length())
 	var low: int = clampi(floori((minf(dab.from.y, dab.to.y) - reach) / shape.y * size.y), 0, size.y)
 	var high: int = clampi(ceili((maxf(dab.from.y, dab.to.y) + reach) / shape.y * size.y), 0, size.y)
 	var angle: float = atan2(dab.to.z, dab.to.x)
@@ -333,8 +362,8 @@ func _top_area(dab: Dab) -> Rect2i:
 		return Rect2i()
 	var a := Vector2(dab.from.x, dab.from.z)
 	var b := Vector2(dab.to.x, dab.to.z)
-	var low: Vector2 = ((a.min(b) - Vector2(reach, reach)) / shape.x * 0.5 + Vector2(0.5, 0.5)) * Vector2(size)
-	var high: Vector2 = ((a.max(b) + Vector2(reach, reach)) / shape.x * 0.5 + Vector2(0.5, 0.5)) * Vector2(size)
+	var low: Vector2 = ((a.min(b) - Vector2(reach, reach)) / (shape.x * outline.reach) * 0.5 + Vector2(0.5, 0.5)) * Vector2(size)
+	var high: Vector2 = ((a.max(b) + Vector2(reach, reach)) / (shape.x * outline.reach) * 0.5 + Vector2(0.5, 0.5)) * Vector2(size)
 	var whole := Rect2i(Vector2i.ZERO, size)
 	return Rect2i(Vector2i(low.floor()), Vector2i(high.ceil()) - Vector2i(low.floor())).intersection(whole)
 

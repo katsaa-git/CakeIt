@@ -23,15 +23,20 @@ signal stroke_added(stroke: StrokeData)
 signal stroke_removed(stroke: StrokeData)
 signal decoration_added(decoration: DecorationData)
 signal decoration_removed(decoration: DecorationData)
+signal stand_changed
 ## Everything was replaced (load or restore). Views should rebuild from scratch.
 signal reset
 
 const BOARD_ID: int = 0
 const MAX_TIERS: int = 4
+const DEFAULT_STAND: StringName = &"blush"
 
 var tiers: Array[TierData] = []
 var strokes: Array[StrokeData] = []
 var decorations: Array[DecorationData] = []
+
+## The cake stand (see StandDefinition).
+var stand_id: StringName = DEFAULT_STAND
 
 var _next_id: int = 1
 
@@ -40,6 +45,12 @@ func new_id() -> int:
 	var id: int = _next_id
 	_next_id += 1
 	return id
+
+
+func set_stand(id: StringName) -> void:
+	if id != stand_id:
+		stand_id = id
+		stand_changed.emit()
 
 
 # --- Tiers -------------------------------------------------------------------
@@ -103,24 +114,26 @@ func replace_tier(tier: TierData) -> void:
 	tiers_changed.emit()
 
 
-func set_coat(tier_id: int, color: Color, coated: bool, smoothness: float, animate: bool, shine: float = 0.0) -> void:
+func set_coat(tier_id: int, color: Color, coated: bool, smoothness: float, animate: bool, shine: float = 0.0, style: StringName = &"") -> void:
 	var tier: TierData = tier_by_id(tier_id)
 	if tier == null:
 		return
 	tier.coat_color = color
 	tier.coated = coated
+	if style != &"":
+		tier.coat_style = style
 	tier.smoothness = smoothness
 	tier.coat_shine = shine
 	tier_coat_changed.emit(tier, animate)
 
 
 ## A fresh coat: what the spatula did before is covered (or, on undo, back).
-func set_fresh_coat(tier_id: int, color: Color, coated: bool, smoothness: float, animate: bool, shine: float, paint: FrostPaint) -> void:
+func set_fresh_coat(tier_id: int, color: Color, coated: bool, smoothness: float, animate: bool, shine: float, paint: FrostPaint, style: StringName = &"") -> void:
 	var tier: TierData = tier_by_id(tier_id)
 	if tier == null:
 		return
 	tier.paint = paint
-	set_coat(tier_id, color, coated, smoothness, animate, shine)
+	set_coat(tier_id, color, coated, smoothness, animate, shine, style)
 
 
 ## Puts pieces of a tier's spatula work in place.
@@ -241,6 +254,7 @@ func make_default() -> void:
 	tier.radius = 1.3
 	tier.height = 1.05
 	tiers.append(tier)
+	set_stand(DEFAULT_STAND)
 	reset.emit()
 
 

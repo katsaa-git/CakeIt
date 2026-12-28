@@ -131,7 +131,7 @@ func dab(local_position: Vector3, delta: float) -> void:
 	var strength: float = RATE * limit * delta
 	if context.dust_erase:
 		strength = -RATE * delta
-	var rect: Rect2i = tier.ensure_shimmer().dab(local_position, brush_radius(), context.color, strength, limit, tier.radius, tier.height, context.dust_kind)
+	var rect: Rect2i = tier.ensure_shimmer().dab(local_position, brush_radius(), context.color, strength, limit, tier.radius, tier.height, context.dust_kind, TierOutline.of_tier(tier))
 	if not rect.has_area():
 		return
 	_changed = rect if not _changed.has_area() else _changed.merge(rect)
