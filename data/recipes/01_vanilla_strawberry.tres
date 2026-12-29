@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"vanilla_strawberry"
+display_name = "Vanilla sponge with strawberry cream"
+ingredients = Array[StringName]([&"flour", &"sugar", &"milk", &"vanilla"])
+marks = PackedFloat32Array(0.72, 0.52, 0.64, 0.42)
+batter = Color(0.9843, 0.8902, 0.7059, 1)
+sponge = Color(0.9294, 0.7686, 0.5294, 1)
+filling_name = "strawberry cream"
+filling = Color(0.9569, 0.6627, 0.7216, 1)

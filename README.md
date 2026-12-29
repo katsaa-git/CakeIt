@@ -8,9 +8,10 @@ fit each customer's theme. Windows PC on Steam only, mouse-first, built in Godot
 
 1. Install Godot 4.x (Standard build) from godotengine.org.
 2. In Godot's Project Manager choose **Import**, pick this folder's `project.godot`, then **Import & Edit**.
-3. Press **F5** to run. You should see a cake on its stand in a sunny seaside
-   bakery, ready to decorate (press **H** in game for the controls). Design and
-   tooling notes are in `docs/DECORATING_NOTES.md`.
+3. Press **F5** to run. You should see the main menu of a seaside bakery:
+   **Story** (bake and decorate orders) and **Sandbox** (just decorate; press
+   **H** for the controls). Notes: `docs/STORY_NOTES.md` (menu, Story, baking)
+   and `docs/DECORATING_NOTES.md` (decorating).
 
 If your Godot is newer than 4.6, it may offer to convert the project. Accept.
 

@@ -158,6 +158,21 @@ func _run() -> void:
 			await _size_shots(context)
 			get_tree().quit()
 			return
+		"menu":
+			await _wait_for_cake(context)
+			await StoryRunner.new(self).menu_shots()
+			get_tree().quit()
+			return
+		"story":
+			await _wait_for_cake(context)
+			var player := StoryRunner.new(self)
+			if args.has("steps"):
+				await player.resume()
+			else:
+				await player.play()
+			print("STORY %s" % ("PASSED" if _input_failures == 0 else "FAILED (%d)" % _input_failures))
+			get_tree().quit()
+			return
 		"keeping":
 			await _wait_for_cake(context)
 			await _keeping_shots(context)

@@ -251,17 +251,21 @@ static func flower_jug() -> Node3D:
 	return root
 
 
-static func mixing_bowl() -> Node3D:
-	var root := Node3D.new()
-	root.name = "MixingBowl"
+## The blue bowl by itself: 1.29 wide at the rim (radius) and 0.98 tall.
+static func bowl_mesh() -> ArrayMesh:
 	var blue := Color(0.66, 0.78, 0.88)
 	var cream := Color(0.97, 0.95, 0.9)
-	var bowl := _thrown([Vector2(0, 0), Vector2(0.5, 0), Vector2(0.56, 0.05), Vector2(0.84, 0.24), Vector2(1.12, 0.58),
+	return _thrown([Vector2(0, 0), Vector2(0.5, 0), Vector2(0.56, 0.05), Vector2(0.84, 0.24), Vector2(1.12, 0.58),
 		Vector2(1.24, 0.86), Vector2(1.29, 0.92), Vector2(1.27, 0.98), Vector2(1.2, 0.95), Vector2(1.08, 0.66), Vector2(0.75, 0.3), Vector2(0.0, 0.18)], 72,
 		func(v: Vector3) -> Color:
 			var inside: bool = Vector2(v.x, v.z).length() < 1.2 and v.y > 0.17 and Vector2(v.x, v.z).length() < 0.56 + v.y * 0.78 - 0.02
 			return cream if inside or (v.y > 0.7 and v.y < 0.76) or (v.y > 0.6 and v.y < 0.64) else blue)
-	root.add_child(_mesh(bowl, painted_glaze()))
+
+
+static func mixing_bowl() -> Node3D:
+	var root := Node3D.new()
+	root.name = "MixingBowl"
+	root.add_child(_mesh(bowl_mesh(), painted_glaze()))
 	# Batter, folded into a spiral, with a wooden spoon resting in it.
 	var batter := MeshArrays.new()
 	DecorationBuilder.add_surface(batter, 26, 72, func(u: float, v: float) -> Vector3:

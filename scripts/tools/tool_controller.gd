@@ -39,6 +39,8 @@ var active: DecoratingTool
 var paused: bool = false
 ## Only the camera and the turntable: any drag looks around.
 var photo_mode: bool = false
+## Off while something else decides where the camera looks (menu, baking).
+var aims_camera: bool = true
 
 var _orbiting: bool = false
 var _panning: bool = false
@@ -71,7 +73,7 @@ func add_tool(tool: DecoratingTool) -> void:
 
 func select_tool(tool_id: StringName) -> void:
 	var tool: DecoratingTool = tools.get(tool_id)
-	if tool == null or tool == active:
+	if tool == null or tool == active or not context.unlocks.allows(&"tools", tool_id):
 		return
 	_activate(tool)
 
@@ -144,6 +146,8 @@ func _process(delta: float) -> void:
 		spin_keys -= 1.0
 	context.turntable.key_direction = spin_keys
 
+	if not aims_camera:
+		return
 	# Keep the camera aimed at the middle of the cake.
 	var cake_height: float = context.model.total_height()
 	var spin_root: Node3D = context.turntable.spin_root
@@ -314,7 +318,7 @@ func _handle_key(key: InputEventKey) -> void:
 			if not key.echo:
 				context.cycle_tip(-1 if key.shift_pressed else 1)
 		KEY_Q:
-			if not key.echo and not ctrl and context.tool_id == &"pipe":
+			if not key.echo and not ctrl and context.tool_id == &"pipe" and context.unlocks.everything:
 				context.cycle_technique(-1 if key.shift_pressed else 1)
 		KEY_G:
 			if not key.echo and not ctrl and context.tool_id == &"pipe":

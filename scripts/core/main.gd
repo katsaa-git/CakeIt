@@ -1,9 +1,15 @@
 extends Node3D
-## The decorating scene, built entirely from code: the set and lighting, the
-## turntable stand, the cake (data model + view), the camera, the tools and
-## the interface.
+## The bakery, built entirely from code: the set and lighting, the turntable
+## stand, the cake (data model + view), the camera, the tools and the
+## interface. There is one of each; the main menu, Sandbox and Story take turns
+## with them (see "Menu, Sandbox and Story" below).
 ##
 ## Scale: 1 unit = 10 cm.
+
+enum Mode { MENU, SANDBOX, STORY }
+
+const SANDBOX_CAKES: String = "user://cakes"
+const STORY_FOLDER: String = "user://story"
 
 var context: EditorContext
 var model: CakeModel
@@ -15,10 +21,19 @@ var tools: ToolController
 var hud: Hud
 var lighting: StudioLighting
 var audio: AudioManager
+var juice: Juice
 var store: CakeStore
 var cake_camera: CakeCamera
 var photo_mode: PhotoMode
 var curtain: Curtain
+var bakery: BakerySet
+var menu: MainMenu
+var story: StoryMode
+var mode: Mode = Mode.SANDBOX
+
+## Whose cake is on the stand (MENU: nobody's, only the one for the window).
+var _stand_mode: Mode = Mode.SANDBOX
+var _sandbox_cakes: String = SANDBOX_CAKES
 
 ## A cake is on its way to the stand.
 var _changing: bool = false
@@ -41,7 +56,8 @@ func _ready() -> void:
 	lighting = StudioLighting.new()
 	add_child(lighting)
 	await _show_start_screen()
-	add_child(BakerySet.new())
+	bakery = BakerySet.new()
+	add_child(bakery)
 	await _show_start_screen()
 
 	turntable = Turntable.new()
@@ -104,8 +120,11 @@ func _ready() -> void:
 	tools.help_requested.connect(hud.toggle_help)
 	piping.stroke_finished.connect(func(_s: StrokeData) -> void:
 		hud.hide_first_hint()
-		context.favourites.used_look(PipingLook.of(context)))
-	(tools.tools[&"decorate"] as DecorationTool).piece_placed.connect(func(definition: DecorationDefinition, _at: Vector3) -> void: context.favourites.used_piece(definition.id))
+		if mode == Mode.SANDBOX:
+			context.favourites.used_look(PipingLook.of(context)))
+	(tools.tools[&"decorate"] as DecorationTool).piece_placed.connect(func(definition: DecorationDefinition, _at: Vector3) -> void:
+		if mode == Mode.SANDBOX:
+			context.favourites.used_piece(definition.id))
 	# Developer runs know the full shelf, unless they ask for the simple one.
 	hud.show_all_tips(Settings.all_tips if not _automated else not OS.get_cmdline_user_args().has("--simple=true"))
 	if not _automated:
@@ -115,19 +134,21 @@ func _ready() -> void:
 	await _show_start_screen()
 
 	# Juice and sound (milestone F).
-	var juice := Juice.new()
+	juice = Juice.new()
 	add_child(juice)
 	juice.attach(self)
 	audio = AudioManager.new()
 	add_child(audio)
+	_setup_modes()
 	audio.attach(self)
 	if fade != null:
 		# It also hides the first second of shader warm-up.
 		fade.wait_for = func() -> bool: return _changing
 		fade.start(self)
 		_fetch_last_cake()
-		if not Settings.first_cake_done and Settings.last_cake.is_empty() and store.list().is_empty():
-			hud.first_cake.start()
+		_show_menu()
+	elif OS.get_cmdline_user_args().has("--start=menu"):
+		_show_menu()
 
 	DevRunner.attach_if_requested(self)
 	print("CakeGame decorating scene ready")
@@ -157,8 +178,9 @@ func _setup_keeping() -> void:
 	store = CakeStore.new()
 	if _automated:
 		# Its own folder for each run, so several can go side by side.
-		store.folder = "user://dev_cakes" + _slot()
+		_sandbox_cakes = "user://dev_cakes" + _slot()
 		store.use_recycle_bin = false
+	store.folder = _sandbox_cakes
 	add_child(store)
 	if _automated:
 		# No saving by itself. (Only now: a node starts processing when it is added.)
@@ -182,6 +204,7 @@ func _setup_keeping() -> void:
 	hud.photo_requested.connect(open_photo_mode)
 	hud.gallery_requested.connect(open_gallery)
 	hud.quit_requested.connect(quit_game)
+	hud.menu_requested.connect(go_to_menu)
 	hud.first_cake_wanted.connect(start_first_cake)
 	hud.first_cake.watch(self)
 	hud.gallery.cake_chosen.connect(open_cake)
@@ -210,7 +233,7 @@ func _setup_keeping() -> void:
 
 ## This is the cake to bring back at the next launch.
 func _remember_cake() -> void:
-	if _automated or Settings.last_cake == store.current.id:
+	if _automated or store.folder != _sandbox_cakes or Settings.last_cake == store.current.id:
 		return
 	Settings.last_cake = store.current.id
 	Settings.save_settings()
@@ -230,11 +253,13 @@ func _notification(what: int) -> void:
 		quit_game()
 
 
-## Puts the cake from last time back on the stand (behind the first fade).
+## Puts the cake from last time back on the stand (behind the first fade, or
+## the curtain). Without one the stand keeps what is on it.
 func _fetch_last_cake() -> void:
 	if Settings.last_cake.is_empty() or not FileAccess.file_exists(store.path_of(Settings.last_cake)):
 		return
 	_changing = true
+	_stand_mode = Mode.SANDBOX
 	var file: CakeFile = await store.open(Settings.last_cake)
 	if file.problem == CakeFile.Problem.NONE:
 		await _wait_until_built()
@@ -242,7 +267,7 @@ func _fetch_last_cake() -> void:
 
 
 func open_photo_mode() -> void:
-	if _changing or hud.is_modal_open() or photo_mode.is_open():
+	if mode == Mode.MENU or _changing or hud.is_modal_open() or photo_mode.is_open():
 		return
 	_finish_tool()
 	hud.set_interface_visible(false)
@@ -250,7 +275,7 @@ func open_photo_mode() -> void:
 
 
 func open_gallery() -> void:
-	if _changing or hud.is_modal_open() or photo_mode.is_open():
+	if mode != Mode.SANDBOX or _changing or hud.is_modal_open() or photo_mode.is_open():
 		return
 	_changing = true
 	_finish_tool()
@@ -315,7 +340,7 @@ func new_cake() -> void:
 
 ## A walk through a first cake, on a fresh one; what is on the stand is kept.
 func start_first_cake() -> void:
-	if _changing or photo_mode.is_open():
+	if mode != Mode.SANDBOX or _changing or photo_mode.is_open():
 		return
 	_finish_tool()
 	if not model.is_bare() or store.is_kept():
@@ -327,6 +352,124 @@ func start_first_cake() -> void:
 			return
 		new_cake()
 	hud.first_cake.start()
+
+
+# --- Menu, Sandbox and Story -------------------------------------------------------------
+
+func _setup_modes() -> void:
+	menu = MainMenu.new()
+	add_child(menu)
+	menu.setup(context)
+	menu.sandbox_wanted.connect(enter_sandbox)
+	menu.story_started.connect(enter_story.bind(true))
+	menu.story_continued.connect(enter_story.bind(false))
+	menu.quit_wanted.connect(quit_game)
+	story = StoryMode.new()
+	add_child(story)
+	story.setup(self, "user://dev_story" + _slot() if _automated else STORY_FOLDER)
+	story.menu_wanted.connect(go_to_menu)
+	menu.story_line = story.line
+
+
+## The menu comes up in front of the stand; whatever is on it stays, or the
+## window cake if there is nothing to look at.
+func _show_menu() -> void:
+	mode = Mode.MENU
+	_rest(true)
+	hud.set_interface_visible(false)
+	turntable.auto_spin = true
+	if _stand_mode == Mode.MENU or (model.is_bare() and not store.is_kept() and not _changing):
+		_stand_mode = Mode.MENU
+		WindowCake.put_on(model)
+	menu.open()
+
+
+## Hands off the cake (menu, baking), or back on it. The camera is then
+## somebody else's too.
+func _rest(on: bool) -> void:
+	tools.paused = on
+	tools.set_enabled(not on)
+	tools.aims_camera = not on
+	turntable.key_direction = 0.0
+
+
+## Back to decorating, with everything as it was at the start of the game.
+func _face_cake() -> void:
+	_rest(false)
+	turntable.auto_spin = false
+	turntable.stop()
+	camera.yaw_goal = 0.35
+	camera.pitch_goal = 0.42
+	camera.distance_goal = 7.0
+	camera.pan_goal = 0.0
+
+
+func enter_sandbox() -> void:
+	if _changing or mode != Mode.MENU:
+		return
+	if _stand_mode != Mode.SANDBOX or store.folder != _sandbox_cakes:
+		_changing = true
+		await curtain.close("Fetching your cake…")
+		if store.folder != _sandbox_cakes:
+			store.move_to(_sandbox_cakes)
+		_stand_mode = Mode.MENU
+		await _fetch_last_cake()
+		if _stand_mode == Mode.MENU:
+			store.start_new()
+			_stand_mode = Mode.SANDBOX
+		_changing = false
+		curtain.open()
+	mode = Mode.SANDBOX
+	menu.close()
+	context.unlocks.open_everything()
+	hud.set_story(false)
+	hud.set_interface_visible(true)
+	_face_cake()
+	if not _automated and not Settings.first_cake_done and store.list().is_empty():
+		hud.first_cake.start()
+
+
+func enter_story(fresh: bool) -> void:
+	if _changing or mode != Mode.MENU:
+		return
+	_changing = true
+	await curtain.close("Opening the bakery…")
+	mode = Mode.STORY
+	_stand_mode = Mode.STORY
+	menu.close()
+	turntable.auto_spin = false
+	turntable.stop()
+	await story.enter(fresh)
+	_changing = false
+	curtain.open()
+
+
+## From either mode back to the menu. The cake is saved first.
+func go_to_menu() -> void:
+	if _changing or _quitting or mode == Mode.MENU:
+		return
+	_changing = true
+	if photo_mode.is_open():
+		photo_mode.close()
+	_finish_tool()
+	var error: Error = await _put_away()
+	if error == OK:
+		await _leave_for_menu()
+	_changing = false
+	if error != OK:
+		hud.ask("Leave without saving?", "The cake could not be saved. Is the disk full?\nChanges since the last save would be lost.", "Leave anyway", _leave_for_menu)
+
+
+func _leave_for_menu() -> void:
+	await curtain.close("")
+	hud.first_cake.put_away()
+	hud.close_panels()
+	if mode == Mode.STORY:
+		story.leave()
+		if not story.has_cake():
+			_stand_mode = Mode.MENU
+	_show_menu()
+	curtain.open()
 
 
 func _wait_until_built() -> void:

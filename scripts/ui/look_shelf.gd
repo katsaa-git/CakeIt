@@ -28,6 +28,7 @@ var _fewer: Button
 var _more: Button
 var _sizes: Array[Button] = []
 var _ring: Button
+var _all: Button
 
 
 func setup(new_context: EditorContext) -> void:
@@ -109,6 +110,7 @@ func setup(new_context: EditorContext) -> void:
 	all.name = "AllTips"
 	all.pressed.connect(func() -> void: all_tips_wanted.emit())
 	last.add_child(all)
+	_all = all
 	_now = UiTheme.caption("", true, 14)
 	_now.custom_minimum_size.x = 210.0
 	_now.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -123,6 +125,7 @@ func setup(new_context: EditorContext) -> void:
 	context.color_slot_changed.connect(func(_s: int) -> void: _refresh_bag())
 	context.color_changed.connect(_on_color)
 	context.favourites.changed.connect(_on_hearts)
+	context.unlocks.changed.connect(_on_unlocks)
 	visibility_changed.connect(_offer)
 	show_tab(&"borders")
 	_refresh_bag()
@@ -141,7 +144,7 @@ func show_tab(id: StringName) -> void:
 	(_tabs[id] as Button).button_pressed = true
 	if id == MINE:
 		_rebuild_mine()
-	_strip.set_filter(func(card: Control) -> bool: return card.get_meta("tab") == id)
+	_strip.set_filter(func(card: Control) -> bool: return _shown().has(card))
 	var shown: int = _shown().size()
 	_strip.visible = shown > 0
 	_empty.visible = shown == 0
@@ -151,7 +154,29 @@ func show_tab(id: StringName) -> void:
 
 
 func _shown() -> Array[TipCard]:
-	return _cards.filter(func(card: TipCard) -> bool: return card.get_meta("tab") == _tab)
+	return _on_tab(_tab)
+
+
+func _on_tab(tab: StringName) -> Array[TipCard]:
+	return _cards.filter(func(card: TipCard) -> bool: return card.get_meta("tab") == tab and context.unlocks.allows(&"looks", (card.get_meta("look") as PipingLook).id))
+
+
+func _first_tab() -> StringName:
+	for entry: Array in PipingLook.CATEGORIES:
+		if not _on_tab(entry[0]).is_empty():
+			return entry[0]
+	return &"borders"
+
+
+## Shows what is unlocked, and only the tabs with something on them.
+func _on_unlocks() -> void:
+	var all: bool = context.unlocks.everything
+	for id: StringName in _tabs:
+		(_tabs[id] as Control).visible = all or (id != MINE and not _on_tab(id).is_empty())
+	_all.visible = all
+	for card in _cards:
+		card.has_heart = all
+	show_tab(_tab if all else _first_tab())
 
 
 func _add_card(look: PipingLook, tab: StringName) -> void:

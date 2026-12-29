@@ -1,0 +1,206 @@
+extends RefCounted
+## The Story: its data is complete, every order can be made with what is on
+## the shelves, nobody can fail, and the way through it survives being left.
+
+var runner: Object
+
+
+func check(condition: bool, message: String) -> void:
+	runner.check(condition, message)
+
+
+static func _folder(name: String) -> String:
+	return "user://test_story_" + name
+
+
+func _progress(name: String) -> StoryProgress:
+	var progress := StoryProgress.new()
+	progress.folder = _folder(name)
+	_wipe(progress)
+	progress.reset()
+	return progress
+
+
+func _wipe(progress: StoryProgress) -> void:
+	for each in ["", ".bak", ".new"]:
+		if FileAccess.file_exists(progress.path() + each):
+			DirAccess.remove_absolute(progress.path() + each)
+	DirAccess.remove_absolute(progress.folder)
+
+
+## The cake an order asks for, as it comes from baking.
+func _bare_cake(order: OrderDefinition) -> CakeModel:
+	var model := CakeModel.new()
+	model.replace_all([StoryMode.baked_tier(order, model.new_id())] as Array[TierData], [] as Array[StrokeData], [] as Array[DecorationData])
+	return model
+
+
+## Makes a wish come true on this cake.
+func _grant(model: CakeModel, wish: OrderWish) -> void:
+	var tier: TierData = model.tiers[0]
+	match wish.kind:
+		OrderWish.Kind.COAT_COLOR:
+			tier.coated = true
+			tier.coat_color = wish.color
+		OrderWish.Kind.DECORATION:
+			for definition: DecorationDefinition in Content.decorations():
+				if wish.fits(definition.id):
+					for i in range(wish.amount):
+						var piece := DecorationData.new()
+						piece.id = model.new_id()
+						piece.tier_id = tier.id
+						piece.def_id = definition.id
+						piece.transform.origin = Vector3(0.1 * float(i), tier.height, 0.0)
+						model.add_decoration(piece)
+					return
+		OrderWish.Kind.PIPING:
+			for i in range(ceili(float(wish.amount) / 10.0)):
+				model.add_stroke(DemoCake.side_ring(model, tier, 0.2, &"open_star", 1, Color.WHITE))
+
+
+func test_all_data_is_complete() -> void:
+	for kind: StringName in StoryContent.FOLDERS:
+		var seen: Dictionary = {}
+		var all: Array[Resource] = StoryContent.all(kind)
+		check(not all.is_empty(), "there are %s" % kind)
+		for each in all:
+			for problem: String in each.call("validate"):
+				check(false, problem)
+			check(not seen.has(each.get("id")), "%s: the id %s is used once" % [kind, each.get("id")])
+			seen[each.get("id")] = true
+	var intro := load(StoryMode.INTRO) as StoryIntro
+	check(intro != null, "the letter is there")
+
+
+## Playing in order, with only what has been unlocked by then.
+func test_every_order_can_be_delighted_with_the_shelves_it_has() -> void:
+	var progress: StoryProgress = _progress("shelves")
+	var unlocks := Unlocks.new()
+	while not progress.is_finished():
+		unlocks.open_sets(progress.open_sets())
+		check(not unlocks.everything, "the Story has its own shelves")
+		for wish in progress.order().wishes:
+			check(wish.can_be_met(unlocks), "%s: '%s' can be done with the shelves so far" % [progress.order().id, wish.text])
+		progress.judge(_bare_cake(progress.order()))
+		progress.close_order()
+	unlocks.open_everything()
+	for definition: DecorationDefinition in Content.decorations():
+		check(unlocks.allows(&"decorations", definition.id), "Sandbox has %s" % definition.id)
+
+
+func test_a_bare_cake_satisfies_and_all_wishes_delight() -> void:
+	for order: OrderDefinition in StoryContent.all(&"orders"):
+		var model: CakeModel = _bare_cake(order)
+		check(not order.is_delighted(model), "%s: a bare cake leaves something to wish for" % order.id)
+		for i in range(order.wishes.size()):
+			check(not order.is_delighted(model), "%s: not yet with %d wishes done" % [order.id, i])
+			_grant(model, order.wishes[i])
+			check(order.wishes[i].is_met(model), "%s: '%s' is ticked once it is there" % [order.id, order.wishes[i].text])
+		check(order.is_delighted(model), "%s: all wishes delight" % order.id)
+
+
+func test_pay_is_never_less_than_the_price() -> void:
+	var progress: StoryProgress = _progress("pay")
+	var order: OrderDefinition = progress.order()
+	for step in StoryProgress.BAKING:
+		progress.care[step] = 0.0
+	progress.judge(_bare_cake(order))
+	check(progress.pay() == order.price and progress.step == &"thanks", "careless and undecorated still earns the full price")
+	for step in StoryProgress.BAKING:
+		progress.care[step] = 1.0
+	var model: CakeModel = _bare_cake(order)
+	for wish in order.wishes:
+		_grant(model, wish)
+	progress.judge(model)
+	check(progress.pay() == order.price + order.tip + order.care_bonus, "care and wishes earn the rest")
+	progress.close_order()
+	check(progress.coins == order.price + order.tip + order.care_bonus and progress.order_index == 1 and progress.step == &"meet", "the coins are in the till and the next order may come")
+	check(progress.care.is_empty() and progress.cake_id.is_empty() and progress.served.size() == 1, "the next order starts clean")
+
+
+func test_progress_comes_back_at_every_step() -> void:
+	var progress: StoryProgress = _progress("steps")
+	for step in StoryProgress.STEPS:
+		progress.step = step
+		progress.care = {&"measure": 0.75}
+		progress.cake_id = "cake_1"
+		progress.coins = 12
+		progress.result = {"delighted": true, "price": 40, "care": 3, "tip": 15} if step == &"thanks" else {}
+		check(progress.save() == OK, "saved at %s" % step)
+		var back := StoryProgress.new()
+		back.folder = progress.folder
+		check(back.load_saved(), "read back at %s" % step)
+		check(back.step == step and back.coins == 12 and back.cake_id == "cake_1" and is_equal_approx(float(back.care[&"measure"]), 0.75), "the same at %s" % step)
+		check(back.pay() == progress.pay() and back.sets == progress.sets, "pay and shelves are the same at %s" % step)
+		check(not back.describe().is_empty(), "the menu can say where it is at %s" % step)
+	_wipe(progress)
+
+
+func test_a_broken_save_falls_back_to_the_one_before() -> void:
+	var progress: StoryProgress = _progress("broken")
+	progress.step = &"mix"
+	progress.save()
+	progress.step = &"pour"
+	progress.save()
+	var file := FileAccess.open(progress.path(), FileAccess.WRITE)
+	file.store_string("{ \"version\": 1, \"ste")
+	file.close()
+	var back := StoryProgress.new()
+	back.folder = progress.folder
+	check(back.exists() and back.load_saved() and back.step == &"mix", "the step before is still there")
+	for each in ["", ".bak"]:
+		var bad := FileAccess.open(progress.path() + each, FileAccess.WRITE)
+		bad.store_string("[]")
+		bad.close()
+	check(not back.load_saved(), "two bad files are no Story, and no crash")
+	_wipe(progress)
+
+
+## Values out of a hand-made or damaged file must not lead out of the folder
+## or into a step that does not exist.
+func test_strange_values_are_made_safe() -> void:
+	var progress := StoryProgress.new()
+	check(progress._take({"version": 1, "step": "nowhere", "cake": "../../cakes/other", "coins": -5, "order": -2, "care": {"mix": 9.0}}), "it is read")
+	check(progress.step == &"meet" and progress.cake_id == "other" and progress.coins == 0 and progress.order_index == 0 and float(progress.care[&"mix"]) == 1.0, "and made safe")
+	check(progress._take({"version": 1, "step": "thanks"}) and progress.step == &"decorate", "no thanks without a cake handed over")
+	check(not progress._take({"version": 99}), "a newer Story is left alone")
+
+
+func test_the_baked_cake_matches_the_order_and_is_saved() -> void:
+	for order: OrderDefinition in StoryContent.all(&"orders"):
+		var tier: TierData = StoryMode.baked_tier(order, 7)
+		check(tier.flavour == order.recipe and tier.layers == order.layers and is_equal_approx(tier.radius, order.radius) and is_equal_approx(tier.height, order.height), "%s: flavour, layers and size" % order.id)
+		var back: TierData = TierData.from_dict(JSON.parse_string(JSON.stringify(tier.to_dict())))
+		check(back.flavour == tier.flavour and back.layers == tier.layers and back.sponge.to_html() == tier.sponge.to_html() and back.filling.to_html() == tier.filling.to_html(), "%s: still so after saving" % order.id)
+		var top: float = FillStepMaths.slab_y(order, order.layers - 1) + FillStepMaths.slab_height(order)
+		check(is_equal_approx(top, order.height), "%s: the stacked layers come to the ordered height" % order.id)
+	check(not TierData.new().to_dict().has("baked"), "a Sandbox cake is written as before")
+
+
+func test_batter_runs_level_and_none_is_lost() -> void:
+	var field := HeightField.new(1.2)
+	field.fill(0.1)
+	field.add(Vector2(0.7, 0.2), 0.8, 0.3)
+	var before: float = field.average()
+	check(field.covered(0.2) < 0.5, "a heap covers little")
+	for i in range(1500):
+		field.settle(0.22)
+	check(absf(field.average() - before) < before * 0.02, "all of it is still there")
+	check(absf(field.at(Vector2(-0.9, 0.0)) - field.at(Vector2(0.9, 0.0))) < 0.02, "it is level")
+
+
+func test_cream_reaches_the_edge() -> void:
+	var field := HeightField.new(1.2)
+	for i in range(900):
+		var t: float = float(i) / 900.0
+		var a: float = t * TAU * 9.0
+		field.spread(Vector2(cos(a), sin(a)) * 1.15 * t, 0.07, 0.42, 0.5)
+	check(field.covered(0.07 * 0.45) > 0.95, "a slow spiral covers the layer")
+	var mesh := ArrayMesh.new()
+	field.build(mesh, Color.WHITE, true)
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var mid: int = HeightField.SPOKES * 6 * 5
+	var face: Vector3 = (points[order[mid + 2]] - points[order[mid]]).cross(points[order[mid + 1]] - points[order[mid]])
+	check(face.y > 0.0, "its top faces up")

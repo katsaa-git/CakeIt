@@ -6,6 +6,9 @@ extends RefCounted
 ##
 ## Scale: 1 unit = 10 cm.
 
+const PLAIN_SPONGE := Color(0.93, 0.77, 0.53)
+const PLAIN_FILLING := Color(0.99, 0.94, 0.85)
+
 var id: int = 0
 ## Which TierShape builds this tier. "round", "square" or "heart" (see TierOutline).
 var shape_id: StringName = &"round"
@@ -22,6 +25,12 @@ var smoothness: float = 0.45
 var coat_shine: float = 0.0
 ## Edible glitter brushed onto this tier (and everything on it), or null.
 var shimmer: ShimmerMask
+## What it is made of: how many sponge layers, their colour and the filling's
+## (seen on a semi-naked cake), and the recipe it was baked from ("" = none).
+var layers: int = 3
+var sponge: Color = PLAIN_SPONGE
+var filling: Color = PLAIN_FILLING
+var flavour: StringName = &""
 ## What the spatula did to this tier's frosting, or null.
 var paint: FrostPaint
 
@@ -37,6 +46,10 @@ func duplicate_data() -> TierData:
 	copy.coat_style = coat_style
 	copy.smoothness = smoothness
 	copy.coat_shine = coat_shine
+	copy.layers = layers
+	copy.sponge = sponge
+	copy.filling = filling
+	copy.flavour = flavour
 	copy.shimmer = shimmer.duplicate_mask() if shimmer != null else null
 	copy.paint = paint.duplicate_paint() if paint != null else null
 	return copy
@@ -71,6 +84,8 @@ func to_dict() -> Dictionary:
 		data["coat"] = String(coat_style)
 	if coat_shine > 0.0:
 		data["coat_shine"] = snappedf(coat_shine, 0.01)
+	if flavour != &"":
+		data["baked"] = {"recipe": String(flavour), "layers": layers, "sponge": sponge.to_html(false), "filling": filling.to_html(false)}
 	if has_shimmer():
 		data["shimmer"] = shimmer.to_base64()
 		data["shimmer_kinds"] = shimmer.kinds_to_base64()
@@ -92,6 +107,12 @@ static func from_dict(data: Dictionary) -> TierData:
 	tier.coat_style = CoatStyle.of(StringName(data.get("coat", CoatStyle.DEFAULT))).id
 	tier.smoothness = float(data.get("smoothness", 0.45))
 	tier.coat_shine = clampf(float(data.get("coat_shine", 0.0)), 0.0, 1.0)
+	if data.get("baked") is Dictionary:
+		var baked: Dictionary = data["baked"]
+		tier.flavour = StringName(str(baked.get("recipe", "")))
+		tier.layers = clampi(int(baked.get("layers", 3)), 1, 6)
+		tier.sponge = Color.from_string(str(baked.get("sponge", "")), PLAIN_SPONGE)
+		tier.filling = Color.from_string(str(baked.get("filling", "")), PLAIN_FILLING)
 	if data.has("shimmer"):
 		tier.shimmer = ShimmerMask.from_base64(String(data["shimmer"]), String(data.get("shimmer_kinds", "")))
 	if data.get("paint") is Array:

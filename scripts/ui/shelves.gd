@@ -348,6 +348,11 @@ class CoatShelf extends HBoxContainer:
 			(buttons[id] as Button).set_pressed_no_signal(true)
 			hint.text = "%s.\nPick a colour, then click a tier." % CoatStyle.of(id).hint
 		context.coat_style_changed.connect(tell)
+		context.unlocks.changed.connect(func() -> void:
+			for id: StringName in buttons:
+				(buttons[id] as Control).visible = context.unlocks.allows(&"coats", id)
+			if not context.unlocks.allows(&"coats", context.coat_style):
+				context.set_coat_style(CoatStyle.DEFAULT))
 		tell.call(context.coat_style)
 
 
@@ -774,6 +779,7 @@ class DecorationShelf extends HBoxContainer:
 		context.favourites.changed.connect(func() -> void:
 			for card: TipCard in _cards.values():
 				card.liked = context.favourites.likes_piece(card.get_meta("id")))
+		context.unlocks.changed.connect(_on_unlocks)
 		context.decoration_changed.connect(func(_d: Resource) -> void: _refresh())
 		context.decoration_size_changed.connect(func(_i: int) -> void: _refresh())
 		context.color_changed.connect(func(_c: Color) -> void: _recolor())
@@ -796,6 +802,22 @@ class DecorationShelf extends HBoxContainer:
 				_pictured[id] = color
 				thumbnails.render_colored(definition, color)
 
+	func _has(id: StringName) -> bool:
+		return context.unlocks.allows(&"decorations", id)
+
+	## Shows what is unlocked, and only the tabs with something on them.
+	func _on_unlocks() -> void:
+		var all: bool = context.unlocks.everything
+		var first: StringName = &""
+		for category: StringName in _tabs:
+			var some: bool = category != &"mine" and Content.decorations().any(func(each: Resource) -> bool: return each.get("category") == category and _has(each.get("id")))
+			(_tabs[category] as Control).visible = all or some
+			if some and first == &"":
+				first = category
+		for card: TipCard in _cards.values():
+			card.has_heart = all
+		_show_category(_category if all else first)
+
 	func _show_category(category: StringName) -> void:
 		_category = category
 		if thumbnails != null:
@@ -807,11 +829,11 @@ class DecorationShelf extends HBoxContainer:
 		if category == &"mine":
 			_items.set_filter(func(card: Control) -> bool: return _mine.has(card.get_meta("id")))
 			return
-		_items.set_filter(func(card: Control) -> bool: return card.get_meta("category") == category)
+		_items.set_filter(func(card: Control) -> bool: return card.get_meta("category") == category and _has(card.get_meta("id")))
 		var current := context.decoration as DecorationDefinition
-		if current == null or current.category != category:
+		if current == null or current.category != category or not _has(current.id):
 			for res in Content.decorations():
-				if (res as DecorationDefinition).category == category:
+				if (res as DecorationDefinition).category == category and _has((res as DecorationDefinition).id):
 					context.set_decoration(res)
 					break
 

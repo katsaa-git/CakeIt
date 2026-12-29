@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UnlockSet" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/unlock_set.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"first_shelf"
+display_name = "Grandmother's shelf"
+sort_order = 10
+from_start = true
+tools = Array[StringName]([&"pipe", &"coat", &"decorate", &"arrange"])
+looks = Array[StringName]([&"shell_border", &"pearls", &"rope", &"rosette_border", &"star_border", &"swirl", &"rose", &"leaf", &"line", &"dots"])
+decorations = Array[StringName]([&"rainbow_sprinkles", &"sugar_pearls", &"fondant_heart", &"daisy", &"strawberry", &"strawberry_half", &"blueberry", &"raspberry", &"candle"])
+coats = Array[StringName]([&"buttercream", &"ombre", &"naked"])
+palettes = Array[StringName]([&"frosting", &"mixes"])

@@ -49,6 +49,7 @@ func _initialize() -> void:
 		print("  %d ms" % (Time.get_ticks_msec() - suite_started))
 	var ms: int = Time.get_ticks_msec() - started
 	Content.clear_cache()
+	StoryContent.clear_cache()
 	if _failures == 0:
 		print("ALL TESTS PASSED (%d checks in %d ms)" % [_checks, ms])
 	else:

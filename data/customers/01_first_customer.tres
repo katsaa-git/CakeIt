@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CustomerDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/customer_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"first_customer"
+display_name = "Rosa"
+about = "from the flower stall"
+placeholder = true
+skin = Color(0.9412, 0.7608, 0.6353, 1)
+hair_style = "bun"
+hair = Color(0.7255, 0.6549, 0.6118, 1)
+clothes = Color(0.5529, 0.7176, 0.6706, 1)
+collar = Color(1, 0.9529, 0.8863, 1)
+glasses = true
+extra = "flower"
+extra_color = Color(0.9255, 0.5412, 0.6392, 1)

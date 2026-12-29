@@ -323,6 +323,69 @@ static func shutter() -> PackedFloat32Array:
 	return normalize(out, 0.5)
 
 
+## The little brass bell over the shop door.
+static func bell() -> PackedFloat32Array:
+	var n: int = samples(1.3, RATE)
+	var out: PackedFloat32Array = tone(n, 1320.0, 1318.0, 0.26, RATE)
+	out = mix(out, tone(n, 3480.0, 3474.0, 0.1, RATE), 0.28)
+	out = mix(out, tone(n, 1580.0, 1577.0, 0.24, RATE), 0.6, samples(0.13, RATE))
+	out = mix(out, tone(n, 4100.0, 4094.0, 0.08, RATE), 0.16, samples(0.13, RATE))
+	return normalize(envelope(out.slice(0, n), 0.002, 0.3, RATE), 0.42)
+
+
+## The oven is done: one clear, round ding.
+static func ding() -> PackedFloat32Array:
+	var n: int = samples(1.4, RATE)
+	var out: PackedFloat32Array = tone(n, 1046.0, 1045.0, 0.3, RATE)
+	out = mix(out, tone(n, 2093.0, 2091.0, 0.14, RATE), 0.3)
+	out = mix(out, click(samples(0.004, RATE), 5000.0, 0.0015, RATE, 101), 0.3)
+	return normalize(envelope(out, 0.001, 0.4, RATE), 0.5)
+
+
+## Coins into the till: a few bright little clinks.
+static func coins() -> PackedFloat32Array:
+	var n: int = samples(0.62, RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 111
+	for k in range(6):
+		var pitch: float = rng.randf_range(2300.0, 3300.0)
+		var clink: PackedFloat32Array = tone(samples(0.16, RATE), pitch, pitch * 0.995, 0.028, RATE)
+		clink = mix(clink, tone(samples(0.16, RATE), pitch * 1.52, pitch * 1.51, 0.016, RATE), 0.5)
+		out = mix(out, clink, rng.randf_range(0.5, 1.0), int(float(n) * 0.115 * float(k)))
+	return normalize(swell(out.slice(0, n), 0.001, 0.12, RATE), 0.42)
+
+
+## Flour or sugar running into a glass, looped: a dry, soft hush.
+static func powder_loop() -> PackedFloat32Array:
+	var n: int = samples(1.5, LOOP_RATE)
+	return normalize(make_loop(band(noise(n, 121), 1500.0, 5200.0, LOOP_RATE), 0.2, LOOP_RATE), 0.4)
+
+
+## Milk or batter being poured, looped: a low trickle with little glugs.
+static func trickle_loop() -> PackedFloat32Array:
+	var rate: int = LOOP_RATE
+	var n: int = samples(2.0, rate)
+	var flow: PackedFloat32Array = scale(band(noise(n, 131), 220.0, 900.0, rate), 0.8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 132
+	for k in range(26):
+		var from: float = rng.randf_range(240.0, 520.0)
+		flow = mix(flow, tone(samples(0.07, rate), from, from * 1.35, 0.018, rate), rng.randf_range(0.1, 0.3), rng.randi_range(0, n - samples(0.07, rate)))
+	return normalize(make_loop(flow, 0.25, rate), 0.5)
+
+
+## A bread knife sawing through sponge, looped.
+static func saw_loop() -> PackedFloat32Array:
+	var rate: int = LOOP_RATE
+	var n: int = samples(1.45, rate)
+	var grain: PackedFloat32Array = band(noise(n, 141), 500.0, 2400.0, rate)
+	for i in range(n):
+		grain[i] *= 0.35 + 0.65 * absf(sin(float(i) / float(rate) * PI * 5.0))
+	return normalize(make_loop(grain, 0.2, rate), 0.4)
+
+
 ## A page of the album turning.
 static func page() -> PackedFloat32Array:
 	var n: int = samples(0.32, RATE)

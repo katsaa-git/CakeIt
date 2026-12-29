@@ -138,6 +138,12 @@ func finish(early: bool = false) -> void:
 		_context.toast("Have fun! These steps are always under the ? button")
 
 
+## Off the screen for now (the menu): it is there again next time.
+func put_away() -> void:
+	set_process(false)
+	visible = false
+
+
 func _go_to(new_step: int) -> void:
 	step = new_step
 	_resting = false

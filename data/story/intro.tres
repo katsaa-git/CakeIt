@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StoryIntro" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/story_intro.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+placeholder = true
+pages = PackedStringArray("My dear,
+
+If you are reading this, you have found the key under the blue flowerpot. I knew you would look there first.", "The bakery has been quiet too long. The oven sticks a little, the window lets in the sound of the sea, and the good bowl is where it always was.", "You do not need to be perfect. Nobody on this street ever asked me for perfect. They asked for cake.
+
+Put the lights on. Someone will come in.")
+signed = "Grandmother"

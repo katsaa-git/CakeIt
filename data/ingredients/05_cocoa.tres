@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="IngredientDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/ingredient_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cocoa"
+display_name = "Cocoa"
+kind = 0
+color = Color(0.4784, 0.2902, 0.2, 1)

@@ -152,6 +152,26 @@ static func caption(text: String, muted: bool = true, size: int = 14) -> Label:
 	return label
 
 
+static func heading(text: String, size: int = 20) -> Label:
+	var title := Label.new()
+	title.text = text
+	title.add_theme_font_override("font", font(true))
+	title.add_theme_font_size_override("font_size", size)
+	title.add_theme_color_override("font_color", TEXT)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return title
+
+
+## The button that carries on: rose, with white words.
+static func make_main(button: Button) -> void:
+	button.add_theme_stylebox_override("normal", button_style(ACCENT.darkened(0.06), Color(0, 0, 0, 0)))
+	button.add_theme_stylebox_override("hover", button_style(ACCENT.lightened(0.08), Color(0, 0, 0, 0)))
+	button.add_theme_stylebox_override("pressed", button_style(ACCENT.darkened(0.16), Color(0, 0, 0, 0)))
+	button.add_theme_stylebox_override("disabled", button_style(Color(ACCENT, 0.35), Color(0, 0, 0, 0)))
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(state, Color.WHITE)
+
+
 static func _dot_icon(size: int, fill: Color, ring: Color) -> ImageTexture:
 	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	var center: float = float(size - 1) * 0.5

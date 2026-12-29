@@ -5,6 +5,9 @@ to extend it, and what still needs work. Newest milestone first in the log.
 
 ## Handoff: where things stand
 
+**Now: round 5 (menu, Story mode, baking), stopped at checkpoint B for the
+user's playtest. Read `docs/STORY_NOTES.md` first.**
+
 The project is `C:\Users\celia\CakeGame\CakeIt` (GitHub `katsaa-git/CakeIt`,
 branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.exe`
 (use the `_console` one from a terminal).
@@ -18,8 +21,8 @@ branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.e
 | 3 | Tips and techniques as separate choices | Done |
 | 4 | First decorations: pick up, move, rotate, scale | Done |
 | 5 | Spatula in three stages | Done |
-| 6 | Sound, animation, interface polish, photo mode, save/load | Done. **Now at checkpoint A: stopped, waiting for the user** |
-| 7 | Demo slice | Then **checkpoint B: stop** |
+| 6 | Sound, animation, interface polish, photo mode, save/load | Done |
+| 7 | Demo slice | Begun in round 5: `docs/STORY_NOTES.md` |
 | 8 | Full town, Steam, release | |
 
 **Model overhaul:** every model is rated, with pictures and the working order, in
@@ -1204,6 +1207,10 @@ a long stroke cost ~39 ms. What changed then:
 - A "steady hand" slider for players who want extra smoothing.
 
 ## Milestone log
+
+- **Round 5, checkpoint B: menu, Story mode and baking.** See
+  `docs/STORY_NOTES.md`. For Sandbox only the way in is new (the main menu).
+  The tag `before-round-5` (local) marks the version before.
 
 - **Audit fixes (28 December 2026, see `docs/AUDIT.md`).** Gallery pictures keep up,
   the first cake comes back, a start screen, starting colours for macarons,

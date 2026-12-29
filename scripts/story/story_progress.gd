@@ -1,0 +1,182 @@
+class_name StoryProgress
+extends RefCounted
+## How far the Story is: which order, which step of it, how carefully it was
+## baked, the coins and what is unlocked. Written after every finished step, so
+## the game can be left at any moment. The cake itself is an ordinary `.cake`
+## file in the Story's own folder.
+
+const VERSION: int = 1
+const FILE: String = "story.json"
+## The way through an order. The first is only for the first morning.
+const STEPS: Array[StringName] = [&"intro", &"meet", &"measure", &"mix", &"pour", &"bake", &"cut", &"fill", &"decorate", &"thanks"]
+const BAKING: Array[StringName] = [&"measure", &"mix", &"pour", &"bake", &"cut", &"fill"]
+## In words, for the menu.
+const STEP_NAMES: Dictionary = {&"intro": "the first morning", &"meet": "a customer at the door", &"measure": "measuring", &"mix": "mixing", &"pour": "filling the tin", &"bake": "baking", &"cut": "slicing", &"fill": "filling and stacking", &"decorate": "decorating", &"thanks": "handing over the cake"}
+
+var folder: String = "user://story"
+var order_index: int = 0
+var step: StringName = &"intro"
+## Baking step -> how careful it was, 0 to 1.
+var care: Dictionary = {}
+## The cake file of this order ("" before it is baked).
+var cake_id: String = ""
+var coins: int = 0
+var sets: Array[StringName] = []
+## What the customer said and paid, once the cake is handed over.
+var result: Dictionary = {}
+## Orders done: [{"order": id, "delighted": bool}].
+var served: Array = []
+
+
+func path() -> String:
+	return folder.path_join(FILE)
+
+
+func exists() -> bool:
+	return FileAccess.file_exists(path()) or FileAccess.file_exists(path() + ".bak")
+
+
+## A new Story, from the first morning.
+func reset() -> void:
+	order_index = 0
+	step = STEPS[0]
+	care.clear()
+	cake_id = ""
+	coins = 0
+	result.clear()
+	served.clear()
+	sets.clear()
+	for each: UnlockSet in StoryContent.all(&"unlocks"):
+		if each.from_start:
+			sets.append(each.id)
+
+
+func order() -> OrderDefinition:
+	return StoryContent.order(order_index)
+
+
+func is_finished() -> bool:
+	return order() == null
+
+
+## On to the next step of this order.
+func advance() -> void:
+	step = STEPS[mini(STEPS.find(step) + 1, STEPS.size() - 1)]
+
+
+## How careful the baking was as a whole, 0 to 1.
+func total_care() -> float:
+	var sum: float = 0.0
+	for each in BAKING:
+		sum += float(care.get(each, 0.6))
+	return sum / float(BAKING.size())
+
+
+## The cake is handed over: works out what the customer makes of it.
+func judge(model: CakeModel) -> void:
+	var now: OrderDefinition = order()
+	var happy: bool = now.is_delighted(model)
+	var bonus: int = roundi(float(now.care_bonus) * clampf((total_care() - 0.5) / 0.4, 0.0, 1.0))
+	result = {"delighted": happy, "price": now.price, "care": bonus, "tip": now.tip if happy else 0}
+	step = &"thanks"
+
+
+func pay() -> int:
+	return int(result.get("price", 0)) + int(result.get("care", 0)) + int(result.get("tip", 0))
+
+
+## Paid and waved goodbye: the next order may come in.
+func close_order() -> void:
+	var done: OrderDefinition = order()
+	coins += pay()
+	served.append({"order": String(done.id), "delighted": bool(result.get("delighted", false))})
+	for each in done.unlocks:
+		if not sets.has(each):
+			sets.append(each)
+	order_index += 1
+	step = &"meet"
+	care.clear()
+	cake_id = ""
+	result.clear()
+
+
+func open_sets() -> Array[UnlockSet]:
+	var out: Array[UnlockSet] = []
+	for id in sets:
+		var each: UnlockSet = StoryContent.unlock_set(id)
+		if each != null:
+			out.append(each)
+	return out
+
+
+## For the line under Continue.
+func describe() -> String:
+	if is_finished():
+		return "every order so far is done"
+	var customer: CustomerDefinition = StoryContent.customer(order().customer)
+	if step == &"intro" or step == &"meet":
+		return STEP_NAMES[step]
+	return "%s's cake: %s" % [customer.display_name, STEP_NAMES[step]]
+
+
+# --- Saving ----------------------------------------------------------------------
+
+func save() -> Error:
+	DirAccess.make_dir_recursive_absolute(folder)
+	var care_data: Dictionary = {}
+	for key: StringName in care:
+		care_data[String(key)] = snappedf(float(care[key]), 0.001)
+	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served}
+	# The new file is whole before the old one makes way.
+	var file := FileAccess.open(path() + ".new", FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(JSON.stringify(data, "\t"))
+	var error: Error = file.get_error()
+	file.close()
+	if error != OK:
+		return error
+	if FileAccess.file_exists(path()):
+		DirAccess.rename_absolute(path(), path() + ".bak")
+	return DirAccess.rename_absolute(path() + ".new", path())
+
+
+## False if there is no Story, or none that can be read.
+func load_saved() -> bool:
+	for each: String in [path(), path() + ".bak"]:
+		if not FileAccess.file_exists(each):
+			continue
+		var parser := JSON.new()
+		if parser.parse(FileAccess.get_file_as_string(each)) == OK and parser.data is Dictionary and _take(parser.data):
+			return true
+	return false
+
+
+func _take(data: Dictionary) -> bool:
+	if int(data.get("version", 0)) < 1 or int(data["version"]) > VERSION:
+		return false
+	reset()
+	order_index = maxi(int(data.get("order", 0)), 0)
+	# Orders may be added in between later: the name counts, not the number.
+	var named: String = str(data.get("order_id", ""))
+	var orders: Array[Resource] = StoryContent.all(&"orders")
+	for i in range(orders.size()):
+		if String(orders[i].get("id")) == named:
+			order_index = i
+	step = StringName(str(data.get("step", "meet")))
+	if not STEPS.has(step):
+		step = &"meet"
+	if data.get("care") is Dictionary:
+		for key: String in data["care"]:
+			care[StringName(key)] = clampf(float(data["care"][key]), 0.0, 1.0)
+	cake_id = str(data.get("cake", "")).get_file()
+	coins = maxi(int(data.get("coins", 0)), 0)
+	if data.get("sets") is Array:
+		for id: Variant in data["sets"]:
+			if not sets.has(StringName(str(id))):
+				sets.append(StringName(str(id)))
+	result = data["result"] if data.get("result") is Dictionary else {}
+	served = data["served"] if data.get("served") is Array else []
+	if step == &"thanks" and result.is_empty():
+		step = &"decorate"
+	return true

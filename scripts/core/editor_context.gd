@@ -42,6 +42,8 @@ var camera: OrbitCamera
 var turntable: Turntable
 
 var tool_id: StringName = &"pipe"
+## What is on the shelves (everything, except in Story mode).
+var unlocks := Unlocks.new()
 ## Hearts and what was used last.
 var favourites := Favourites.new()
 ## The ready-made looks Tab goes through (set by the shelf; empty while every

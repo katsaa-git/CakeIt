@@ -12,6 +12,7 @@ signal photo_requested
 signal clear_confirmed
 signal gallery_requested
 signal quit_requested
+signal menu_requested
 signal first_cake_wanted
 
 const TOOL_BUTTONS: Array = [
@@ -47,19 +48,17 @@ var _route_bar: RouteBar
 var _toast_tween: Tween
 var _hint: Label
 var _help: PanelContainer
-var _confirm: Control
+var _confirm: AskPanel
 var _undo_button: IconButton
 var _redo_button: IconButton
 var _photo_button: IconButton
-var _settings: PanelContainer
-var _fullscreen_button: Button
+var _settings: SettingsPanel
 var _cake_name: LineEdit
 var _saved_note: Label
-var _confirm_title: Label
-var _confirm_text: Label
-var _confirm_yes: Button
-var _confirm_action: Callable
 var store: CakeStore
+var _story: bool = false
+var _cake_bar: Control
+var _lesson: Control
 var gallery: Gallery
 
 
@@ -101,12 +100,17 @@ func setup(new_context: EditorContext, new_tools: ToolController) -> void:
 			_fit_shelf())
 	context.commands.changed.connect(func(_c: CakeCommand, _d: int) -> void: _refresh_undo())
 	_root.resized.connect(_fit_shelf)
+	context.unlocks.changed.connect(_refresh_tools)
 	_on_tool_changed(context.tool_id)
 	_refresh_undo()
 
 
 func set_interface_visible(shown: bool) -> void:
 	_root.visible = shown
+
+
+func is_shown() -> bool:
+	return _root.visible
 
 
 func is_modal_open() -> bool:
@@ -139,6 +143,7 @@ func toggle_settings() -> void:
 	if _settings.visible:
 		_settings.visible = false
 	else:
+		_settings.refresh()
 		UiMotion.pop_in(_settings, Vector2(1.0, 0.0))
 
 
@@ -157,13 +162,8 @@ func ask_clear() -> void:
 
 
 ## A question with a way out. `action` runs only on a yes.
-func ask(title: String, text: String, yes: String, action: Callable) -> void:
-	_confirm_title.text = title
-	_confirm_text.text = text
-	_confirm_yes.text = yes
-	_confirm_action = action
-	UiMotion.fade_in(_confirm, 0.12)
-	UiMotion.pop_in(_confirm.get_child(0))
+func ask(title: String, text: String, yes: String, action: Callable, no: String = "No, keep it") -> void:
+	_confirm.ask(title, text, yes, action, no)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -173,7 +173,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key.keycode == KEY_ESCAPE and (is_modal_open() or _settings.visible):
 		# One thing at a time, the topmost first.
 		if UiMotion.is_open(_confirm):
-			UiMotion.fade_out(_confirm)
+			_confirm.close()
 		elif gallery != null and UiMotion.is_open(gallery):
 			gallery.close()
 		elif UiMotion.is_open(_help):
@@ -455,6 +455,7 @@ func _build_help() -> void:
 	column.add_child(buttons)
 	var lesson := Shelves.boxed("Show me a first cake", "Six small steps on a fresh cake. The one on the stand is kept in My cakes")
 	lesson.name = "FirstCake"
+	_lesson = lesson
 	lesson.pressed.connect(func() -> void:
 		toggle_help()
 		first_cake_wanted.emit())
@@ -465,42 +466,35 @@ func _build_help() -> void:
 
 
 func _build_confirm() -> void:
-	_confirm = ColorRect.new()
-	(_confirm as ColorRect).color = Color(0.3, 0.2, 0.15, 0.25)
-	_confirm.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_confirm.mouse_filter = Control.MOUSE_FILTER_STOP
-	_confirm.visible = false
+	_confirm = AskPanel.new()
 	_root.add_child(_confirm)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(26, 26.0))
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_confirm.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	panel.add_child(column)
-	_confirm_title = _heading("")
-	_confirm_title.add_theme_font_size_override("font_size", 24)
-	column.add_child(_confirm_title)
-	_confirm_text = UiTheme.caption("", true, 16)
-	column.add_child(_confirm_text)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_theme_constant_override("separation", 8)
-	column.add_child(row)
-	var keep := Shelves.boxed("No, keep it", "")
-	keep.name = "No"
-	keep.pressed.connect(func() -> void: UiMotion.fade_out(_confirm))
-	row.add_child(keep)
-	var clear := Shelves.pill("", "")
-	clear.name = "Yes"
-	_confirm_yes = clear
-	clear.add_theme_stylebox_override("normal", UiTheme.button_style(UiTheme.ACCENT_SOFT, UiTheme.ACCENT))
-	clear.pressed.connect(func() -> void:
-		UiMotion.fade_out(_confirm)
-		_confirm_action.call())
-	row.add_child(clear)
+
+
+# --- Sandbox and Story --------------------------------------------------------------
+
+## Story keeps its cakes to itself, so the way to the gallery and the first
+## cake are left out, and the simple piping shelf is the only one.
+func set_story(on: bool) -> void:
+	_story = on
+	_cake_bar.visible = not on
+	_lesson.visible = not on
+	all_tips = Settings.all_tips and not on
+	_on_tool_changed(context.tool_id)
+
+
+## Shuts whatever is open over the cake.
+func close_panels() -> void:
+	_settings.visible = false
+	_help.visible = false
+	_confirm.visible = false
+	if gallery != null:
+		gallery.visible = false
+
+
+func _refresh_tools() -> void:
+	for id: StringName in _tool_buttons:
+		(_tool_buttons[id] as Control).visible = context.unlocks.allows(&"tools", id)
+	_fit_shelf()
 
 
 func tool_button(id: StringName) -> Control:
@@ -536,7 +530,7 @@ func _on_tool_changed(tool_id: StringName) -> void:
 
 ## Every tip and technique, or the ready-made shelf.
 func show_all_tips(on: bool) -> void:
-	if on == all_tips:
+	if on == all_tips or _story:
 		return
 	all_tips = on
 	Settings.all_tips = on
@@ -607,110 +601,22 @@ func _refresh_undo() -> void:
 	_redo_button.queue_redraw()
 
 
-## Sound, window and leaving, under the top bar. Changes count at once and
-## are kept for next time.
+## Under the top bar.
 func _build_settings() -> void:
-	_settings = PanelContainer.new()
-	_settings.name = "Settings"
-	var style := UiTheme.panel_style(22, 20.0)
-	style.bg_color = UiTheme.PANEL_SOLID
-	_settings.add_theme_stylebox_override("panel", style)
+	_settings = SettingsPanel.new()
+	_settings.setup(true)
 	_settings.anchor_left = 1.0
 	_settings.anchor_right = 1.0
 	_settings.offset_right = -22.0
 	_settings.offset_top = 100.0
 	_settings.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_settings.visible = false
 	_root.add_child(_settings)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	_settings.add_child(column)
-	column.add_child(_heading("Sound"))
-	var grid := _settings_grid(column)
-	for row: Array in [
-		["Volume", "master", "Everything"],
-		["Effects", "effects", "Piping, sprinkles, tools and buttons"],
-		["Seaside", "ambience", "The waves outside the bakery window"],
-	]:
-		var key: String = row[1]
-		_settings_slider(grid, row[0], key.capitalize(), row[2], 0.0, 1.0, Settings.volume(key), func(value: float) -> void:
-			Settings.set_volume(key, value)
-			AudioManager.apply_volumes())
-	column.add_child(_heading("Screen"))
-	var screen := _settings_grid(column)
-	var size_slider := _settings_slider(screen, "Interface size", "UiScale", "How big the buttons and words are", Settings.MIN_UI_SCALE, Settings.MAX_UI_SCALE, Settings.ui_scale, Callable())
-	# Resizing while dragging would pull the slider out of the hand.
-	size_slider.drag_ended.connect(func(_c: bool) -> void:
-		Settings.ui_scale = snappedf(size_slider.value, 0.05)
-		size_slider.set_value_no_signal(Settings.ui_scale)
-		Settings.apply_window(get_window())
-		Settings.save_settings())
-	var label := UiTheme.caption("Full screen", false, 16)
-	screen.add_child(label)
-	_fullscreen_button = Shelves.boxed("", "F11")
-	_fullscreen_button.name = "Fullscreen"
-	_fullscreen_button.toggle_mode = true
-	_fullscreen_button.pressed.connect(toggle_fullscreen)
-	screen.add_child(_fullscreen_button)
-	_refresh_fullscreen()
-	var line := HSeparator.new()
-	column.add_child(line)
-	var quit := Shelves.boxed("Save and close the game", "Your cake is kept")
-	quit.name = "Quit"
-	quit.pressed.connect(func() -> void: quit_requested.emit())
-	column.add_child(quit)
-
-
-func _heading(text: String) -> Label:
-	var title := Label.new()
-	title.text = text
-	title.add_theme_font_override("font", UiTheme.font(true))
-	title.add_theme_font_size_override("font_size", 20)
-	return title
-
-
-func _settings_grid(column: Control) -> GridContainer:
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 10)
-	column.add_child(grid)
-	return grid
-
-
-func _settings_slider(grid: Control, title: String, id: String, hint: String, low: float, high: float, value: float, changed: Callable) -> HSlider:
-	var label := UiTheme.caption(title, false, 16)
-	label.tooltip_text = hint
-	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	label.custom_minimum_size.x = 110.0
-	grid.add_child(label)
-	var slider := HSlider.new()
-	slider.name = id
-	slider.custom_minimum_size = Vector2(200.0, 26.0)
-	slider.min_value = low
-	slider.max_value = high
-	slider.step = 0.01
-	slider.focus_mode = Control.FOCUS_NONE
-	slider.tooltip_text = hint
-	slider.value = value
-	if changed.is_valid():
-		slider.value_changed.connect(func(new_value: float) -> void:
-			changed.call(new_value)
-			Settings.save_settings())
-	grid.add_child(slider)
-	return slider
+	_settings.menu_requested.connect(func() -> void: menu_requested.emit())
+	_settings.quit_requested.connect(func() -> void: quit_requested.emit())
 
 
 func toggle_fullscreen() -> void:
-	Settings.fullscreen = not Settings.fullscreen
-	Settings.apply_window(get_window())
-	Settings.save_settings()
-	_refresh_fullscreen()
-
-
-func _refresh_fullscreen() -> void:
-	_fullscreen_button.set_pressed_no_signal(Settings.fullscreen)
-	_fullscreen_button.text = "On" if Settings.fullscreen else "Off"
+	_settings.toggle_fullscreen()
 
 
 # --- The cake on the stand ----------------------------------------------------------
@@ -720,6 +626,7 @@ func attach_store(new_store: CakeStore, photo_folder: String) -> void:
 	store = new_store
 	var bar := PanelContainer.new()
 	bar.name = "CakeBar"
+	_cake_bar = bar
 	bar.add_theme_stylebox_override("panel", UiTheme.panel_style(22, 6.0))
 	bar.offset_left = 22.0
 	bar.offset_top = 20.0

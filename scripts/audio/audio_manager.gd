@@ -15,7 +15,7 @@ const BUS_EFFECTS: StringName = &"Effects"
 const BUS_AMBIENCE: StringName = &"Ambience"
 ## Loops below this gain are paused (no work at all).
 const SILENT: float = 0.002
-const LOOPS: Array[StringName] = [&"squeeze", &"scrape", &"brush", &"spin", &"waves"]
+const LOOPS: Array[StringName] = [&"squeeze", &"scrape", &"brush", &"spin", &"waves", &"powder", &"trickle", &"saw"]
 
 var _streams: Dictionary = {}
 var _task: int = -1
@@ -93,6 +93,12 @@ func _synthesize() -> void:
 	built[&"chime"] = [Synth.to_stream(Synth.chime(), Synth.RATE)]
 	built[&"shutter"] = [Synth.to_stream(Synth.shutter(), Synth.RATE)]
 	built[&"page"] = [Synth.to_stream(Synth.page(), Synth.RATE)]
+	built[&"bell"] = [Synth.to_stream(Synth.bell(), Synth.RATE)]
+	built[&"ding"] = [Synth.to_stream(Synth.ding(), Synth.RATE)]
+	built[&"coins"] = [Synth.to_stream(Synth.coins(), Synth.RATE)]
+	built[&"powder"] = [Synth.to_stream(Synth.powder_loop(), Synth.LOOP_RATE, true)]
+	built[&"trickle"] = [Synth.to_stream(Synth.trickle_loop(), Synth.LOOP_RATE, true)]
+	built[&"saw"] = [Synth.to_stream(Synth.saw_loop(), Synth.LOOP_RATE, true)]
 	built[&"undo"] = [Synth.to_stream(Synth.whoosh(false), Synth.RATE)]
 	built[&"redo"] = [Synth.to_stream(Synth.whoosh(true), Synth.RATE)]
 	built[&"twinkle"] = []
@@ -264,12 +270,14 @@ func attach(main: Node) -> void:
 		photo.closed.connect(func() -> void: play(&"page", -8.0, 0.85))
 		photo.photo_taken.connect(func(_i: Image, _p: String) -> void: play(&"shutter", -4.0, 1.0, 0.02))
 		_attach_buttons(photo)
-	var hud: Node = main.get("hud")
-	if hud != null:
-		_attach_buttons(hud)
-		hud.get_tree().node_added.connect(func(node: Node) -> void:
-			if hud.is_ancestor_of(node):
-				_attach_button(node))
+	var panels: Array[Node] = []
+	for each: String in ["hud", "menu", "story"]:
+		if main.get(each) != null:
+			panels.append(main.get(each))
+			_attach_buttons(main.get(each))
+	get_tree().node_added.connect(func(node: Node) -> void:
+		if node is BaseButton and panels.any(func(panel: Node) -> bool: return panel.is_ancestor_of(node)):
+			_attach_button(node))
 
 
 func _physics_process(_delta: float) -> void:

@@ -114,6 +114,7 @@ func setup(new_context: EditorContext) -> void:
 	context.decoration_changed.connect(func(_d: Resource) -> void: _refresh())
 	context.tool_changed.connect(func(_t: StringName) -> void: _refresh())
 	context.tool_changed.connect(_on_tool_changed)
+	context.unlocks.changed.connect(_refresh_tabs)
 	_show_tab(_palettes[0].id if not _palettes.is_empty() else &"")
 	_refresh_tabs()
 	_refresh()
@@ -132,13 +133,17 @@ func _show_tab(id: StringName) -> void:
 func _refresh_tabs() -> void:
 	var first: StringName = &""
 	for palette in _palettes:
-		var offered: bool = palette.offered_for(context.tool_id)
+		var offered: bool = _offered(palette)
 		(_tabs[palette.id] as Control).visible = offered
 		if offered and first == &"":
 			first = palette.id
 	var current: SwatchPalette = _palette(_current)
-	if current == null or not current.offered_for(context.tool_id):
+	if current == null or not _offered(current):
 		_show_tab(first)
+
+
+func _offered(palette: SwatchPalette) -> bool:
+	return palette.offered_for(context.tool_id) and context.unlocks.allows(&"palettes", palette.id)
 
 
 func _palette(id: StringName) -> SwatchPalette:

@@ -226,6 +226,19 @@ func start_new() -> void:
 	opened.emit(current)
 
 
+## Another shelf of cakes: Story and Sandbox each have their own. What was on
+## the stand is saved on the old one first; the stand itself is left alone
+## until `open` or `start_new`.
+func move_to(new_folder: String) -> void:
+	if _dirty:
+		save_now()
+	_collect_job(true)
+	folder = new_folder
+	DirAccess.make_dir_recursive_absolute(folder)
+	_start_fresh("")
+	_dirty = false
+
+
 func _start_fresh(cake_name: String) -> void:
 	current = CakeFile.new()
 	current.id = new_id()

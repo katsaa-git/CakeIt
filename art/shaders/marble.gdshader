@@ -7,6 +7,8 @@ uniform vec3 base_color : source_color = vec3(0.92, 0.885, 0.855);
 uniform vec3 vein_color : source_color = vec3(0.62, 0.56, 0.52);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float scale = 0.018;
+// 1 = polished; less while baking, when the glare would be in the way.
+uniform float gloss : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 world_pos;
 
@@ -42,8 +44,8 @@ void fragment() {
 	float cloud = texture(noise_tex, uv * 0.6 + 0.5).r;
 	vec3 base = srgb_to_linear(base_color) * (0.975 + 0.04 * cloud);
 	ALBEDO = mix(base, srgb_to_linear(vein_color), clamp(vein, 0.0, 0.55));
-	ROUGHNESS = 0.2 + 0.08 * cloud;
-	SPECULAR = 0.55;
-	CLEARCOAT = 0.3;
+	ROUGHNESS = mix(0.62, 0.2 + 0.08 * cloud, gloss);
+	SPECULAR = 0.55 * mix(0.4, 1.0, gloss);
+	CLEARCOAT = 0.3 * gloss;
 	CLEARCOAT_ROUGHNESS = 0.12;
 }

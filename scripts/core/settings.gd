@@ -44,6 +44,8 @@ static func load_settings(path: String = PATH) -> void:
 
 
 static func save_settings(path: String = PATH) -> void:
+	if hands_off and path == PATH:
+		return
 	var file := ConfigFile.new()
 	file.load(path)
 	file.set_value("sound", "master", snappedf(master, 0.01))
