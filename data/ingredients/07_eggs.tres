@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="IngredientDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/ingredient_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"eggs"
+display_name = "Eggs"
+kind = 3
+color = Color(0.96, 0.78, 0.35, 1)
+vessel = "canister"

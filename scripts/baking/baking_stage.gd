@@ -30,10 +30,14 @@ var step_id: StringName = &""
 ## The mouse, in pixels, and whether its button is down.
 var pointer := Vector2.ZERO
 var pressed: bool = false
+## What the batter is mixed with (EquipmentDefinition in the slot &"mixer").
+var mixer: StringName = &"spoon"
 
 var _ready_to_work: bool = false
 var _tags: Control
 var _anchors: Dictionary = {}
+## Closes for a moment on the way to the oven and back.
+var _veil: ColorRect
 
 
 func setup(main: Node3D) -> void:
@@ -51,6 +55,12 @@ func setup(main: Node3D) -> void:
 	_tags.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_tags)
+	_veil = ColorRect.new()
+	_veil.color = Color(0.98, 0.94, 0.89)
+	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil.visible = false
+	layer.add_child(_veil)
 	set_process(false)
 
 
@@ -59,7 +69,11 @@ func is_working() -> bool:
 
 
 ## Brings the step in; the one before slides away. `at_once` when a curtain hides it.
-func start(id: StringName, order: OrderDefinition, at_once: bool = false) -> void:
+func start(id: StringName, new_order: OrderDefinition, at_once: bool = false) -> void:
+	if not at_once and step != null and (STEPS[id] as GDScript).get_script_constant_map().has("ELSEWHERE") != step.is_elsewhere():
+		_walk_over(id, new_order)
+		return
+	var order: OrderDefinition = new_order
 	var before: BakeStep = step
 	var had_stand: bool = before == null and context.turntable.visible or before != null and before.needs_stand()
 	_clear_tags()
@@ -74,6 +88,7 @@ func start(id: StringName, order: OrderDefinition, at_once: bool = false) -> voi
 	add_child(step)
 	step.build()
 	_dress_counter(false)
+	bakery.visible = not step.is_elsewhere()
 	context.view.visible = false
 	set_process(true)
 	hint_changed.emit(step.hint())
@@ -105,6 +120,24 @@ func start(id: StringName, order: OrderDefinition, at_once: bool = false) -> voi
 			_ready_to_work = true)
 
 
+## To the oven and back: the picture closes softly, and opens on the other place.
+func _walk_over(id: StringName, order: OrderDefinition) -> void:
+	_ready_to_work = false
+	var leaving: BakeStep = step
+	_veil.modulate.a = 0.0
+	_veil.visible = true
+	play(&"swish", -9.0, 0.9)
+	var tween: Tween = create_tween()
+	tween.tween_property(_veil, "modulate:a", 1.0, 0.28)
+	tween.tween_callback(func() -> void:
+		if step == leaving and is_instance_valid(leaving):
+			start(id, order, true)
+			context.camera.jump())
+	tween.tween_interval(0.12)
+	tween.tween_property(_veil, "modulate:a", 0.0, 0.4)
+	tween.tween_callback(func() -> void: _veil.visible = false)
+
+
 ## Clears the counter for decorating (or for the menu).
 func stop() -> void:
 	_clear_tags()
@@ -118,6 +151,7 @@ func stop() -> void:
 	context.turntable.visible = true
 	context.turntable.position.x = 0.0
 	context.view.visible = true
+	bakery.visible = true
 	_dress_counter(true)
 
 
@@ -240,3 +274,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				step.press()
 			else:
 				step.release()
+	elif OS.is_debug_build() and step_id == &"mix" and event is InputEventKey and event.is_pressed() and not event.is_echo() and (event as InputEventKey).keycode == KEY_K:
+		# While the shop is not there yet: K tries the next mixer. Nothing is saved.
+		mixer = EquipmentDefinition.MIXERS[(EquipmentDefinition.MIXERS.find(mixer) + 1) % EquipmentDefinition.MIXERS.size()]
+		start(step_id, step.order, true)

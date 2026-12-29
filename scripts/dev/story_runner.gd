@@ -4,7 +4,8 @@ extends RefCounted
 ## the mouse, the way a player would.
 ##   --scenario=menu --start=menu --shots=<folder>
 ##   --scenario=story --start=menu [--from=<step>] [--only=true] --shots=<folder>
-## `from` starts at that step of the first order; `only` stops after it.
+## `from` starts at that step of the first order; `only` stops after it, and
+## `--mixer=hand_mixer` (or stand_mixer) mixes with that one.
 
 var runner: DevRunner
 var main: Node3D
@@ -93,6 +94,8 @@ func prepare(step: StringName) -> void:
 	progress.folder = story.progress.folder
 	progress.reset()
 	progress.step = step
+	if runner.args.has("mixer"):
+		progress.gain(StringName(str(runner.args["mixer"])))
 	progress.save()
 
 
@@ -230,48 +233,98 @@ func _play_measure() -> void:
 	await wait(20)
 	shot("c_measure_1")
 	var step: BakeStep = stage.step
-	var glasses: Array = step.get("_glasses")
-	for i in range(glasses.size()):
-		await until("the next jug comes", func() -> bool: return not bool(step.get("_busy")) and int(step.get("_current")) == i)
-		var glass: MeasureGlass = glasses[i]
-		var at: Vector2 = screen(glass.global_position + Vector3(0.0, 1.0, 0.0))
-		await button(at, true)
-		if i == 0 or i == 2:
+	var stations: Array[MeasureStation] = step.get("stations")
+	for i in range(stations.size()):
+		await until("the next thing comes", func() -> bool: return int(step.get("current")) == i and stations[i].active)
+		await wait(38)
+		if stations[i] is ButterStation:
+			await _cut_butter(stations[i])
+		elif stations[i] is EggStation:
+			for k in range(stations[i].glass.eggs):
+				await until("an egg is ready", func() -> bool: return not bool(stations[i].get("_busy")))
+				await runner._click(screen(stations[i].global_position + Vector3(0.0, 0.4, -0.8)))
+				if k == 0:
+					await wait(38)
+					shot("c_measure_%d_crack" % i)
+					await wait(12)
+					shot("c_measure_%d_open" % i)
+		else:
+			var glass: MeasureGlass = stations[i].glass
+			var at: Vector2 = screen(glass.global_position + Vector3(0.0, 1.0, 0.0))
+			await button(at, true)
 			await until("half full", func() -> bool: return glass.level > glass.mark * 0.6)
-			shot("c_measure_%d" % (i + 2))
-		await until("up to the line", func() -> bool: return glass.level >= glass.mark - 0.02)
-		await button(at, false)
+			shot("c_measure_%d_pour" % i)
+			await until("up to the line", func() -> bool: return glass.level >= glass.mark - 0.02)
+			await button(at, false)
 	await _done(&"measure")
 	shot("c_measure_5_done")
 
 
+## First too little, which must only get an answer, then at the heart.
+func _cut_butter(station: MeasureStation) -> void:
+	var spot := func(part: float) -> Vector2:
+		return screen(station.global_position + Vector3(KitchenProps.BLOCK.x * (0.5 - part), 0.45, 0.78))
+	runner._send_motion(spot.call(station.glass.mark * 0.4), Vector2.ZERO, 0)
+	await wait(25)
+	await runner._click(spot.call(station.glass.mark * 0.4))
+	await wait(25)
+	runner._expect(station.active and not bool(station.get("_cutting")), "too little butter is not cut")
+	runner._send_motion(spot.call(station.glass.mark), Vector2.ZERO, 0)
+	await wait(30)
+	shot("c_measure_butter_1")
+	await runner._click(spot.call(station.glass.mark))
+	await wait(26)
+	shot("c_measure_butter_2")
+	await wait(28)
+	shot("c_measure_butter_3")
+
+
 func _play_mix() -> void:
 	await _working()
+	# The key that tries the mixers: all the way round, back to the first.
+	var first: StringName = stage.mixer
+	for k in range(EquipmentDefinition.MIXERS.size()):
+		runner._send_key(KEY_K, false)
+		await wait(6)
+		runner._expect(stage.is_working() and (stage.mixer == first) == (k == EquipmentDefinition.MIXERS.size() - 1), "K tries the next mixer")
 	await wait(20)
 	shot("d_mix_1")
 	var step: BakeStep = stage.step
-	for i in range(4):
+	var tool: MixTool = step.get("tool")
+	var homes: Array = step.get("_homes")
+	for i in range(homes.size()):
 		await until("ready to tip", func() -> bool: return not bool(step.get("_busy")))
-		await runner._click(screen((step.get("_homes") as Array)[i] + Vector3(0.0, 0.6, 0.0)))
-		if i == 0 or i == 2:
-			await wait(38)
-			shot("d_mix_%d" % (2 + i / 2))
-	await until("the spoon comes", func() -> bool: return step.get("_spoon") != null)
+		await runner._click(screen((homes[i] as Vector3) + Vector3(0.0, 0.3, 0.0)))
+		if i == 0 or i == 2 or i == 3:
+			await wait(44)
+			shot("d_mix_tip_%d" % i)
+	await until("the last one is in", func() -> bool: return tool.ready_to_mix)
 	await wait(20)
+	if tool is StandMixer:
+		shot("d_mix_stir_0")
+		await runner._click(screen(Vector3(0.0, 2.6, 0.0)))
+		await wait(5)
+		await until("the head is down", func() -> bool: return tool.ready_to_mix)
+	var y: float = tool.level
 	var a: float = 0.0
-	var before: Vector2 = screen(Vector3(0.8, 0.8, 0.0))
+	var before: Vector2 = screen(tool.pot + Vector3(0.8, y, 0.0))
 	await button(before, true)
-	var pictures: Array = [0.12, 0.5, 0.92]
+	var pictures: Array = [0.08, 0.4, 0.75, 0.94]
 	var last: int = Time.get_ticks_msec()
-	while float(step.get("_done")) < 1.0 and a < 90.0:
-		a += float(Time.get_ticks_msec() - last) * 0.0075
+	var start: int = last
+	while float(step.get("done")) < 1.0 and Time.get_ticks_msec() - start < 25000:
+		a += float(Time.get_ticks_msec() - last) * (0.006 if not tool is HandMixer else 0.002)
 		last = Time.get_ticks_msec()
-		var at: Vector2 = screen(Vector3(cos(a) * 0.8, 0.8, sin(a) * 0.8))
+		var at: Vector2 = screen(Vector3(tool.pot.x + cos(a) * 0.8, y, sin(a) * 0.8))
 		await glide(at, before)
 		before = at
-		if not pictures.is_empty() and float(step.get("_done")) > float(pictures[0]):
+		if not pictures.is_empty() and float(step.get("done")) > float(pictures[0]):
 			shot("d_mix_stir_%d" % int(float(pictures.pop_front()) * 100.0))
 	await button(before, false)
+	runner._expect(float(step.get("done")) >= 1.0, "the batter gets smooth")
+	print("STORY %s mixed for %.1f s, care %.2f" % [stage.mixer, float(Time.get_ticks_msec() - start) / 1000.0, tool.care()])
+	await wait(50)
+	shot("d_mix_done")
 	await _done(&"mix")
 
 
@@ -300,23 +353,60 @@ func _play_pour() -> void:
 
 func _play_bake() -> void:
 	await _working()
-	await wait(30)
+	await wait(28)
+	shot("f_bake_0")
+	await wait(100)
 	shot("f_bake_1")
-	var before: Vector2 = screen(Vector3(0.0, 0.5, 2.1))
+	var step: BakeStep = stage.step
+	var oven: BakeryOven = step.get("oven")
+	# First too cool: nothing happens but a friendly word.
+	var spot := func(degrees: float) -> Vector2: return screen(oven.dial_point(degrees, 0.42))
+	var before: Vector2 = spot.call(110.0)
 	await button(before, true)
+	for k in range(20):
+		var at: Vector2 = spot.call(110.0 + float(k) * 2.0)
+		await glide(at, before)
+		before = at
+	await button(before, false)
+	await wait(12)
+	runner._expect(not bool(step.get("_hot")), "a cool oven does not count as set")
+	shot("f_bake_1_cool")
+	await button(before, true)
+	for k in range(40):
+		var at: Vector2 = spot.call(lerpf(148.0, float(step.recipe.oven), float(k) / 39.0))
+		await glide(at, before)
+		before = at
+	await button(before, false)
+	await until("the oven is set", func() -> bool: return bool(step.get("_hot")))
+	runner._expect(roundi(oven.degrees) == step.recipe.oven, "exactly what the recipe says")
+	await wait(12)
+	shot("f_bake_1_set")
+	await until("the door opens", func() -> bool: return bool(step.get("_open")))
+	await wait(70)
+	shot("f_bake_2")
+	before = screen((step.get("_tin") as Node3D).global_position + Vector3(0.0, 0.4, 0.0))
+	await button(before, true)
+	var goal: Vector2 = screen(Vector3(0.2, 1.1, 1.8))
+	var from: Vector2 = before
 	for k in range(45):
-		var at: Vector2 = before + Vector2(0.0, -5.0) * runner.get_viewport().get_final_transform().get_scale()
+		if bool(step.get("_in")):
+			break
+		var at: Vector2 = from.lerp(goal, float(k + 1) / 45.0)
 		await glide(at, before)
 		before = at
 		if k == 22:
-			shot("f_bake_2")
+			shot("f_bake_2_carry")
 	await button(before, false)
-	await wait(130)
+	await wait(150)
 	shot("f_bake_3")
 	await wait(120)
 	shot("f_bake_4")
-	await wait(95)
+	await until("it is done", func() -> bool: return bool(step.get("_golden")))
+	await wait(30)
 	shot("f_bake_5")
+	await runner._click(screen(Vector3(0.0, 1.5, 0.0)))
+	await wait(40)
+	shot("f_bake_5_open")
 	await until("the cake comes out", func() -> bool: return not stage.is_working())
 	await wait(20)
 	shot("f_bake_6")

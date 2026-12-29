@@ -10,6 +10,7 @@ var _tin_height: float
 var _field: HeightField
 var _mesh := ArrayMesh.new()
 var _goal: float
+var _batter: MeshInstance3D
 var _bowl: Node3D
 var _stream: PourStream
 var _inside: MeshInstance3D
@@ -28,6 +29,9 @@ func build() -> void:
 	stage.look(Vector3(-0.2, 1.25, 0.0), 0.66, 9.4)
 	_tin_height = BakeProps.tin_height(order)
 	_goal = order.height * 0.46
+	var cloth: MeshInstance3D = KitchenProps.cloth(Vector2(4.8, 3.9), KitchenProps.BLUE)
+	cloth.rotation.y = 0.1
+	add_child(cloth)
 	_tin = BakeProps.tin(order.radius, _tin_height)
 	add_child(_tin)
 	_field = HeightField.new(order.radius - 0.005)
@@ -36,10 +40,12 @@ func build() -> void:
 	batter.mesh = _mesh
 	batter.material_override = BakeProps.sponge_material(recipe, 0.0)
 	batter.position.y = 0.021
+	batter.visible = false
+	_batter = batter
 	_tin.add_child(batter)
 	_bowl = Node3D.new()
 	add_child(_bowl)
-	var shell := BakeProps.node(Props.bowl_mesh(), Props.painted_glaze())
+	var shell: Node3D = KitchenProps.bowl()
 	shell.scale = Vector3.ONE * BOWL
 	_bowl.add_child(shell)
 	var pool := CylinderMesh.new()
@@ -88,6 +94,7 @@ func work(delta: float) -> void:
 	for k in range(2):
 		_field.settle(0.21)
 	_field.build(_mesh, Color.WHITE, false)
+	_batter.visible = _field.average() > 0.0005
 	if _full:
 		_levelling += delta
 		if _levelling > 0.15:

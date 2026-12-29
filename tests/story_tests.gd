@@ -204,3 +204,44 @@ func test_cream_reaches_the_edge() -> void:
 	var mid: int = HeightField.SPOKES * 6 * 5
 	var face: Vector3 = (points[order[mid + 2]] - points[order[mid]]).cross(points[order[mid + 1]] - points[order[mid]])
 	check(face.y > 0.0, "its top faces up")
+
+
+func test_the_kitchen_can_grow() -> void:
+	var progress: StoryProgress = _progress("kitchen")
+	progress.reset()
+	check(progress.in_use(&"mixer") == &"spoon", "a new Story stirs with the spoon")
+	progress.coins = 1000
+	check(not progress.buy(&"stand_mixer") and progress.coins == 1000, "the stand mixer waits for the hand mixer")
+	check(progress.buy(&"hand_mixer") and progress.in_use(&"mixer") == &"hand_mixer", "what is bought is used")
+	check(progress.coins == 1000 - StoryContent.equipment(&"hand_mixer").price, "it costs what it says")
+	check(not progress.buy(&"hand_mixer"), "nothing is bought twice")
+	progress.coins = 5
+	check(not progress.buy(&"stand_mixer") and progress.coins == 5, "without the coins nothing happens")
+	progress.use(&"spoon")
+	progress.use(&"stand_mixer")
+	check(progress.in_use(&"mixer") == &"spoon", "back to the spoon, but not to what is not there")
+	check(progress.save() == OK, "the kitchen is saved")
+	var again := StoryProgress.new()
+	again.folder = progress.folder
+	check(again.load_saved(), "and read again")
+	check(again.equipment.size() == 2 and again.in_use(&"mixer") == &"spoon", "just as it was")
+	_wipe(progress)
+
+
+func test_a_story_from_before_the_kitchen_goes_on() -> void:
+	var progress: StoryProgress = _progress("old_kitchen")
+	check(progress._take({"version": 1, "step": "mix", "coins": 12}), "an older save is read")
+	check(progress.in_use(&"mixer") == &"spoon" and progress.coins == 12, "with the spoon in its hand")
+	check(progress._take({"version": 1, "step": "mix", "equipment": ["no_such_thing", "hand_mixer"], "using": {"mixer": "no_such_thing"}}), "strange equipment is read")
+	check(progress.in_use(&"mixer") == &"hand_mixer" and not progress.equipment.has(&"no_such_thing"), "and what does not exist is left out")
+
+
+func test_every_mixer_and_measure_has_its_own_way() -> void:
+	for id in EquipmentDefinition.MIXERS:
+		check(StoryContent.equipment(id) != null, "%s is in the kitchen's data" % id)
+		var tool: MixTool = MixTool.of(id)
+		check((tool is HandMixer) == (id == &"hand_mixer") and (tool is StandMixer) == (id == &"stand_mixer"), "%s is mixed with itself" % id)
+		tool.free()
+	for value in range(100, 241, 10):
+		var turn: float = BakeryOven.turn_of(float(value))
+		check(absf(turn) <= BakeryOven.SWEEP + 0.001, "%d degrees is on the dial" % value)

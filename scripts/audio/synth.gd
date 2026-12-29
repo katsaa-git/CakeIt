@@ -386,6 +386,52 @@ static func saw_loop() -> PackedFloat32Array:
 	return normalize(make_loop(grain, 0.2, rate), 0.4)
 
 
+## An eggshell on the rim of a bowl: two dry snaps and a crumble.
+static func crack() -> PackedFloat32Array:
+	var n: int = samples(0.16, RATE)
+	var out: PackedFloat32Array = scale(tone(n, 2300.0, 1500.0, 0.006, RATE), 0.6)
+	out = mix(out, envelope(band(noise(n, 151), 1800.0, 6500.0, RATE), 0.0005, 0.02, RATE), 1.0)
+	out = mix(out, envelope(band(noise(n, 152), 2500.0, 8000.0, RATE), 0.0005, 0.012, RATE), 0.6, samples(0.028, RATE))
+	return normalize(out, 0.5)
+
+
+## Something soft and round falling into a bowl.
+static func plop() -> PackedFloat32Array:
+	var n: int = samples(0.24, RATE)
+	var out: PackedFloat32Array = tone(n, 210.0, 560.0, 0.05, RATE)
+	out = mix(out, tone(n, 420.0, 900.0, 0.022, RATE), 0.35, samples(0.02, RATE))
+	return normalize(out, 0.5)
+
+
+## The motor of a little mixer, looped: a soft purr, no whine.
+static func whir_loop() -> PackedFloat32Array:
+	var rate: int = LOOP_RATE
+	# The breath of air is blended into a loop first; the hum goes round a whole
+	# number of times in it, so it joins up by itself.
+	var out: PackedFloat32Array = normalize(make_loop(band(noise(samples(2.25, rate), 161), 200.0, 1100.0, rate), 0.25, rate), 0.2)
+	var n: int = out.size()
+	for i in range(n):
+		var t: float = float(i) / float(n) * 2.0
+		var purr: float = 0.78 + 0.22 * sin(TAU * 13.0 * t)
+		out[i] += purr * (0.42 * sin(TAU * 110.0 * t) + 0.24 * sin(TAU * 220.0 * t + 0.6) + 0.1 * sin(TAU * 331.0 * t) + 0.05 * sin(TAU * 442.0 * t))
+	return normalize(out, 0.4)
+
+
+## The oven at work, looped: a deep warm breath with a crackle now and then.
+static func oven_loop() -> PackedFloat32Array:
+	var rate: int = LOOP_RATE
+	var n: int = samples(3.0, rate)
+	var out: PackedFloat32Array = band(noise(n, 171), 60.0, 340.0, rate)
+	for i in range(n):
+		out[i] *= 0.8 + 0.2 * sin(TAU * float(i) / float(n) * 2.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 172
+	for k in range(9):
+		var tick: PackedFloat32Array = envelope(band(noise(samples(0.03, rate), 180 + k), 900.0, 3200.0, rate), 0.0005, 0.006, rate)
+		out = mix(out, tick, rng.randf_range(0.1, 0.25), rng.randi_range(0, n - samples(0.3, rate)))
+	return normalize(make_loop(out, 0.3, rate), 0.4)
+
+
 ## A page of the album turning.
 static func page() -> PackedFloat32Array:
 	var n: int = samples(0.32, RATE)

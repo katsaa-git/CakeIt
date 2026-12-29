@@ -1,7 +1,7 @@
 class_name StoryContent
 extends RefCounted
 ## Finds everything the Story is made of in data/: customers, orders, recipes,
-## ingredients and unlock sets. A new .tres file in the right folder is all it
+## ingredients, kitchen equipment and unlock sets. A new .tres file in the right folder is all it
 ## takes to add one.
 
 const FOLDERS: Dictionary = {
@@ -10,6 +10,7 @@ const FOLDERS: Dictionary = {
 	&"recipes": "res://data/recipes/",
 	&"ingredients": "res://data/ingredients/",
 	&"unlocks": "res://data/unlocks/",
+	&"kitchen": "res://data/kitchen/",
 }
 
 static var _found: Dictionary = {}
@@ -18,7 +19,7 @@ static var _found: Dictionary = {}
 static func all(kind: StringName) -> Array[Resource]:
 	if not _found.has(kind):
 		var list: Array[Resource] = Content._load_all(FOLDERS[kind])
-		if kind == &"orders" or kind == &"unlocks":
+		if kind in [&"orders", &"unlocks", &"kitchen"]:
 			list.sort_custom(func(a: Resource, b: Resource) -> bool: return a.get("sort_order") < b.get("sort_order"))
 		_found[kind] = list
 	return _found[kind]
@@ -45,6 +46,10 @@ static func ingredient(id: StringName) -> IngredientDefinition:
 
 static func unlock_set(id: StringName) -> UnlockSet:
 	return _one(&"unlocks", id) as UnlockSet
+
+
+static func equipment(id: StringName) -> EquipmentDefinition:
+	return _one(&"kitchen", id) as EquipmentDefinition
 
 
 ## The order with this place in the Story, or null after the last one.

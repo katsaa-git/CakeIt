@@ -15,6 +15,8 @@ extends Resource
 @export var decorations: Array[StringName] = []
 @export var coats: Array[StringName] = []
 @export var palettes: Array[StringName] = []
+## Things for the kitchen (EquipmentDefinition) that come as a present.
+@export var equipment: Array[StringName] = []
 
 
 func ids(kind: StringName) -> Array[StringName]:
@@ -40,4 +42,7 @@ func validate() -> PackedStringArray:
 	for palette in palettes:
 		if Content.palette(palette) == null:
 			problems.append("%s: no palette '%s'" % [id, palette])
+	for thing in equipment:
+		if StoryContent.equipment(thing) == null:
+			problems.append("%s: no equipment '%s'" % [id, thing])
 	return problems

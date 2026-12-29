@@ -6,8 +6,10 @@
 script = ExtResource("1")
 id = &"vanilla_strawberry"
 display_name = "Vanilla sponge with strawberry cream"
-ingredients = Array[StringName]([&"flour", &"sugar", &"milk", &"vanilla"])
-marks = PackedFloat32Array(0.72, 0.52, 0.64, 0.42)
+ingredients = Array[StringName]([&"butter", &"sugar", &"eggs", &"flour", &"milk"])
+marks = PackedFloat32Array(0.45, 0.52, 0.5, 0.7, 0.5)
+eggs = 2
+oven = 180
 batter = Color(0.9843, 0.8902, 0.7059, 1)
 sponge = Color(0.9294, 0.7686, 0.5294, 1)
 filling_name = "strawberry cream"

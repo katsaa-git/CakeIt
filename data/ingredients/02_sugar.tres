@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"sugar"
-display_name = "Brown sugar"
+display_name = "Sugar"
 kind = 0
-color = Color(0.851, 0.6588, 0.4392, 1)
+color = Color(0.93, 0.8, 0.62, 1)
+vessel = "canister"

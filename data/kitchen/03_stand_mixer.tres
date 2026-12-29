@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/equipment_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"stand_mixer"
+display_name = "Stand mixer"
+blurb = "Lower its head, hold the button, and watch it go."
+slot = &"mixer"
+sort_order = 30
+from_start = false
+price = 320
+needs = &"hand_mixer"

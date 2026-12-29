@@ -1212,6 +1212,10 @@ a long stroke cost ~39 ms. What changed then:
   `docs/STORY_NOTES.md`. For Sandbox only the way in is new (the main menu).
   The tag `before-round-5` (local) marks the version before.
 
+- **Mixing and baking rebuilt (28 December 2026).** Butter, eggs, three mixers, the
+  bakery oven, kitchen upgrades: all in `docs/STORY_NOTES.md`. The local tag
+  `before-baking-rebuild` marks the version before.
+
 - **Audit fixes (28 December 2026, see `docs/AUDIT.md`).** Gallery pictures keep up,
   the first cake comes back, a start screen, starting colours for macarons,
   meringues, donuts and candles (`DecorationDefinition.starting_color`, kept until a

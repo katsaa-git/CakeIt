@@ -8,3 +8,4 @@ id = &"milk"
 display_name = "Milk"
 kind = 1
 color = Color(1, 0.9804, 0.9412, 1)
+vessel = "bottle"

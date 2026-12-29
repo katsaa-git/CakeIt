@@ -1,15 +1,13 @@
 class_name BakeProps
 extends RefCounted
-## What the baking is done with: measuring glasses, jugs and scoops, the tin,
-## the oven, the board, the knives, and the sponge itself. All built in code.
+## What the baking is done with: the tin, the board, the knives, the spoon and
+## the sponge itself. All built in code. (More in kitchen_props.gd.)
 ##
 ## Scale: 1 unit = 10 cm.
 
 const SPONGE: Shader = preload("res://art/shaders/sponge.gdshader")
 const BATTER: Shader = preload("res://art/shaders/batter.gdshader")
 
-const GLASS_RADIUS: float = 0.47
-const GLASS_HEIGHT: float = 1.3
 const TIN := Color(0.8, 0.81, 0.84)
 
 static var _steel: StandardMaterial3D
@@ -66,76 +64,6 @@ static func _stops(half: float, r: float) -> PackedFloat32Array:
 	return PackedFloat32Array([-half, -half + r * 0.3, -half + r * 0.6, -half + r, half - r, half - r * 0.6, half - r * 0.3, half])
 
 
-# --- Measuring -------------------------------------------------------------------
-
-static func glass_mesh() -> ArrayMesh:
-	var r: float = GLASS_RADIUS
-	var h: float = GLASS_HEIGHT
-	return Props._lathe([Vector2(0.0, 0.0), Vector2(r * 0.86, 0.0), Vector2(r * 0.95, 0.02), Vector2(r, 0.08), Vector2(r * 1.02, h * 0.5), Vector2(r * 1.05, h - 0.04), Vector2(r * 1.07, h), Vector2(r * 1.04, h + 0.02), Vector2(r * 1.0, h)], 64)
-
-
-## A cream jug with a spout towards +x and a handle at the back.
-static func jug() -> Node3D:
-	var root := Node3D.new()
-	var r: float = 0.36
-	var curve := PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.8, 0.0), Vector2(r * 0.95, 0.03), Vector2(r * 1.12, 0.22), Vector2(r * 1.14, 0.38), Vector2(r * 0.98, 0.6), Vector2(r * 0.86, 0.72), Vector2(r * 0.9, 0.84), Vector2(r * 0.98, 0.92), Vector2(r * 0.94, 0.925), Vector2(r * 0.84, 0.85), Vector2(r * 0.8, 0.7), Vector2(r * 0.9, 0.55)])
-	var profile: Dictionary = LatheMesh.smooth_profile(curve)
-	# The spout is drawn out of the rim, more and more towards the top.
-	var body: MeshArrays = LatheMesh.build_arrays(profile["points"], profile["normals"], 72)
-	for i in range(body.verts.size()):
-		var p: Vector3 = body.verts[i]
-		var pull: float = 1.0 + 0.42 * exp(-pow(atan2(p.z, p.x) / 0.32, 2.0)) * smoothstep(0.56, 0.9, p.y)
-		body.verts[i] = Vector3(p.x * pull, p.y, p.z * pull)
-	root.add_child(node(body.to_mesh(), Props.glaze(Color(0.98, 0.95, 0.9), 0.2)))
-	var band := MeshArrays.new()
-	for ring: float in [0.27, 0.33]:
-		var points := PackedVector3Array()
-		var radii := PackedFloat32Array()
-		for k in range(41):
-			var a: float = TAU * float(k) / 40.0
-			points.append(Vector3(cos(a) * r * 1.135, ring, sin(a) * r * 1.135))
-			radii.append(0.012)
-		DecorationBuilder.add_tube(band, points, radii, Color.WHITE, 6)
-	root.add_child(node(band.to_mesh(), Props.glaze(Color(0.93, 0.62, 0.66), 0.25)))
-	var handle := MeshArrays.new()
-	var bend := PackedVector3Array()
-	var thick := PackedFloat32Array()
-	for k in range(15):
-		var a: float = lerpf(-1.25, 1.35, float(k) / 14.0)
-		# (The neck is narrower than the belly: the upper end reaches further in.)
-		bend.append(Vector3(-r * 0.92 - cos(a) * 0.27 + 0.1 * smoothstep(0.6, 1.0, float(k) / 14.0), 0.47 + sin(a) * 0.31, 0.0))
-		thick.append(0.048)
-	DecorationBuilder.add_tube(handle, bend, thick, Color.WHITE, 12)
-	root.add_child(node(handle.to_mesh(), Props.glaze(Color(0.98, 0.95, 0.9), 0.2)))
-	return root
-
-
-## A wooden scoop pointing towards +x, heaped with flour or sugar.
-static func scoop(contents: Color) -> Node3D:
-	var root := Node3D.new()
-	var lying := Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3.ZERO)
-	var cup := MeshArrays.new()
-	var profile: Dictionary = LatheMesh.smooth_profile(PackedVector2Array([Vector2(0.0, -0.32), Vector2(0.16, -0.31), Vector2(0.27, -0.24), Vector2(0.31, -0.1), Vector2(0.32, 0.2), Vector2(0.325, 0.42), Vector2(0.305, 0.44), Vector2(0.28, 0.42), Vector2(0.27, 0.0), Vector2(0.2, -0.2), Vector2(0.0, -0.24)]))
-	var source: MeshArrays = LatheMesh.build_arrays(profile["points"], profile["normals"], 48)
-	# The upper half is cut back, like a real scoop.
-	for i in range(source.verts.size()):
-		var p: Vector3 = source.verts[i]
-		if p.x < -0.02 and p.y > -0.1:
-			source.verts[i].y = lerpf(p.y, -0.1, clampf(-p.x / 0.3, 0.0, 1.0) * 0.75)
-	DecorationBuilder.add_transformed(cup, source, lying)
-	var wooden: StandardMaterial3D = Props.wood(Color(0.79, 0.61, 0.43))
-	root.add_child(node(cup.to_mesh(), wooden))
-	var handle := MeshArrays.new()
-	DecorationBuilder.add_tube(handle, PackedVector3Array([Vector3(-0.28, 0.0, 0.0), Vector3(-0.42, 0.01, 0.0), Vector3(-0.62, 0.03, 0.0), Vector3(-0.86, 0.05, 0.0), Vector3(-0.96, 0.055, 0.0)]), PackedFloat32Array([0.075, 0.052, 0.06, 0.078, 0.05]), Color.WHITE, 14)
-	root.add_child(node(handle.to_mesh(), wooden))
-	var heap := MeshArrays.new()
-	DecorationBuilder.add_blob(heap, Transform3D(Basis.IDENTITY, Vector3(0.06, 0.02, 0.0)), 0.3, Color.WHITE, Vector3(1.1, 0.72, 0.86), 12, 24)
-	var pile := node(heap.to_mesh(), Materials.standard(contents, 0.95))
-	pile.name = "Heap"
-	root.add_child(pile)
-	return root
-
-
 # --- The tin, the board and the knives ---------------------------------------------
 
 ## The cake rises well above the rim, so it can be watched through the window.
@@ -152,6 +80,19 @@ static func tin(radius: float, height: float) -> Node3D:
 	metal.metallic = 0.5
 	metal.roughness = 0.34
 	root.add_child(node(wall, metal))
+	# Baking paper round the inside, standing a little above the rim.
+	var paper := MeshArrays.new()
+	DecorationBuilder.add_surface(paper, 14, 120, func(u: float, v: float) -> Vector3:
+		var a: float = u * TAU
+		var y: float = 0.03 + v * (height + 0.09 + 0.018 * sin(a * 7.0) + 0.012 * sin(a * 17.0))
+		# Flat against the wall, free above the rim.
+		var free: float = smoothstep(height - 0.01, height + 0.08, y)
+		var reach: float = r - 0.0335 + free * (0.03 + 0.014 * sin(a * 23.0) + 0.012 * sin(a * 9.0 + 1.0))
+		return Vector3(cos(a) * reach, y, sin(a) * reach),
+		func(_u: float, _v: float) -> Color: return Color.WHITE)
+	var wax: StandardMaterial3D = Materials.standard(Color(0.95, 0.89, 0.79), 0.75).duplicate()
+	wax.cull_mode = BaseMaterial3D.CULL_DISABLED
+	root.add_child(node(paper.to_mesh(), wax))
 	return root
 
 

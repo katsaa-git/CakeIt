@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/equipment_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hand_mixer"
+display_name = "Hand mixer"
+blurb = "Does the hard part for you while you wander round the bowl."
+slot = &"mixer"
+sort_order = 20
+from_start = false
+price = 120
+needs = &""

@@ -22,6 +22,9 @@ var care: Dictionary = {}
 var cake_id: String = ""
 var coins: int = 0
 var sets: Array[StringName] = []
+## What the kitchen has (EquipmentDefinition), and what is used in each slot.
+var equipment: Array[StringName] = []
+var using: Dictionary = {}
 ## What the customer said and paid, once the cake is handed over.
 var result: Dictionary = {}
 ## Orders done: [{"order": id, "delighted": bool}].
@@ -49,6 +52,48 @@ func reset() -> void:
 	for each: UnlockSet in StoryContent.all(&"unlocks"):
 		if each.from_start:
 			sets.append(each.id)
+	equipment.clear()
+	using.clear()
+	for each: EquipmentDefinition in StoryContent.all(&"kitchen"):
+		if each.from_start:
+			gain(each.id)
+
+
+# --- The kitchen -------------------------------------------------------------------
+
+## The thing in use in this slot (&"mixer").
+func in_use(slot: StringName) -> StringName:
+	return using.get(slot, &"")
+
+
+## It comes into the kitchen, and is used from now on.
+func gain(id: StringName) -> void:
+	var thing: EquipmentDefinition = StoryContent.equipment(id)
+	if thing == null:
+		return
+	if not equipment.has(id):
+		equipment.append(id)
+	using[thing.slot] = id
+
+
+## Back to something the kitchen already has.
+func use(id: StringName) -> void:
+	if equipment.has(id):
+		using[StoryContent.equipment(id).slot] = id
+
+
+func can_buy(id: StringName) -> bool:
+	var thing: EquipmentDefinition = StoryContent.equipment(id)
+	return thing != null and not equipment.has(id) and coins >= thing.price and (thing.needs == &"" or equipment.has(thing.needs))
+
+
+## False when it cannot be had yet; nothing is paid then.
+func buy(id: StringName) -> bool:
+	if not can_buy(id):
+		return false
+	coins -= StoryContent.equipment(id).price
+	gain(id)
+	return true
 
 
 func order() -> OrderDefinition:
@@ -93,6 +138,8 @@ func close_order() -> void:
 	for each in done.unlocks:
 		if not sets.has(each):
 			sets.append(each)
+			for thing in StoryContent.unlock_set(each).equipment:
+				gain(thing)
 	order_index += 1
 	step = &"meet"
 	care.clear()
@@ -126,7 +173,7 @@ func save() -> Error:
 	var care_data: Dictionary = {}
 	for key: StringName in care:
 		care_data[String(key)] = snappedf(float(care[key]), 0.001)
-	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served}
+	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served, "equipment": equipment.map(func(id: StringName) -> String: return String(id)), "using": using}
 	# The new file is whole before the old one makes way.
 	var file := FileAccess.open(path() + ".new", FileAccess.WRITE)
 	if file == null:
@@ -175,6 +222,13 @@ func _take(data: Dictionary) -> bool:
 		for id: Variant in data["sets"]:
 			if not sets.has(StringName(str(id))):
 				sets.append(StringName(str(id)))
+	# (Stories from before the kitchen could grow keep what `reset` gave them.)
+	if data.get("equipment") is Array:
+		for id: Variant in data["equipment"]:
+			gain(StringName(str(id)))
+	if data.get("using") is Dictionary:
+		for slot: String in data["using"]:
+			use(StringName(str(data["using"][slot])))
 	result = data["result"] if data.get("result") is Dictionary else {}
 	served = data["served"] if data.get("served") is Array else []
 	if step == &"thanks" and result.is_empty():

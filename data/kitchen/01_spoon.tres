@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EquipmentDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/equipment_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"spoon"
+display_name = "Wooden spoon"
+blurb = "Grandmother's own. Slow, and all the nicer for it."
+slot = &"mixer"
+sort_order = 10
+from_start = true
+price = 0
+needs = &""

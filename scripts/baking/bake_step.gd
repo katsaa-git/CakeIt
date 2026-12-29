@@ -38,6 +38,12 @@ func work(_delta: float) -> void:
 	pass
 
 
+## The step is done in another part of the bakery, which it brings along. (Such
+## a script has a constant ELSEWHERE.)
+func is_elsewhere() -> bool:
+	return (get_script() as GDScript).get_script_constant_map().has("ELSEWHERE")
+
+
 ## The step uses the cake stand, which then slides in with it.
 func needs_stand() -> bool:
 	return false

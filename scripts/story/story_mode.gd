@@ -146,6 +146,7 @@ func _show_step(at_once: bool) -> void:
 			ui.card.show_order(order, false)
 			ui.card.visible = true
 			ui.show_baking(StoryProgress.BAKING.find(progress.step))
+			stage.mixer = progress.in_use(&"mixer")
 			stage.start(progress.step, order, at_once)
 
 

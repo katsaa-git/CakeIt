@@ -66,6 +66,16 @@ func _ready() -> void:
 	_apply()
 
 
+## Is where it was going at once (behind a closed curtain).
+func jump() -> void:
+	yaw = yaw_goal
+	pitch = pitch_goal
+	distance = distance_goal
+	pan = pan_goal
+	lift = lift_goal
+	target = target_goal
+
+
 func orbit(relative: Vector2) -> void:
 	var yaw_limit: float = PHOTO_YAW_LIMIT if photo_mode else YAW_LIMIT
 	yaw_goal = clampf(yaw_goal - relative.x * ORBIT_SPEED, -yaw_limit, yaw_limit)

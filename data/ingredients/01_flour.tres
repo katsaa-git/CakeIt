@@ -8,3 +8,4 @@ id = &"flour"
 display_name = "Flour"
 kind = 0
 color = Color(0.9843, 0.9608, 0.9176, 1)
+vessel = "sack"

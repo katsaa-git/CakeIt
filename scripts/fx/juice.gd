@@ -20,6 +20,7 @@ var _star: ImageTexture
 var _puff_material: StandardMaterial3D
 var _glint_material: StandardMaterial3D
 var _trail: CPUParticles3D
+var _heart_material: StandardMaterial3D
 var _trail_time: float = 0.0
 
 
@@ -102,6 +103,56 @@ func sparkle(at: Vector3, color: Color) -> CPUParticles3D:
 	return particles
 
 
+## A few little hearts that drift up: something went just right.
+func hearts(at: Vector3, count: int = 5) -> CPUParticles3D:
+	if _heart_material == null:
+		_heart_material = _billboard(false)
+		_heart_material.albedo_texture = _heart_picture(64)
+	var particles := _burst(count, 1.4, 0.27, Color(0.93, 0.36, 0.47), _heart_material)
+	particles.color_ramp = null
+	particles.emission_sphere_radius = 0.5
+	particles.direction = Vector3.UP
+	particles.spread = 50.0
+	particles.initial_velocity_min = 0.45
+	particles.initial_velocity_max = 0.9
+	particles.gravity = Vector3(0.0, 0.1, 0.0)
+	particles.damping_min = 0.5
+	particles.damping_max = 0.9
+	particles.angle_min = -18.0
+	particles.angle_max = 18.0
+	_launch(particles, at)
+	return particles
+
+
+## Warm steam that curls up from something fresh out of the oven.
+func steam(at: Vector3, wide: float = 0.5, count: int = 14) -> void:
+	for k in range(4):
+		get_tree().create_timer(0.22 * float(k)).timeout.connect(_wisp.bind(at, wide, maxi(count / 4, 2)))
+
+
+func _wisp(at: Vector3, wide: float, count: int) -> void:
+	var particles := _burst(count, 2.2, 0.55, Color(1.0, 0.98, 0.95, 0.3), _puff_material)
+	particles.emission_sphere_radius = wide
+	particles.direction = Vector3.UP
+	particles.spread = 12.0
+	particles.initial_velocity_min = 0.35
+	particles.initial_velocity_max = 0.7
+	particles.gravity = Vector3(0.0, 0.15, 0.0)
+	particles.scale_amount_curve = _grow_curve()
+	_launch(particles, at)
+
+
+static func _heart_picture(size: int) -> ImageTexture:
+	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+	for y in range(size):
+		for x in range(size):
+			var p := Vector2(float(x) + 0.5, float(y) + 0.5) / float(size) * 2.6 - Vector2(1.3, 1.45)
+			var q := Vector2(p.x, -p.y)
+			var f: float = pow(q.x * q.x + q.y * q.y - 1.0, 3.0) - q.x * q.x * q.y * q.y * q.y
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(0.5 - f * 6.0, 0.0, 1.0)))
+	return ImageTexture.create_from_image(image)
+
+
 func _on_dusting(at: Vector3) -> void:
 	_trail.global_position = at + Vector3(0.0, 0.04, 0.0)
 	_trail.color = context.color.lightened(0.25) if context != null else Color.WHITE
@@ -128,7 +179,8 @@ func _on_tier_added(tier_view: TierView) -> void:
 func _burst(count: int, lifetime: float, size: float, color: Color, material: Material) -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
 	particles.one_shot = true
-	particles.explosiveness = 0.88
+	# (All at once: particles still to come would show as a dark speck.)
+	particles.explosiveness = 1.0
 	particles.amount = count
 	particles.lifetime = lifetime
 	particles.local_coords = false

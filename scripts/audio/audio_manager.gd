@@ -15,7 +15,7 @@ const BUS_EFFECTS: StringName = &"Effects"
 const BUS_AMBIENCE: StringName = &"Ambience"
 ## Loops below this gain are paused (no work at all).
 const SILENT: float = 0.002
-const LOOPS: Array[StringName] = [&"squeeze", &"scrape", &"brush", &"spin", &"waves", &"powder", &"trickle", &"saw"]
+const LOOPS: Array[StringName] = [&"squeeze", &"scrape", &"brush", &"spin", &"waves", &"powder", &"trickle", &"saw", &"whir", &"oven"]
 
 var _streams: Dictionary = {}
 var _task: int = -1
@@ -99,6 +99,10 @@ func _synthesize() -> void:
 	built[&"powder"] = [Synth.to_stream(Synth.powder_loop(), Synth.LOOP_RATE, true)]
 	built[&"trickle"] = [Synth.to_stream(Synth.trickle_loop(), Synth.LOOP_RATE, true)]
 	built[&"saw"] = [Synth.to_stream(Synth.saw_loop(), Synth.LOOP_RATE, true)]
+	built[&"whir"] = [Synth.to_stream(Synth.whir_loop(), Synth.LOOP_RATE, true)]
+	built[&"oven"] = [Synth.to_stream(Synth.oven_loop(), Synth.LOOP_RATE, true)]
+	built[&"crack"] = [Synth.to_stream(Synth.crack(), Synth.RATE)]
+	built[&"plop"] = [Synth.to_stream(Synth.plop(), Synth.RATE)]
 	built[&"undo"] = [Synth.to_stream(Synth.whoosh(false), Synth.RATE)]
 	built[&"redo"] = [Synth.to_stream(Synth.whoosh(true), Synth.RATE)]
 	built[&"twinkle"] = []
