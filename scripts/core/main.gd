@@ -29,9 +29,20 @@ var _automated: bool = false
 
 func _ready() -> void:
 	_automated = not OS.get_cmdline_user_args().is_empty()
+	# The start screen first, so there is something to look at while the rest
+	# is made (not in automated runs, which take their own pictures and timings).
+	var fade: FadeIn = null
+	if not _automated:
+		Settings.apply_window(get_window())
+		fade = FadeIn.new()
+		add_child(fade)
+		fade.cover()
+	await _show_start_screen()
 	lighting = StudioLighting.new()
 	add_child(lighting)
+	await _show_start_screen()
 	add_child(BakerySet.new())
+	await _show_start_screen()
 
 	turntable = Turntable.new()
 	add_child(turntable)
@@ -57,6 +68,7 @@ func _ready() -> void:
 	camera.yaw = 0.35
 	camera.target = Vector3(0.0, turntable.top_height() + model.total_height() * 0.5, 0.0)
 	camera.target_goal = camera.target
+	await _show_start_screen()
 
 	context = EditorContext.new()
 	Settings.hands_off = _automated
@@ -100,6 +112,7 @@ func _ready() -> void:
 		Content.look(&"shell_border").apply(context)
 
 	_setup_keeping()
+	await _show_start_screen()
 
 	# Juice and sound (milestone F).
 	var juice := Juice.new()
@@ -108,13 +121,9 @@ func _ready() -> void:
 	audio = AudioManager.new()
 	add_child(audio)
 	audio.attach(self)
-	# A short cream fade hides the first second of shader warm-up (not in
-	# automated runs, which take their own pictures and timings).
-	if not _automated:
-		Settings.apply_window(get_window())
-		var fade := FadeIn.new()
+	if fade != null:
+		# It also hides the first second of shader warm-up.
 		fade.wait_for = func() -> bool: return _changing
-		add_child(fade)
 		fade.start(self)
 		_fetch_last_cake()
 		if not Settings.first_cake_done and Settings.last_cake.is_empty() and store.list().is_empty():
@@ -122,6 +131,13 @@ func _ready() -> void:
 
 	DevRunner.attach_if_requested(self)
 	print("CakeGame decorating scene ready")
+
+
+## Lets the start screen draw between two heavy steps.
+func _show_start_screen() -> void:
+	if not _automated:
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 
 func _exit_tree() -> void:
@@ -180,14 +196,24 @@ func _setup_keeping() -> void:
 		if store.save_now() == OK:
 			context.toast("Saved  ·  it also saves by itself"))
 	store.opened.connect(func(file: CakeFile) -> void:
-		if not _automated:
-			Settings.last_cake = store.current.id
-			Settings.save_settings()
+		_remember_cake()
 		if file.from_backup:
 			context.toast("That cake was damaged, so here is the version before"))
+	# The very first cake is never "opened": it counts once it is saved.
+	store.saved.connect(func(error: Error) -> void:
+		if error == OK:
+			_remember_cake())
 	# The game asks before it closes, so the cake can be put away first.
 	if not _automated:
 		get_tree().auto_accept_quit = false
+
+
+## This is the cake to bring back at the next launch.
+func _remember_cake() -> void:
+	if _automated or Settings.last_cake == store.current.id:
+		return
+	Settings.last_cake = store.current.id
+	Settings.save_settings()
 
 
 ## --slot=2 for developer runs that go side by side.
@@ -199,7 +225,8 @@ func _slot() -> String:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _automated:
+	# (While it is still starting, the window just closes.)
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _automated and store != null:
 		quit_game()
 
 
@@ -241,10 +268,14 @@ func _finish_tool() -> void:
 
 ## Saves the cake on the stand, with a fresh picture for its card.
 func _put_away() -> Error:
-	if not store.is_dirty():
-		return OK
-	store.current.picture = await cake_camera.take_card()
-	return store.save_now()
+	if store.needs_picture():
+		# (Before taking it: a change meanwhile makes it an old picture again.)
+		store.current.picture_current = true
+		var picture: Image = await cake_camera.take_card()
+		if picture == null:
+			store.current.picture_current = false
+		store.put_picture(picture)
+	return store.save_now() if store.is_dirty() else OK
 
 
 func _resume() -> void:

@@ -72,7 +72,8 @@ static func make_look(look: PipingLook) -> TipCard:
 static func make_for(definition: DecorationDefinition) -> TipCard:
 	var card := TipCard.new()
 	card.title = definition.display_name
-	card.tint_thumbnail = make_tint(definition)
+	# (With a starting colour, the picture is drawn in its real colours.)
+	card.tint_thumbnail = make_tint(definition) and not definition.has_starting_color()
 	card.has_heart = true
 	card.toggle_mode = true
 	card.custom_minimum_size = Vector2(100.0, 96.0)

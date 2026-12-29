@@ -168,6 +168,38 @@ func test_store_keeps_cakes() -> void:
 	_clean()
 
 
+## The card's picture goes out of date with every change, and says so.
+func test_pictures_keep_up() -> void:
+	_clean()
+	var model := CakeModel.new()
+	model.make_default()
+	var commands := CommandStack.new(model)
+	var store := CakeStore.new()
+	store.folder = FOLDER
+	store.use_recycle_bin = false
+	store.setup(model, commands)
+	var picture := Image.create_empty(8, 6, false, Image.FORMAT_RGB8)
+	check(not store.needs_picture(), "an untouched cake needs no picture")
+	commands.run(TierCommands.CoatTier.new(model, model.tiers[0].id, Color("a0c4e8"), true, 0.4))
+	store.save_now()
+	check(not store.is_dirty() and store.needs_picture(), "a saved change still needs a new picture")
+	store.current.edited = 1700000000
+	store.current.picture_current = true
+	store.put_picture(picture)
+	check(store.is_dirty() and store.save_now() == OK and not store.needs_picture(), "until there is one")
+	var card: CakeFile = CakeFile.read_card(store.path_of(store.current.id))
+	check(card.picture != null and card.picture_current and card.edited == 1700000000, "a new picture alone does not count as an edit")
+	commands.run(TierCommands.CoatTier.new(model, model.tiers[0].id, Color("ffffff"), true, 0.4))
+	check(store.needs_picture(), "the next change makes it old again")
+	store.save_now()
+	card = CakeFile.read_card(store.path_of(store.current.id))
+	check(not card.picture_current and card.edited > 1700000000, "and the file knows")
+	store.put_picture(null)
+	check(not store.is_dirty() and store.needs_picture(), "no picture taken: still due")
+	store.free()
+	_clean()
+
+
 func _put(path: String, bytes: PackedByteArray) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_buffer(bytes)

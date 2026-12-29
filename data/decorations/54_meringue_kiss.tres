@@ -25,3 +25,4 @@ sink = 0.05
 max_tilt = 6.0
 roughness = 0.72
 specular = 0.35
+starting_color = Color(0.8, 0.68, 0.97, 1)

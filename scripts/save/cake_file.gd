@@ -28,6 +28,8 @@ var edited: int = 0
 var tier_count: int = 1
 var item_count: int = 0
 var picture: Image
+## The picture shows the cake as it is now (older files never say so).
+var picture_current: bool = false
 ## What went wrong while reading, and whether the backup had to help.
 var problem: Problem = Problem.NONE
 var from_backup: bool = false
@@ -73,7 +75,7 @@ func write(path: String) -> Error:
 		body["decorations"].append(decoration.to_dict())
 	var raw: PackedByteArray = JSON.stringify(body).to_utf8_buffer()
 	var packed: PackedByteArray = raw.compress(FileAccess.COMPRESSION_ZSTD)
-	var card: PackedByteArray = JSON.stringify({"name": cake_name, "created": created, "edited": edited, "tiers": tier_count, "items": item_count}).to_utf8_buffer()
+	var card: PackedByteArray = JSON.stringify({"name": cake_name, "created": created, "edited": edited, "tiers": tier_count, "items": item_count, "pictured": picture_current}).to_utf8_buffer()
 	var jpg: PackedByteArray = picture.save_jpg_to_buffer(0.88) if picture != null else PackedByteArray()
 	var temporary: String = path + ".new"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
@@ -144,6 +146,7 @@ static func _read(path: String, whole: bool) -> CakeFile:
 	out.edited = int(card.get("edited", 0))
 	out.tier_count = int(card.get("tiers", 1))
 	out.item_count = int(card.get("items", 0))
+	out.picture_current = bool(card.get("pictured", false))
 	var jpg: PackedByteArray = _chunk(file)
 	if not jpg.is_empty():
 		var image := Image.new()

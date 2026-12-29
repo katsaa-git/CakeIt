@@ -77,6 +77,9 @@ var decoration_turn: float = 0.0
 var decoration_text: String = "Happy Birthday!"
 ## Finish of the picked colour: 0 plain, 1 metallic (metallic swatches).
 var shine: float = 0.0
+## Decorations with a starting colour of their own keep it until a colour is
+## picked with the Decorations tool in hand.
+var own_colors: bool = true
 ## A colour mix picked for decorations (empty = just the one colour).
 var mix := PackedColorArray()
 var mix_name: String = ""
@@ -239,6 +242,8 @@ func set_color(new_color: Color, new_shine: float = 0.0) -> void:
 		stripe_color_2 = Color(new_color, 1.0)
 		stripe_changed.emit(two_tone, stripe_color)
 		return
+	if tool_id == &"decorate":
+		own_colors = false
 	color = Color(new_color, 1.0)
 	shine = clampf(new_shine, 0.0, 1.0)
 	if not mix.is_empty():
@@ -248,8 +253,28 @@ func set_color(new_color: Color, new_shine: float = 0.0) -> void:
 	color_changed.emit(color)
 
 
+## Every decoration in its own starting colour again.
+func use_own_colors() -> void:
+	own_colors = true
+	mix = PackedColorArray()
+	mix_name = ""
+	mix_changed.emit(mix)
+	color_changed.emit(color)
+
+
+## Whether this decoration comes in its own starting colour just now.
+func in_own_color(definition: DecorationDefinition) -> bool:
+	return own_colors and mix.is_empty() and definition != null and definition.has_starting_color()
+
+
+## The colour the next piece of this decoration gets (unless a mix is picked).
+func decoration_color(definition: DecorationDefinition) -> Color:
+	return definition.starting_color if in_own_color(definition) else color
+
+
 ## Picks a colour mix for decorations (each piece takes one of its colours).
 func set_mix(colors: PackedColorArray, mix_title: String = "") -> void:
+	own_colors = false
 	mix = colors.duplicate()
 	mix_name = mix_title
 	mix_changed.emit(mix)

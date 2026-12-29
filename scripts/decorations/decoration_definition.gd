@@ -100,6 +100,9 @@ const SHADER: Shader = preload("res://art/shaders/decoration.gdshader")
 @export var shader_override: Shader
 @export var color_mode: ColorMode = ColorMode.PICKED
 @export var colors: PackedColorArray = PackedColorArray()
+## PICKED: what it looks like until a colour is picked for decorations (a pink
+## macaron). See-through = none: it takes the current colour straight away.
+@export var starting_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 @export_range(0.0, 1.0) var roughness: float = 0.45
 @export_range(0.0, 1.0) var metallic: float = 0.0
 @export_range(0.0, 1.0) var specular: float = 0.5
@@ -205,8 +208,8 @@ func uses_text() -> bool:
 
 ## A little arrangement for the shelf card's picture: one piece, a string of
 ## three, a small pile for sprays, or a drip or ribbon on a mini cake. Pieces
-## that take the picked colour are white (the card tints them).
-func preview_mesh() -> ArrayMesh:
+## that take the picked colour are white (the card tints them), or `picked`.
+func preview_mesh(picked: Color = Color.WHITE) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var out := MeshArrays.new()
@@ -246,7 +249,7 @@ func preview_mesh() -> ArrayMesh:
 			_:
 				places.append(Transform3D(Basis(Vector3.UP, 0.4), Vector3.ZERO))
 		for i in range(places.size()):
-			var tint: Color = Color.WHITE if uses_palette() else pick_color(Color.WHITE, rng)
+			var tint: Color = picked if uses_palette() else pick_color(Color.WHITE, rng)
 			var variant: int = i % variant_count()
 			out.append(DecorationBuilder.baked(arrays(variant), places[i], tint))
 	return out.to_mesh(material())
@@ -287,6 +290,10 @@ func pick_color(picked: Color, rng: RandomNumberGenerator, mix: PackedColorArray
 ## True when pieces take the colour picked in the palette.
 func uses_palette() -> bool:
 	return color_mode == ColorMode.PICKED
+
+
+func has_starting_color() -> bool:
+	return uses_palette() and starting_color.a > 0.0
 
 
 ## True when a colour mix picked in the palette changes this decoration.

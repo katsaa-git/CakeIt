@@ -662,7 +662,13 @@ class DecorationShelf extends HBoxContainer:
 	var _cards: Dictionary = {}
 	var _items: CardStrip
 	## Asked to picture a tab's decorations first when it is opened.
-	var thumbnails: ThumbnailRenderer
+	var thumbnails: ThumbnailRenderer:
+		set(value):
+			thumbnails = value
+			thumbnails.rendered_colored.connect(func(definition: DecorationDefinition, texture: Texture2D) -> void: (_cards[definition.id] as TipCard).thumbnail = texture)
+			_recolor()
+	## The colour each real-colour picture was last asked for in.
+	var _pictured: Dictionary = {}
 	var _category: StringName = &""
 	var _size_buttons: Array[Button] = []
 	var _hint: Label
@@ -714,7 +720,7 @@ class DecorationShelf extends HBoxContainer:
 			var definition := res as DecorationDefinition
 			var card := TipCard.make_for(definition)
 			card.button_group = card_group
-			card.color = context.color
+			card.color = context.decoration_color(definition)
 			card.pressed.connect(func() -> void: context.set_decoration(definition))
 			card.set_meta("category", definition.category)
 			card.set_meta("id", definition.id)
@@ -770,19 +776,25 @@ class DecorationShelf extends HBoxContainer:
 				card.liked = context.favourites.likes_piece(card.get_meta("id")))
 		context.decoration_changed.connect(func(_d: Resource) -> void: _refresh())
 		context.decoration_size_changed.connect(func(_i: int) -> void: _refresh())
-		context.color_changed.connect(_on_color)
+		context.color_changed.connect(func(_c: Color) -> void: _recolor())
+		context.mix_changed.connect(func(_m: PackedColorArray) -> void: _recolor())
 		if context.decoration == null and not Content.decorations().is_empty():
 			context.set_decoration(Content.decorations()[0])
 		_refresh()
 
 	func set_thumbnail(key: Resource, texture: Texture2D) -> void:
 		var definition := key as DecorationDefinition
-		if definition != null and _cards.has(definition.id):
+		if definition != null and _cards.has(definition.id) and not definition.has_starting_color():
 			(_cards[definition.id] as TipCard).thumbnail = texture
 
-	func _on_color(color: Color) -> void:
-		for card: TipCard in _cards.values():
-			card.color = color
+	func _recolor() -> void:
+		for id: StringName in _cards:
+			var definition := Content.decoration(id) as DecorationDefinition
+			var color: Color = context.decoration_color(definition)
+			(_cards[id] as TipCard).color = color
+			if thumbnails != null and definition.has_starting_color() and _pictured.get(id) != color:
+				_pictured[id] = color
+				thumbnails.render_colored(definition, color)
 
 	func _show_category(category: StringName) -> void:
 		_category = category

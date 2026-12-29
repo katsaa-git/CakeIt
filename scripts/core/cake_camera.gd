@@ -94,7 +94,9 @@ func _take(camera: Camera3D, size: Vector2i) -> Image:
 func _highest(node: Node) -> float:
 	var top: float = -INF
 	var shape := node as GeometryInstance3D
-	if shape != null and shape.visible and shape.get_aabb().has_surface():
+	# (A box set by hand leaves room for frosting that may come; the tiers
+	# themselves are counted by their height.)
+	if shape != null and shape.visible and shape.custom_aabb == AABB() and shape.get_aabb().has_surface():
 		top = (shape.global_transform * shape.get_aabb()).end.y
 	for child in node.get_children():
 		top = maxf(top, _highest(child))

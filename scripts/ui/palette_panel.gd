@@ -22,6 +22,8 @@ var _palettes: Array[SwatchPalette] = []
 var _swatches: Array[SwatchButton] = []
 var _current: StringName = &""
 var _custom_row: HBoxContainer
+## Back to every decoration's own starting colour.
+var _own: Button
 var _custom: Array[Color] = []
 var _popup: PopupPanel
 var _picker: ColorPicker
@@ -85,6 +87,12 @@ func setup(new_context: EditorContext) -> void:
 				swatch.pressed.connect(func() -> void: context.set_color(color, shine))
 				grid.add_child(swatch)
 				_swatches.append(swatch)
+	_own = Shelves.pill("Own colours", "Macarons, donuts, meringues and candles in the colours they come in")
+	_own.custom_minimum_size = Vector2(0.0, 32.0)
+	_own.add_theme_font_size_override("font_size", 14)
+	_own.toggle_mode = true
+	_own.pressed.connect(func() -> void: context.use_own_colors())
+	column.add_child(_own)
 	# Custom colours: a picker, and the last few picked with it.
 	var custom_box := VBoxContainer.new()
 	custom_box.add_theme_constant_override("separation", 4)
@@ -103,6 +111,8 @@ func setup(new_context: EditorContext) -> void:
 	context.mix_changed.connect(func(_m: PackedColorArray) -> void: _refresh())
 	context.stripe_changed.connect(func(_on: bool, _c: Color) -> void: _refresh())
 	context.color_slot_changed.connect(func(_s: int) -> void: _refresh())
+	context.decoration_changed.connect(func(_d: Resource) -> void: _refresh())
+	context.tool_changed.connect(func(_t: StringName) -> void: _refresh())
 	context.tool_changed.connect(_on_tool_changed)
 	_show_tab(_palettes[0].id if not _palettes.is_empty() else &"")
 	_refresh_tabs()
@@ -149,8 +159,15 @@ func _tab_hint(palette: SwatchPalette) -> String:
 func _refresh() -> void:
 	var stripe: bool = context.color_slot == 1 and context.tool_id == &"pipe"
 	_title.text = "Stripe colour" if stripe else "Colour"
+	var piece := context.decoration as DecorationDefinition
+	var decorating: bool = context.tool_id == &"decorate" and piece != null and piece.has_starting_color()
+	var own: bool = decorating and context.in_own_color(piece)
+	_own.visible = decorating
+	_own.set_pressed_no_signal(own)
 	for swatch in _swatches:
-		if swatch.colors.size() > 1:
+		if own:
+			swatch.selected = false
+		elif swatch.colors.size() > 1:
 			swatch.selected = not stripe and context.mix == swatch.colors
 		elif stripe:
 			swatch.selected = swatch.color.is_equal_approx(context.stripe_color)
@@ -159,7 +176,7 @@ func _refresh() -> void:
 	for child in _custom_row.get_children():
 		var swatch := child as SwatchButton
 		if swatch != null:
-			swatch.selected = context.mix.is_empty() and swatch.color.is_equal_approx(context.stripe_color if stripe else context.color)
+			swatch.selected = not own and context.mix.is_empty() and swatch.color.is_equal_approx(context.stripe_color if stripe else context.color)
 
 
 func _build_picker() -> void:

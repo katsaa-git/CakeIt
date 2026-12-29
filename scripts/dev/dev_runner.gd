@@ -57,6 +57,10 @@ func _run() -> void:
 		"fringe":
 			await _wait_for_cake(context)
 			await _fringe(context)
+		"start_picture":
+			await _draw_start_picture()
+			get_tree().quit()
+			return
 		"catalog":
 			await _wait_for_cake(context)
 			await _catalog(context)
@@ -4178,3 +4182,23 @@ func _catalog_borders(context: EditorContext, shoot: Callable, top: Vector3) -> 
 	await shoot.call("borders", "party_close", top + Vector3(0.2, -0.15, 0.9), 2.6, 0.45)
 	while not model.decorations.is_empty():
 		context.commands.undo()
+
+
+## Saves the start screen without its dots as the picture the engine shows first.
+func _draw_start_picture() -> void:
+	var stage := SubViewport.new()
+	stage.size = Vector2i(1920, 1080)
+	stage.msaa_2d = Viewport.MSAA_4X
+	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var paper := ColorRect.new()
+	paper.color = UiTheme.PANEL_SOLID
+	paper.size = Vector2(stage.size)
+	stage.add_child(paper)
+	var picture := StartPicture.new()
+	picture.still = true
+	picture.size = Vector2(stage.size)
+	stage.add_child(picture)
+	add_child(stage)
+	await _wait_frames(4)
+	stage.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://art/ui/start.png"))
+	print("Saved art/ui/start.png")

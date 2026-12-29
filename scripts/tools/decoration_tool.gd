@@ -93,6 +93,7 @@ func setup(new_context: EditorContext) -> void:
 	add_child(_brush)
 	context.decoration_changed.connect(func(_d: Resource) -> void: _refresh_ghost())
 	context.color_changed.connect(func(_c: Color) -> void: _refresh_ghost())
+	context.mix_changed.connect(func(_m: PackedColorArray) -> void: _refresh_ghost())
 
 
 func activate() -> void:
@@ -524,12 +525,12 @@ func _finish_rim() -> void:
 ## The colour for a new piece: the picked colour, a random one of the picked
 ## mix, or the decoration's own.
 func _piece_color(def: DecorationDefinition) -> Color:
-	return def.pick_color(context.color, _rng, context.mix if def.takes_mix() else PackedColorArray())
+	return def.pick_color(context.decoration_color(def), _rng, context.mix if def.takes_mix() else PackedColorArray())
 
 
 ## Pieces in the picked colour take its finish (gold, pearl...).
 func _piece_shine(def: DecorationDefinition) -> float:
-	return context.shine if def.uses_palette() and context.mix.is_empty() else 0.0
+	return context.shine if def.uses_palette() and context.mix.is_empty() and not context.in_own_color(def) else 0.0
 
 
 # --- Cursor --------------------------------------------------------------------
@@ -546,7 +547,7 @@ func _refresh_ghost() -> void:
 		var sample := DecorationData.new()
 		sample.text = _ghost_words
 		_ghost.mesh = def.builder.build_unique(sample, null).to_mesh()
-	var color: Color = def.pick_color(context.color, RandomNumberGenerator.new())
+	var color: Color = def.pick_color(context.decoration_color(def), RandomNumberGenerator.new())
 	color.a = GHOST_ALPHA
 	_ghost_material.albedo_color = color
 

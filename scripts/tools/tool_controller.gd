@@ -147,8 +147,8 @@ func _process(delta: float) -> void:
 	# Keep the camera aimed at the middle of the cake.
 	var cake_height: float = context.model.total_height()
 	var spin_root: Node3D = context.turntable.spin_root
-	# Aimed a little low, so the cake sits above the shelf rather than behind it.
-	context.camera.target_goal = spin_root.global_position + Vector3(0.0, cake_height * 0.5 - context.camera.distance_goal * 0.03, 0.0)
+	# (`OrbitCamera.lift` keeps it above the shelf.)
+	context.camera.target_goal = spin_root.global_position + Vector3(0.0, cake_height * 0.5, 0.0)
 	context.camera.focus_point = spin_root.global_position + Vector3(0.0, cake_height * 0.55, 0.0)
 
 

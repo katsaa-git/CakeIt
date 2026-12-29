@@ -190,6 +190,9 @@ func _did(done: int) -> void:
 
 
 func _process(delta: float) -> void:
+	# (Not before the walk starts: there is no view to compare with yet.)
+	if not visible:
+		return
 	_time += delta
 	if step == Step.LOOK and not _resting and _view().distance_to(_start_view) > 0.35:
 		_resting = true

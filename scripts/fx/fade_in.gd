@@ -1,6 +1,7 @@
 class_name FadeIn
 extends CanvasLayer
-## A short cream fade at launch. Behind it, a few warm-up pieces (sprinkles,
+## The start screen: a little cake being piped and the game's name, there from
+## the first frame while the bakery is put together. Behind it, a few warm-up pieces (sprinkles,
 ## sugar lace, fondant letters, a candle, a dot of piping, a puff of sugar)
 ## are drawn right in front of the camera, so the GPU prepares their shaders
 ## now instead of stuttering the first time you use them. The fade lifts
@@ -18,13 +19,18 @@ const FADE_TIME: float = 0.7
 var wait_for: Callable
 
 var _rect: ColorRect
+var _picture: StartPicture
+var _title: Label
+## The game is built; from now on only the frames have to settle.
+var _started: bool = false
 var _warm: Node3D
 var _held: float = 0.0
 var _steady: int = 0
 var _fading: bool = false
 
 
-func start(main: Node3D) -> void:
+## Covers the screen straight away, before anything else is made.
+func cover() -> void:
 	name = "FadeIn"
 	layer = 100
 	_rect = ColorRect.new()
@@ -33,11 +39,30 @@ func start(main: Node3D) -> void:
 	# Clicks wait until the cake is showing.
 	_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_rect)
+	_picture = StartPicture.new()
+	_picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rect.add_child(_picture)
+	_title = Label.new()
+	_title.text = String(ProjectSettings.get_setting("application/config/name", ""))
+	_title.add_theme_font_override("font", UiTheme.font(true))
+	_title.add_theme_font_size_override("font_size", 46)
+	_title.add_theme_color_override("font_color", UiTheme.TEXT)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.set_anchors_preset(Control.PRESET_CENTER)
+	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_title.offset_top = 178.0
+	_rect.add_child(_title)
+
+
+## Everything is made: lift the cover as soon as it runs smoothly.
+func start(main: Node3D) -> void:
 	_warm = _build_warmup(main)
+	_started = true
 
 
 func _process(delta: float) -> void:
-	if _fading:
+	if _fading or not _started:
 		return
 	_held += delta
 	_steady = _steady + 1 if delta * 1000.0 < STEADY_MS else 0
@@ -48,9 +73,13 @@ func _process(delta: float) -> void:
 		_fading = true
 		if is_instance_valid(_warm):
 			_warm.queue_free()
-		_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# (Clicks count again once the cake can be seen through it.)
+		get_tree().create_timer(FADE_TIME * 0.5).timeout.connect(func() -> void: _rect.mouse_filter = Control.MOUSE_FILTER_IGNORE)
+		# The drawing goes first, so it never hangs over the real cake.
+		for part: Control in [_picture, _title]:
+			create_tween().tween_property(part, "modulate:a", 0.0, FADE_TIME * 0.35)
 		var tween: Tween = create_tween()
-		tween.tween_property(_rect, "color:a", 0.0, FADE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(_rect, "modulate:a", 0.0, FADE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tween.tween_callback(queue_free)
 
 

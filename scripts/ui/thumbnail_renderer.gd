@@ -9,6 +9,8 @@ extends Node
 
 ## A picture is ready. `key` is what was asked for (a tip, a look or a decoration).
 signal rendered(key: Resource, texture: Texture2D)
+## The same for a decoration in the colour asked for with `render_colored`.
+signal rendered_colored(definition: DecorationDefinition, texture: Texture2D)
 
 const SIZE: int = 160
 const RADIUS: float = 0.07
@@ -18,6 +20,8 @@ var _holder: MeshInstance3D
 var _camera: Camera3D
 var _queue: Array = []
 var _working: bool = false
+## Decorations waiting for a picture in a colour, and that colour.
+var _colored: Dictionary = {}
 
 
 ## Queues a picture of each tip (or tip and technique together), ahead of
@@ -75,6 +79,17 @@ func render_decorations(definitions: Array[Resource]) -> void:
 	_work()
 
 
+## Queues a picture of a decoration in its real colours, ahead of the rest: a
+## pink macaron with a cream filling, not a macaron tinted pink all over.
+func render_colored(definition: DecorationDefinition, color: Color) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not _colored.has(definition):
+		_queue.push_front([definition, null, true])
+	_colored[definition] = color
+	_work()
+
+
 ## Moves one shelf tab's decorations to the front of what is still waiting.
 func hurry(category: StringName) -> void:
 	var here: Array = []
@@ -97,7 +112,12 @@ func _work() -> void:
 	_build_stage()
 	while not _queue.is_empty():
 		var job: Array = _queue.pop_front()
-		_holder.mesh = job[1] if job[1] != null else (job[0] as DecorationDefinition).preview_mesh()
+		var colored: bool = job.size() > 2
+		if colored:
+			_holder.mesh = (job[0] as DecorationDefinition).preview_mesh(_colored[job[0]])
+			_colored.erase(job[0])
+		else:
+			_holder.mesh = job[1] if job[1] != null else (job[0] as DecorationDefinition).preview_mesh()
 		_frame(_holder.get_aabb())
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
@@ -106,7 +126,11 @@ func _work() -> void:
 		# (Without this, the see-through black round the picture greys its edges.)
 		image.fix_alpha_edges()
 		image.generate_mipmaps()
-		rendered.emit(job[0], ImageTexture.create_from_image(image))
+		var picture := ImageTexture.create_from_image(image)
+		if colored:
+			rendered_colored.emit(job[0], picture)
+		else:
+			rendered.emit(job[0], picture)
 	_viewport.queue_free()
 	_viewport = null
 	_working = false

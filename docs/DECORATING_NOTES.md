@@ -569,6 +569,11 @@ How it works:
 - **`CakeStore`** owns the cake on the stand: saves by itself after 2 quiet
   seconds (20 at most) on a worker thread. Closing the window saves first
   (`Main.quit_game`). The last cake returns at launch (`Settings.last_cake`).
+  The very first cake counts as the last cake once it is saved.
+- **Card pictures keep up:** every change makes the picture old
+  (`CakeFile.picture_current`, saved as "pictured"), and opening the gallery or
+  closing the game takes a new one. Cakes from before get theirs after they have
+  been on the stand once. A new picture alone is not an edit: the order stays.
 - **`CakeCamera`** takes pictures in a hidden viewport of the same room,
   without tools or interface: gallery cards and full-size photos.
 - **Photo mode** (`PhotoMode`, `PhotoFrame`): shape, frame, look, light and
@@ -780,7 +785,11 @@ bare cakes come out, and `--file=` tries other settings (see `light_trial`).
   `DecorationLayer.pop_new` (set only on the placing preview, so undo,
   redo and loading never pop; running pops are handed to the tier's own
   layer when the press ends).
-- **Fade-in** (`scripts/fx/fade_in.gd`): a cream screen for at least 0.6 s,
+- **Start screen** (`scripts/fx/fade_in.gd`, `StartPicture`): a little cake
+  being piped and the game's name (from the project settings), there before the
+  rest is built; `Main._ready` lets it draw between the heavy steps. The engine
+  shows `art/ui/start.png` first, the same drawing (make it again with
+  `--scenario=start_picture`). Once all is built it stays at least 0.6 s,
   until six frames in a row are quick (or 4 s at most), while a few
   warm-up pieces in front of the camera get their shaders prepared. It is
   skipped in automated runs (any arguments after `--`), so screenshots and
@@ -1196,6 +1205,12 @@ a long stroke cost ~39 ms. What changed then:
 
 ## Milestone log
 
+- **Audit fixes (28 December 2026, see `docs/AUDIT.md`).** Gallery pictures keep up,
+  the first cake comes back, a start screen, starting colours for macarons,
+  meringues, donuts and candles (`DecorationDefinition.starting_color`, kept until a
+  colour is picked with Decorations in hand; "Own colours" brings them back), and
+  a view that stays above the shelf (`OrbitCamera.lift`; the shelf also slides
+  away when a stroke comes near).
 - **Audit round 4: easier to learn.** A simple piping shelf of 35 ready-made
   looks, favourites and last used for piping and decorations, and a gentle walk
   through a first cake. New `look_tests`, the `looks` input test and the `round4`

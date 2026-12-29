@@ -29,6 +29,11 @@ var tools: ToolController
 
 var _root: Control
 var _shelf_panel: PanelContainer
+## Room kept for the shelf: as tall as the tallest one so far, so the view
+## stays put when another tool is chosen.
+var _shelf_room: float = 172.0
+## 0 = the shelf is up, 1 = out of the way of a stroke coming near.
+var _duck: float = 0.0
 var _shelves: Dictionary = {}
 ## The ready-made piping shelf, shown instead of the full one unless the player
 ## wants every tip.
@@ -566,7 +571,33 @@ func _fit_shelf() -> void:
 	_route_bar.offset_right = -64.0
 	_route_bar.offset_bottom = -22.0 - _shelf_panel.get_combined_minimum_size().y - 8.0
 	_route_bar.offset_top = _route_bar.offset_bottom
+	_shelf_room = maxf(_shelf_room, _shelf_panel.get_combined_minimum_size().y)
+	context.camera.lift_goal = clampf((_shelf_room + 22.0) * 0.5 / maxf(_root.size.y, 1.0), OrbitCamera.MIN_LIFT, 0.14)
+	_duck = 0.0
 	UiMotion.fit_width(_shelf_panel, 2.0 * minf(_root.size.x * 0.5 - 64.0 - 22.0, _root.size.x * 0.5 + 64.0 - 164.0), Vector2(0.5, 1.0))
+
+
+## Out of the way while a stroke comes close, back when it is done.
+func _duck_shelf(delta: float) -> void:
+	var near: bool = false
+	if tools.active != null and tools.active.is_busy() and _shelf_panel.visible:
+		var rect: Rect2 = _shelf_panel.get_global_rect()
+		rect.position.y = _root.size.y - 22.0 - rect.size.y
+		# (Once down it stays down until the button is let go.)
+		near = _duck > 0.0 or rect.grow(56.0).has_point(tools.pointer_position())
+	var goal: float = 1.0 if near else 0.0
+	if is_equal_approx(_duck, goal):
+		return
+	var before: float = _duck
+	_duck = move_toward(_duck, goal, delta / 0.16)
+	var step: float = (smoothstep(0.0, 1.0, _duck) - smoothstep(0.0, 1.0, before)) * (_shelf_panel.size.y + _route_bar.size.y + 40.0)
+	for panel: Control in [_shelf_panel, _route_bar]:
+		panel.offset_top += step
+		panel.offset_bottom += step
+
+
+func _process(delta: float) -> void:
+	_duck_shelf(delta)
 
 
 func _refresh_undo() -> void:

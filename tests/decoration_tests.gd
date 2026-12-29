@@ -59,6 +59,24 @@ static func geometry_problems(mesh: MeshArrays) -> String:
 	return ""
 
 
+## Treats come in their own colour until one is picked for decorations.
+func test_starting_colors() -> void:
+	var context := EditorContext.new()
+	var macaron := Content.decoration(&"macaron") as DecorationDefinition
+	var rose := Content.decoration(&"rose") as DecorationDefinition
+	check(macaron.has_starting_color() and not rose.has_starting_color(), "macarons have a starting colour, roses do not")
+	context.tool_id = &"coat"
+	context.set_color(Color.BLUE)
+	check(context.decoration_color(macaron) == macaron.starting_color and context.decoration_color(rose) == Color.BLUE, "a colour for the coat leaves macarons alone")
+	context.tool_id = &"decorate"
+	context.set_color(Color.GREEN)
+	check(context.decoration_color(macaron) == Color.GREEN, "a colour picked for decorations counts")
+	context.use_own_colors()
+	check(context.decoration_color(macaron) == macaron.starting_color, "and its own colour can come back")
+	context.set_mix(PackedColorArray([Color.RED, Color.WHITE]))
+	check(not context.in_own_color(macaron), "a mix counts too")
+
+
 func test_every_piece_has_sound_geometry() -> void:
 	var tier := TierData.new()
 	tier.id = 1

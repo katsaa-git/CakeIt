@@ -21,6 +21,8 @@ const YAW_LIMIT: float = 1.15
 const PHOTO_YAW_LIMIT: float = 1.5
 const ORBIT_SPEED: float = 0.0055
 const SMOOTHING: float = 14.0
+## Without a shelf (photo mode) the cake sits just a touch above the middle.
+const MIN_LIFT: float = 0.045
 
 ## Where the camera looks, and where that point is gliding to.
 var target := Vector3(0.0, 1.5, 0.0)
@@ -35,6 +37,10 @@ var distance_goal: float = 7.0
 var pan_goal: float = 0.0
 var pan: float = 0.0
 var photo_mode: bool = false
+## How far up the screen the cake sits, as a part of the screen's height: the
+## shelf covers the bottom, so the middle of what is left is higher up.
+var lift_goal: float = MIN_LIFT
+var lift: float = MIN_LIFT
 ## The tilt to go back to when the top view is switched off again.
 var _pitch_before_top: float = 0.42
 ## Where depth of field focuses (world space). Set by whoever knows best.
@@ -109,6 +115,7 @@ func _process(delta: float) -> void:
 	pitch = lerpf(pitch, pitch_goal, k)
 	distance = lerpf(distance, distance_goal, 1.0 - exp(-10.0 * delta))
 	pan = lerpf(pan, pan_goal, k)
+	lift = lerpf(lift, MIN_LIFT if photo_mode else lift_goal, 1.0 - exp(-6.0 * delta))
 	target = target.lerp(target_goal, 1.0 - exp(-5.0 * delta))
 	# Critically damped spring back to rest.
 	var stiffness: float = 120.0
@@ -135,6 +142,7 @@ func _apply() -> void:
 	if _nudge.length_squared() > 1e-10:
 		var toward: Vector3 = (look_at_point + _nudge * 0.5 - position).normalized()
 		basis = Basis(Quaternion(-basis.z, toward)) * basis
+	position -= basis.y * lift * 2.0 * tan(deg_to_rad(fov) * 0.5) * distance
 
 
 func _update_focus() -> void:

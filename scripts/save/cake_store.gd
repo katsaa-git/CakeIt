@@ -32,6 +32,8 @@ var is_busy: Callable
 var take_picture: Callable
 
 var _dirty: bool = false
+## Only the picture is new: the cake keeps its place in the gallery.
+var _only_picture: bool = false
 var _picturing: bool = false
 var _quiet: float = 0.0
 var _waited: float = 0.0
@@ -71,7 +73,26 @@ func touch() -> void:
 	if not _dirty:
 		_waited = 0.0
 	_dirty = true
+	_only_picture = false
+	current.picture_current = false
 	_quiet = 0.0
+
+
+## The cake no longer looks like the picture on its card. (An untouched bare
+## cake has no card.)
+func needs_picture() -> bool:
+	return not current.picture_current and (_dirty or is_kept())
+
+
+## Puts a new picture on the card; it is written with the next save. `picture`
+## may be null (no graphics card): the old one stays, and stays due.
+func put_picture(picture: Image) -> void:
+	if picture == null:
+		return
+	current.picture = picture
+	if not _dirty:
+		_dirty = true
+		_only_picture = true
 
 
 func _process(delta: float) -> void:
@@ -85,7 +106,11 @@ func _process(delta: float) -> void:
 	if current.picture == null and take_picture.is_valid():
 		_picturing = true
 		var whose: CakeFile = current
+		# (Before taking it: a change meanwhile makes it an old picture again.)
+		whose.picture_current = true
 		whose.picture = await take_picture.call()
+		if whose.picture == null:
+			whose.picture_current = false
 		_picturing = false
 		if whose != current or not _dirty:
 			return
@@ -114,10 +139,12 @@ func save_now() -> Error:
 
 
 func _snapshot() -> CakeFile:
-	current.edited = int(Time.get_unix_time_from_system())
+	if not _only_picture:
+		current.edited = int(Time.get_unix_time_from_system())
+	_only_picture = false
 	current.take(model)
 	var copy := CakeFile.new()
-	for property: StringName in [&"id", &"cake_name", &"created", &"edited", &"tier_count", &"item_count", &"picture"]:
+	for property: StringName in [&"id", &"cake_name", &"created", &"edited", &"tier_count", &"item_count", &"picture", &"picture_current"]:
 		copy.set(property, current.get(property))
 	# The lists move over: `current` only keeps the card.
 	copy.stand_id = current.stand_id
@@ -225,7 +252,7 @@ func open(id: String) -> CakeFile:
 	file.put_into(model)
 	commands.clear_history()
 	current = CakeFile.new()
-	for property: StringName in [&"id", &"cake_name", &"created", &"edited", &"tier_count", &"item_count", &"picture"]:
+	for property: StringName in [&"id", &"cake_name", &"created", &"edited", &"tier_count", &"item_count", &"picture", &"picture_current"]:
 		current.set(property, file.get(property))
 	_dirty = false
 	opened.emit(file)
@@ -239,6 +266,7 @@ func rename(id: String, new_name: String) -> void:
 			current.cake_name = new_name
 			if is_kept():
 				_dirty = true
+				_only_picture = false
 				save_now()
 		return
 	var file: CakeFile = CakeFile.read_whole(path_of(id))
