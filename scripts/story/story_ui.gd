@@ -37,9 +37,8 @@ var _line: int = 0
 var _last_word: String = ""
 var _typed: float = 0.0
 
-var _hint: Label
-var _praise: Label
-var _dots: Dots
+var _hint: PaperSlip
+var _hint_words: Label
 var _menu: Button
 var _slip: PanelContainer
 var _slip_rows: VBoxContainer
@@ -68,7 +67,7 @@ func setup() -> void:
 
 
 func hide_all() -> void:
-	for each: Control in [_letter, _talk, _slip, _end, _hint, _praise, _dots, _menu, card]:
+	for each: Control in [_letter, _talk, _slip, _end, _hint, _menu, card]:
 		each.visible = false
 
 
@@ -300,40 +299,18 @@ func _close_talk() -> void:
 func _build_baking() -> void:
 	card = OrderCard.new()
 	_root.add_child(card)
-	_hint = UiTheme.caption("", false, 21)
+	# A strip of paper along the lower edge, clear of the hands.
+	_hint = PaperSlip.new(PaperSlip.Cut.STRIP, Vector2(30.0, 7.0))
 	_hint.name = "Hint"
-	var style := UiTheme.panel_style(24, 12.0)
-	style.bg_color = Color(UiTheme.PANEL_SOLID, 0.95)
-	style.content_margin_left = 28.0
-	style.content_margin_right = 28.0
-	_hint.add_theme_stylebox_override("normal", style)
+	_hint_words = PaperSlip.write("", 23)
+	_hint.add_child(_hint_words)
 	_hint.anchor_left = 0.5
 	_hint.anchor_right = 0.5
-	_hint.offset_top = 26.0
+	_hint.offset_top = 24.0
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.rotation = -0.006
 	_root.add_child(_hint)
-	_praise = UiTheme.heading("", 50)
-	_praise.name = "Praise"
-	_praise.add_theme_color_override("font_color", UiTheme.ACCENT.darkened(0.08))
-	_praise.add_theme_color_override("font_outline_color", UiTheme.PANEL_SOLID)
-	_praise.add_theme_constant_override("outline_size", 18)
-	_praise.anchor_left = 0.5
-	_praise.anchor_right = 0.5
-	_praise.anchor_top = 0.065
-	_praise.anchor_bottom = 0.065
-	_praise.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_root.add_child(_praise)
-	_dots = Dots.new()
-	_dots.anchor_left = 0.5
-	_dots.anchor_right = 0.5
-	_dots.anchor_top = 1.0
-	_dots.anchor_bottom = 1.0
-	_dots.offset_left = -120.0
-	_dots.offset_right = 120.0
-	_dots.offset_top = -56.0
-	_dots.offset_bottom = -26.0
-	_root.add_child(_dots)
-	_menu = Shelves.boxed("Menu", "Back to the main menu. Your Story is kept")
+	_menu = PaperSlip.button("Menu", "Back to the main menu. Your Story is kept")
 	_menu.name = "ToMenu"
 	_menu.anchor_left = 1.0
 	_menu.anchor_right = 1.0
@@ -349,17 +326,12 @@ func show_menu_button(on: bool) -> void:
 	_menu.visible = on
 
 
-func show_baking(step: int) -> void:
-	_dots.visible = step >= 0
-	_dots.step = step
-	_dots.queue_redraw()
-
-
 func show_hint(text: String) -> void:
 	if text.is_empty():
 		UiMotion.fade_out(_hint, 0.3)
 		return
-	_hint.text = text
+	_hint_words.text = text
+	_hint.reset_size()
 	_hint.offset_left = 0.0
 	_hint.offset_right = 0.0
 	UiMotion.pop_in(_hint, Vector2(0.5, 0.0))
@@ -367,14 +339,6 @@ func show_hint(text: String) -> void:
 
 func fade_hint() -> void:
 	UiMotion.fade_out(_hint, 0.6)
-
-
-func praise(word: String) -> void:
-	_praise.text = word
-	_praise.offset_left = 0.0
-	_praise.offset_right = 0.0
-	UiMotion.pop_in(_praise, Vector2(0.5, 0.5), 0.6)
-	_praise.create_tween().tween_callback(func() -> void: UiMotion.fade_out(_praise, 0.3)).set_delay(0.95)
 
 
 # --- Paying, and the end ------------------------------------------------------------------
@@ -482,30 +446,6 @@ func _process(delta: float) -> void:
 			_said.visible_characters = count
 	_portrait.figure.talking = _said.visible_characters >= 0
 	_more.modulate.a = 0.0 if _said.visible_characters >= 0 else 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.004)
-
-
-## Six dots: which baking step it is, without counting time.
-class Dots extends Control:
-	var step: int = 0
-
-	func _init() -> void:
-		name = "Dots"
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var count: int = StoryProgress.BAKING.size()
-		var back := UiTheme.panel_style(15, 0.0)
-		back.shadow_size = 5
-		draw_style_box(back, Rect2(Vector2.ZERO, size))
-		for i in range(count):
-			var at := Vector2(size.x * 0.5 + (float(i) - float(count - 1) * 0.5) * 32.0, size.y * 0.5)
-			if i < step:
-				draw_circle(at, 6.0, UiTheme.ACCENT, true, -1.0, true)
-			elif i == step:
-				draw_circle(at, 8.0, UiTheme.ACCENT, true, -1.0, true)
-				draw_circle(at, 3.4, Color.WHITE, true, -1.0, true)
-			else:
-				draw_circle(at, 5.0, Color(UiTheme.TEXT_MUTED, 0.3), true, -1.0, true)
 
 
 ## A little gold coin.

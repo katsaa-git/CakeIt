@@ -2,6 +2,7 @@ extends BakeStep
 ## Fill and stack: spread the filling over the layer with the palette knife,
 ## then click to set the next layer on top, which lands with a soft squish.
 
+const TIDY: bool = true
 const SIDE := Vector3(-3.75, 0.16, 0.5)
 const REACH: float = 0.42
 ## This much covered is good; the rest smooths out by itself.
@@ -37,8 +38,8 @@ func build() -> void:
 	var tray: Node3D = BakeProps.board(Vector2(3.1, 3.1))
 	tray.position = Vector3(SIDE.x, 0.0, SIDE.z)
 	add_child(tray)
-	var material: ShaderMaterial = BakeProps.sponge_material(recipe, 1.0)
-	var thick: float = FillStepMaths.slab_height(order)
+	var material: ShaderMaterial = BakeProps.sponge_material(recipe, 1.0, dense())
+	var thick: float = FillStepMaths.slab_height(order, dense())
 	for i in range(order.layers):
 		var slab := Node3D.new()
 		slab.add_child(BakeProps.node(BakeProps.slab(order.radius, 0.0, thick, i == 0, i == order.layers - 1), material))
@@ -55,7 +56,7 @@ func build() -> void:
 
 ## The top of the layer being filled.
 func _top() -> float:
-	return _table + FillStepMaths.slab_y(order, _layer) + FillStepMaths.slab_height(order)
+	return _table + FillStepMaths.slab_y(order, _layer, dense()) + FillStepMaths.slab_height(order, dense())
 
 
 ## A generous spoonful lands in the middle.
@@ -123,7 +124,7 @@ func work(delta: float) -> void:
 		stage.audio.hold_loop(&"scrape", clampf(moved.length() / delta * 0.16, 0.0, 0.5), 0.9, 8.0)
 	if field.covered(FillStepMaths.FILLING * 0.45) > ENOUGH:
 		_levelling = 0.0
-		stage.play(&"twinkle", -6.0)
+		stage.play(&"swish", -14.0, 1.4)
 
 
 ## The last bare patches fill in, and the top goes even.
@@ -162,7 +163,7 @@ func _drop() -> void:
 	_care += 1.0 - clampf((absf(_sway) - 0.12) / 0.4, 0.0, 0.6)
 	var slab: Node3D = _hovering
 	_hovering = null
-	var rest: float = _table + FillStepMaths.slab_y(order, _layer + 1)
+	var rest: float = _table + FillStepMaths.slab_y(order, _layer + 1, dense())
 	var cream: MeshInstance3D = _creams[_layer]
 	var tween: Tween = slab.create_tween()
 	tween.tween_property(slab, "position", Vector3(0.0, rest, 0.0), 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -188,4 +189,4 @@ func _after_drop() -> void:
 		return
 	var away: Tween = _knife.create_tween()
 	away.tween_property(_knife, "position", Vector3(7.0, 3.5, 1.0), 0.5)
-	stage.finish(_care / float(order.layers - 1), "A proper cake!", Vector3(0.0, _top() + 0.3, order.radius * 0.6))
+	stage.finish(_care / float(order.layers - 1))

@@ -1,7 +1,7 @@
 class_name OrderCard
-extends PanelContainer
-## The order, pinned to the top left while baking and decorating: who it is
-## for and what they hope for, with ticks as the wishes come true.
+extends PaperSlip
+## The order, torn from the pad and pinned to the top left while baking and
+## decorating: who it is for and what they hope for, with ticks as the wishes come true.
 
 signal hand_over
 
@@ -16,30 +16,25 @@ var _button: Button
 
 
 func _init() -> void:
+	super._init(PaperSlip.Cut.PAGE, Vector2(20.0, 12.0))
 	name = "OrderCard"
-	var style := UiTheme.panel_style(18, 14.0)
-	style.bg_color = Color(UiTheme.PANEL_SOLID, 0.95)
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
-	style.border_width_top = 7
-	style.border_color = ShopSign.STRIPE
-	add_theme_stylebox_override("panel", style)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	rotation = -0.012
 	custom_minimum_size.x = 268.0
 	offset_left = 22.0
 	offset_top = 20.0
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	add_child(column)
-	_name = UiTheme.heading("", 19)
+	_name = PaperSlip.write("", 21, PaperSlip.RED_INK)
 	column.add_child(_name)
-	_cake = UiTheme.caption("", true, 14)
+	_cake = PaperSlip.write("", 15, Color(PaperSlip.INK, 0.75), true)
 	column.add_child(_cake)
 	_wishes = VBoxContainer.new()
 	_wishes.add_theme_constant_override("separation", 1)
 	column.add_child(_wishes)
-	_button = Shelves.boxed("Hand it over", "Give the finished cake to the customer")
+	_button = PaperSlip.button("Hand it over", "Give the finished cake to the customer")
 	_button.name = "HandOver"
-	UiTheme.make_main(_button)
 	_button.pressed.connect(func() -> void: hand_over.emit())
 	column.add_child(_button)
 
@@ -59,7 +54,7 @@ func show_order(new_order: OrderDefinition, can_hand_over: bool) -> void:
 		row.add_theme_constant_override("separation", 8)
 		var mark := Mark.new()
 		row.add_child(mark)
-		row.add_child(UiTheme.caption(wish.text, false, 16))
+		row.add_child(PaperSlip.write(wish.text, 17))
 		_wishes.add_child(row)
 		_marks.append(mark)
 		_met.append(false)
@@ -87,7 +82,7 @@ func open_wishes() -> PackedStringArray:
 	return out
 
 
-## A small ring that fills in with a tick.
+## A small box drawn by hand, and a tick in red pencil.
 class Mark extends Control:
 	var _on: bool = false
 
@@ -106,7 +101,6 @@ class Mark extends Control:
 	func _draw() -> void:
 		var center := size * 0.5
 		if not _on:
-			draw_arc(center, 8.0, 0.0, TAU, 28, Color(UiTheme.TEXT_MUTED, 0.6), 1.8, true)
+			draw_polyline(PackedVector2Array([center + Vector2(-7.0, -6.5), center + Vector2(6.5, -7.0), center + Vector2(7.0, 6.5), center + Vector2(-6.5, 7.0), center + Vector2(-7.0, -7.0)]), Color(PaperSlip.INK, 0.6), 1.5, true)
 			return
-		draw_circle(center, 9.5, UiTheme.ACCENT, true, -1.0, true)
-		draw_polyline(PackedVector2Array([center + Vector2(-4.0, 0.2), center + Vector2(-1.2, 3.2), center + Vector2(4.4, -3.4)]), Color.WHITE, 2.4, true)
+		draw_polyline(PackedVector2Array([center + Vector2(-7.0, 0.0), center + Vector2(-2.0, 6.0), center + Vector2(9.0, -8.5)]), PaperSlip.RED_INK, 2.8, true)

@@ -101,6 +101,7 @@ func _synthesize() -> void:
 	built[&"saw"] = [Synth.to_stream(Synth.saw_loop(), Synth.LOOP_RATE, true)]
 	built[&"whir"] = [Synth.to_stream(Synth.whir_loop(), Synth.LOOP_RATE, true)]
 	built[&"oven"] = [Synth.to_stream(Synth.oven_loop(), Synth.LOOP_RATE, true)]
+	built[&"pencil"] = [Synth.to_stream(Synth.pencil(), Synth.RATE)]
 	built[&"crack"] = [Synth.to_stream(Synth.crack(), Synth.RATE)]
 	built[&"plop"] = [Synth.to_stream(Synth.plop(), Synth.RATE)]
 	built[&"undo"] = [Synth.to_stream(Synth.whoosh(false), Synth.RATE)]

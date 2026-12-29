@@ -98,7 +98,7 @@ static func tin(radius: float, height: float) -> Node3D:
 
 static func board(size: Vector2) -> Node3D:
 	var root := Node3D.new()
-	root.add_child(node(rounded_box(Vector3(size.x, 0.16, size.y), 0.06), Props.wood(Color(0.83, 0.66, 0.48)), Vector3(0.0, 0.08, 0.0)))
+	root.add_child(node(rounded_box(Vector3(size.x, 0.16, size.y), 0.06), Pantry.beech(0), Vector3(0.0, 0.08, 0.0)))
 	return root
 
 
@@ -112,7 +112,7 @@ static func bread_knife(blade: float) -> Node3D:
 		var t: float = float(k) / float(teeth * 2)
 		outline.append(Vector2(0.09 + (0.02 if k % 2 == 0 else 0.0) - 0.05 * maxf(0.08 - t, 0.0) / 0.08, -blade * (0.97 - 0.97 * t)))
 	root.add_child(node(flat(outline, 0.022), steel()))
-	root.add_child(node(rounded_box(Vector3(0.2, 0.13, 0.95), 0.06), Props.wood(Color(0.55, 0.36, 0.25)), Vector3(-0.02, 0.0, 0.46)))
+	root.add_child(node(rounded_box(Vector3(0.2, 0.13, 0.95), 0.06), Pantry.walnut(2), Vector3(-0.02, 0.0, 0.46)))
 	for z: float in [0.22, 0.66]:
 		var rivet := CylinderMesh.new()
 		rivet.top_radius = 0.026
@@ -138,34 +138,51 @@ static func palette_knife() -> Node3D:
 	root.add_child(node(neck.to_mesh(), steel()))
 	var grip := MeshArrays.new()
 	DecorationBuilder.add_tube(grip, PackedVector3Array([Vector3(0.0, 0.26, 0.76), Vector3(0.0, 0.28, 0.9), Vector3(0.0, 0.33, 1.2), Vector3(0.0, 0.39, 1.55), Vector3(0.0, 0.4, 1.62)]), PackedFloat32Array([0.066, 0.076, 0.07, 0.088, 0.06]), Color.WHITE, 14)
-	root.add_child(node(grip.to_mesh(), Props.wood(Color(0.8, 0.5, 0.48))))
+	root.add_child(node(grip.to_mesh(), Pantry.walnut(2)))
 	return root
 
 
 ## A shape cut from sheet metal, lying in the x-z plane around y = 0.
 static func flat(outline: PackedVector2Array, thickness: float) -> ArrayMesh:
+	return flat_arrays(outline, thickness).to_mesh()
+
+
+static func flat_arrays(outline: PackedVector2Array, thickness: float) -> MeshArrays:
 	var out := MeshArrays.new()
 	DecorationBuilder.add_transformed(out, DecorationBuilder.extrude(outline, thickness, Color.WHITE, true), Transform3D(Basis.IDENTITY, Vector3(0.0, -thickness * 0.5, 0.0)))
-	return out.to_mesh()
+	return out
 
 
-## A wooden spoon standing on its bowl, the handle straight up.
+## A wooden spoon standing on its bowl, the handle straight up. The bowl is
+## hollowed, and the handle swells where a hand has held it for years.
 static func spoon() -> Node3D:
 	var root := Node3D.new()
-	var out := MeshArrays.new()
-	DecorationBuilder.add_blob(out, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.12, 0.0)), 0.24, Color.WHITE, Vector3(0.95, 1.25, 0.42), 12, 20)
-	DecorationBuilder.add_tube(out, PackedVector3Array([Vector3(0.0, 0.3, 0.0), Vector3(0.0, 0.6, 0.0), Vector3(0.0, 1.3, 0.0), Vector3(0.0, 2.1, 0.0), Vector3(0.0, 2.2, 0.0)]), PackedFloat32Array([0.075, 0.056, 0.058, 0.078, 0.05]), Color.WHITE, 14)
-	root.add_child(node(out.to_mesh(), Props.wood(Color(0.79, 0.6, 0.41))))
+	root.add_child(node(Pantry.kept("spoon", func() -> ArrayMesh:
+		var out := MeshArrays.new()
+		DecorationBuilder.add_surface(out, 26, 28, func(u: float, v: float) -> Vector3:
+			var a: float = u * TAU
+			var y: float = v * 0.62
+			var wide: float = 0.235 * pow(maxf(sin(PI * clampf(v * 0.93, 0.0, 1.0)), 0.0), 0.62) + 0.055 * smoothstep(0.7, 1.0, v)
+			var deep: float = 0.08 * pow(maxf(sin(PI * clampf(v * 0.93, 0.0, 1.0)), 0.0), 0.5) + 0.052 * smoothstep(0.75, 1.0, v)
+			var z: float = sin(a) * deep
+			# Hollow on the side towards the viewer.
+			if z > 0.0:
+				z -= 0.075 * exp(-pow(cos(a) * wide / 0.14, 2.0) - pow((y - 0.27) / 0.17, 2.0))
+			return Vector3(cos(a) * wide, y - 0.12, z),
+			func(_u: float, _v: float) -> Color: return Color.WHITE)
+		Pantry.add_curve(out, [Vector3(0.0, 0.46, 0.0), Vector3(0.0, 0.8, 0.0), Vector3(0.0, 1.3, 0.0), Vector3(0.0, 1.9, 0.0), Vector3(0.0, 2.2, 0.0), Vector3(0.0, 2.26, 0.0)], [0.062, 0.054, 0.056, 0.074, 0.07, 0.035], 16)
+		return out.to_mesh()), Pantry.beech()))
 	return root
 
 
 # --- The cake itself ----------------------------------------------------------------
 
-static func sponge_material(recipe: RecipeDefinition, baked: float) -> ShaderMaterial:
+static func sponge_material(recipe: RecipeDefinition, baked: float, dense: float = 0.0) -> ShaderMaterial:
 	var material := Materials.set_shader(SPONGE).duplicate() as ShaderMaterial
 	material.set_shader_parameter("batter", recipe.batter)
 	material.set_shader_parameter("sponge", recipe.sponge)
 	material.set_shader_parameter("baked", baked)
+	material.set_shader_parameter("dense", dense)
 	return material
 
 

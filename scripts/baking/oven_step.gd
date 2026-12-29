@@ -1,5 +1,5 @@
 extends BakeStep
-## Bake: turn the dial to the recipe's heart, carry the tin into the warm
+## Bake: turn the dial to the red pencil mark, carry the tin into the warm
 ## oven, watch the cake rise and turn golden, and open the door when it rings.
 ## It takes care of itself and cannot burn.
 
@@ -7,8 +7,8 @@ extends BakeStep
 const ELSEWHERE: bool = true
 const FLOOR_SHADER: Shader = preload("res://art/shaders/kitchen_floor.gdshader")
 const TILES: Shader = preload("res://art/shaders/tiles.gdshader")
-const TIME: float = 4.6
-## This close to the heart, the dial goes the rest of the way by itself.
+const TIME: float = 3.8
+## This close to the mark, the dial goes the rest of the way by itself.
 const PULL: float = 9.0
 const REST := Vector3(5.35, 0.05, -1.3)
 const MOUTH := Vector3(0.0, 1.0, 1.6)
@@ -26,6 +26,8 @@ var _golden: bool = false
 var _out: bool = false
 var _tries: int = 0
 var _tick: int = 0
+## Where the hand points: the dial follows, and gets there after letting go too.
+var _aimed: float = BakeryOven.COLDEST
 var _time: float = 0.0
 var _heat: float = 0.0
 var _steady: float = 0.0
@@ -33,7 +35,7 @@ var _grip := Vector3.ZERO
 
 
 func hint() -> String:
-	return "Turn the dial to the heart: %d°" % recipe.oven
+	return "Turn the dial to the red mark: %d°" % recipe.oven
 
 
 func build() -> void:
@@ -44,7 +46,7 @@ func build() -> void:
 	_tin = Node3D.new()
 	add_child(_tin)
 	_tin.add_child(BakeProps.tin(order.radius, BakeProps.tin_height(order)))
-	_material = BakeProps.sponge_material(recipe, 0.0)
+	_material = BakeProps.sponge_material(recipe, 0.0, dense())
 	var cake := MeshInstance3D.new()
 	cake.mesh = _cake
 	cake.material_override = _material
@@ -55,7 +57,7 @@ func build() -> void:
 	stage.look(Vector3(0.6, -0.1, 0.0), 0.1, 21.5)
 	create_tween().tween_callback(func() -> void:
 		if not _hot:
-			stage.look(Vector3(0.45, 3.35, 0.0), 0.06, 9.6)).set_delay(1.1)
+			stage.look(Vector3(0.45, 3.35, 0.0), 0.06, 9.6)).set_delay(0.6)
 
 
 ## The baking corner: floor, wall, a counter either side.
@@ -94,19 +96,15 @@ func _build_corner() -> void:
 			knob.rotation.x = PI * 0.5
 			add_child(knob)
 	# What the morning left on them.
-	var cloth: MeshInstance3D = KitchenProps.cloth(Vector2(3.4, 3.2), KitchenProps.BLUE)
-	cloth.position = Vector3(REST.x, 0.05, -1.75)
+	var cloth: MeshInstance3D = Pantry.spread_towel(Vector2(3.4, 2.9), KitchenProps.BLUE)
+	cloth.position = Vector3(REST.x, 0.05, -1.5)
 	cloth.rotation.y = 0.08
 	add_child(cloth)
-	var x: float = -4.6
-	for id in recipe.ingredients:
-		var each: IngredientDefinition = StoryContent.ingredient(id)
-		if each.kind == IngredientDefinition.Kind.POWDER or each.kind == IngredientDefinition.Kind.LIQUID:
-			var source: Node3D = KitchenProps.source(each)
-			source.position = Vector3(x, 0.05, -2.2 - 0.7 * absf(sin(x * 2.0)))
-			source.rotation.y = 0.25 * sin(x * 3.0)
-			add_child(source)
-			x -= 1.3
+	for each: Array in [[Pantry.tool_crock(), Vector3(-4.7, 0.05, -2.9), 0.3], [Pantry.bowl_stack(), Vector3(-6.5, 0.05, -2.6), 0.0], [Pantry.tea_mug(), Vector3(-5.2, 0.05, -1.2), 0.6], [Pantry.folded_towel(Vector2(1.7, 1.2), KitchenProps.ROSE), Vector3(-7.0, 0.05, -0.95), 0.25]]:
+		var thing: Node3D = each[0]
+		thing.position = each[1]
+		thing.rotation.y = each[2]
+		add_child(thing)
 	var jug: Node3D = Props.flower_jug()
 	jug.position = Vector3(8.3, 0.05, -2.9)
 	jug.scale = Vector3.ONE * 1.5
@@ -115,7 +113,7 @@ func _build_corner() -> void:
 	for side: float in [-1.0, 1.0]:
 		add_child(KitchenProps.node(BakeProps.rounded_box(Vector3(5.4, 0.2, 1.3), 0.07), wooden, Vector3(side * 7.2, shelf_y, wall_z + 0.7)))
 	var place: float = -8.9
-	for entry: Array in [[Color(0.98, 0.97, 0.94), 1.3], [Color(0.97, 0.78, 0.82), 1.0], [Color(0.55, 0.37, 0.27), 1.5]]:
+	for entry: Array in [[Color(0.98, 0.97, 0.94), 1.3], [Color(0.86, 0.72, 0.52), 1.0], [Color(0.55, 0.37, 0.27), 1.5]]:
 		var jar: Node3D = Props.storage_jar(entry[0], entry[1])
 		jar.position = Vector3(place, shelf_y + 0.1, wall_z + 0.7)
 		add_child(jar)
@@ -133,7 +131,7 @@ func _build_corner() -> void:
 ## 0 is flat, wet batter; 1 a risen, golden cake.
 func _rise(t: float) -> void:
 	var up: float = smoothstep(0.0, 0.85, t)
-	BakeProps.tin_cake(_cake, order.radius - 0.005, lerpf(order.height * 0.46, order.height * 0.84, up), order.height * 0.2 * up)
+	BakeProps.tin_cake(_cake, order.radius - 0.005, lerpf(order.height * 0.46, FillStepMaths.height(order, dense()) * 0.84, up), order.height * 0.2 * (1.0 - 0.3 * dense()) * up)
 	_material.set_shader_parameter("baked", smoothstep(0.25, 1.0, t))
 
 
@@ -154,11 +152,11 @@ func press() -> void:
 func release() -> void:
 	if not _hot:
 		_steady = 0.0
-		if absf(oven.degrees - float(recipe.oven)) < 5.0:
-			_settle()
-		elif oven.degrees > BakeryOven.COLDEST + 4.0:
+		if absf(_aimed - float(recipe.oven)) < 5.0:
+			_aimed = float(recipe.oven)
+		elif _aimed > BakeryOven.COLDEST + 4.0:
 			_tries += 1
-			stage.hint_changed.emit("A little warmer: %d° is at the heart" % recipe.oven if oven.degrees < float(recipe.oven) else "A little cooler: %d° is at the heart" % recipe.oven)
+			stage.hint_changed.emit("A little warmer, up to the red mark" if _aimed < float(recipe.oven) else "A little cooler, back to the red mark")
 	elif _held:
 		_held = false
 		if Vector2(_tin.position.x - MOUTH.x, _tin.position.y - MOUTH.y).length() < 2.6:
@@ -167,16 +165,15 @@ func release() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if not _hot:
-		oven.beat(_time)
-	elif not _out:
+	if _hot and not _out:
 		stage.audio.hold_loop(&"oven", 0.5 * _heat, 0.9 + 0.1 * _heat, 2.0)
 
 
 func work(delta: float) -> void:
 	if not _hot:
 		if stage.pressed:
-			_turn(delta)
+			_point()
+		_turn(delta)
 		return
 	if _in or not _open:
 		return
@@ -196,26 +193,27 @@ func work(delta: float) -> void:
 
 
 ## The dial looks where the mouse is, seen from its middle.
-func _turn(delta: float) -> void:
+func _point() -> void:
 	var hand: Vector3 = stage.on_wall(BakeryOven.DIAL.z + 0.1)
 	var way := Vector2(hand.x - BakeryOven.DIAL.x, hand.y - BakeryOven.DIAL.y)
 	if way.length() < 0.06 or way.length() > 3.2:
 		return
 	var a: float = clampf(atan2(way.x, way.y), -BakeryOven.SWEEP, BakeryOven.SWEEP)
 	var goal: float = lerpf(BakeryOven.COLDEST, BakeryOven.HOTTEST, (a + BakeryOven.SWEEP) / (BakeryOven.SWEEP * 2.0))
+	_aimed = float(recipe.oven) if absf(goal - float(recipe.oven)) < PULL else goal
+
+
+func _turn(delta: float) -> void:
 	var wanted: float = float(recipe.oven)
-	var close: bool = absf(goal - wanted) < PULL
-	if close:
-		goal = wanted
 	# (Never the short way round, through the gap at the bottom.)
-	oven.set_degrees(lerpf(oven.degrees, goal, 1.0 - exp(-14.0 * delta)))
+	oven.set_degrees(lerpf(oven.degrees, _aimed, 1.0 - exp(-14.0 * delta)))
 	var tick: int = roundi(oven.degrees / 10.0)
 	if tick != _tick:
 		_tick = tick
 		stage.audio.play_limited(&"tick", 0.03, -9.0, 0.7 + 0.02 * float(tick - 10))
-	# Resting on the heart is as good as letting go there.
-	_steady = _steady + delta if close and absf(oven.degrees - wanted) < 1.5 else 0.0
-	if _steady > 0.45:
+	# Resting on the mark is as good as letting go there.
+	_steady = _steady + delta if _aimed == wanted and absf(oven.degrees - wanted) < 1.5 else 0.0
+	if _steady > (0.45 if stage.pressed else 0.0):
 		_settle()
 
 
@@ -225,11 +223,8 @@ func _settle() -> void:
 		return
 	_hot = true
 	oven.set_degrees(float(recipe.oven))
-	oven.beat(0.0)
 	stage.hint_changed.emit("")
 	stage.play(&"tock", -3.0, 0.9)
-	stage.play(&"twinkle", -5.0)
-	stage.juice.hearts(oven.dial_point(float(recipe.oven), 0.75) + Vector3(0.0, 0.0, 0.3), 5)
 	var tween: Tween = create_tween()
 	tween.tween_interval(0.3)
 	tween.tween_callback(func() -> void: stage.play(&"redo", -12.0, 0.6))
@@ -262,14 +257,13 @@ func _slide_in() -> void:
 		stage.play(&"thunk", -2.0, 0.85)
 		stage.context.camera.nudge(Vector3.DOWN, 0.03)
 		stage.look(Vector3(0.0, 1.62, -0.8), 0.07, 7.6)
-		stage.hint_changed.emit("Watch it rise…"))
+		stage.hint_changed.emit(""))
 	tween.tween_interval(0.35)
 	tween.tween_method(_rise, 0.0, 1.0, TIME)
 	tween.tween_callback(func() -> void:
 		_golden = true
 		stage.play(&"ding", -1.0)
-		stage.juice.hearts(Vector3(0.0, 2.2, 0.8), 6)
-		stage.hint_changed.emit("It's golden! Click the oven to open it"))
+		stage.hint_changed.emit("Golden. Click the oven to open it"))
 
 
 func _take_out() -> void:
@@ -292,14 +286,13 @@ func _take_out() -> void:
 	tween.tween_callback(func() -> void:
 		var top: Vector3 = _tin.position + Vector3(0.0, order.height + 0.15, 0.0)
 		stage.juice.steam(top, 0.7, 18)
-		stage.juice.hearts(top + Vector3(0.0, 0.2, 0.6), 7)
-		stage.finish(clampf(1.0 - 0.08 * float(_tries), 0.7, 1.0), "Golden!", top + Vector3(0.0, 0.1, 0.6)))
+		stage.finish(clampf(1.0 - 0.08 * float(_tries), 0.7, 1.0), 1.0))
 
 
 ## Two quilted oven gloves, holding the tin from the left and the right.
 func _mitts() -> Node3D:
 	var root := Node3D.new()
-	var quilt: StandardMaterial3D = Materials.standard(KitchenProps.PINK, 0.9)
+	var quilt: Material = Pantry.linen(Vector2(0.9, 0.9), KitchenProps.ROSE)
 	var hem: StandardMaterial3D = Materials.standard(KitchenProps.CREAM, 0.9)
 	for side: float in [-1.0, 1.0]:
 		var mitt := Node3D.new()

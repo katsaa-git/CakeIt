@@ -1215,6 +1215,9 @@ a long stroke cost ~39 ms. What changed then:
 - **Mixing and baking rebuilt (28 December 2026).** Butter, eggs, three mixers, the
   bakery oven, kitchen upgrades: all in `docs/STORY_NOTES.md`. The local tag
   `before-baking-rebuild` marks the version before.
+- **The lived-in kitchen (29 December 2026).** One counter arranged by hand, eggs
+  that are flicked open, flour that is levelled, detailed mixers, paper hints:
+  see "Baking" in `docs/STORY_NOTES.md`. Tag before it: `before-lived-in-kitchen`.
 
 - **Audit fixes (28 December 2026, see `docs/AUDIT.md`).** Gallery pictures keep up,
   the first cake comes back, a start screen, starting colours for macarons,

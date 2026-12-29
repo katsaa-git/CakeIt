@@ -8,6 +8,8 @@ render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 
 uniform vec3 batter : source_color = vec3(0.98, 0.89, 0.7);
 uniform vec3 sponge : source_color = vec3(0.93, 0.77, 0.53);
+// Heaped flour: a closer, slightly deeper crumb.
+uniform float dense : hint_range(0.0, 1.0) = 0.0;
 uniform float baked : hint_range(0.0, 1.0) = 1.0;
 // Where the knife is: height of the cut, and how far across it has come.
 uniform float cut_y = -10.0;
@@ -25,8 +27,8 @@ void fragment() {
 	vec4 soft = frost_noise(at * 5.0);
 	vec4 crumb = frost_noise(at * 30.0) * frost_visible(30.0, pixel);
 	vec4 hole = frost_noise(at * 64.0 + 5.0) * frost_visible(64.0, pixel);
-	float pit = clamp(smoothstep(0.2, 0.7, hole.x) + 0.7 * smoothstep(0.3, 0.8, crumb.x), 0.0, 1.0);
-	vec3 inside = mix(sponge, vec3(1.0, 0.9, 0.68), 0.22) * (1.0 + 0.07 * soft.x + 0.06 * crumb.x);
+	float pit = clamp(smoothstep(0.2, 0.7, hole.x) + 0.7 * smoothstep(0.3, 0.8, crumb.x), 0.0, 1.0) * (1.0 - 0.55 * dense);
+	vec3 inside = mix(sponge, vec3(1.0, 0.9, 0.68), 0.22) * (1.0 + 0.07 * soft.x + 0.06 * crumb.x) * (1.0 - 0.05 * dense);
 	inside = mix(inside, inside * vec3(0.76, 0.64, 0.5), pit * 0.6);
 	vec3 outside = sponge * vec3(0.88, 0.68, 0.48) * (1.0 + 0.16 * soft.x + 0.05 * crumb.x);
 	vec3 cake = mix(inside, outside, crust);

@@ -266,6 +266,12 @@ yellow and orange, thin peel):
 | Topper sign | **Done** | Scalloped sign with a rim and hearts. |
 | Bunting | **Done** | Cloth flags with hems. |
 
+## Baking counter
+
+Containers, clutter, mixers and oven (`Pantry`, `HandMixer`, `StandMixer`,
+`BakeryOven`): pictures in `../baking_before_after.jpg` and `../mixers.jpg`,
+how they are made in `../STORY_NOTES.md`.
+
 ## Bakery room
 
 ![Bakery room](sheet_kitchen.jpg)

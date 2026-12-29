@@ -9,7 +9,8 @@ customers and orders without code. Decorating itself: `DECORATING_NOTES.md`.
 | --- | --- |
 | A. Menu, both modes, separate saves | Done |
 | B. One whole order, with all six baking steps | Done |
-| B2. Mixing and baking rebuilt after the user's feedback (props, butter, eggs, mixers, oven, kitchen upgrades) | Done. **Stopped here for the user's playtest** |
+| B2. Mixing and baking rebuilt after the user's feedback (props, butter, eggs, mixers, oven, kitchen upgrades) | Done |
+| B3. The lived-in kitchen: one counter by hand, new eggs and flour, detailed mixers, paper instead of cards | Done. **Stopped here for the user's playtest** |
 | C. Polish after feedback, two more orders, quick bake | Not started |
 
 **All Story words are placeholders** (Rosa, the letter, the order) until the
@@ -53,8 +54,8 @@ the middle starts again from its beginning.
 | --- | --- | --- |
 | `data/customers/` | name, a line about them, looks (skin, hair, clothes, glasses, extra) | `CustomerDefinition` |
 | `data/orders/` | words, recipe, tin size, layers, wishes, pay, `unlocks` | `OrderDefinition`, `OrderWish` |
-| `data/recipes/` | ingredients and their `marks` (where the pink lines are; for butter, how much of the block), `eggs`, `oven` (degrees), batter, sponge and filling colours | `RecipeDefinition` |
-| `data/ingredients/` | name, colour, `kind` (powder, liquid, butter, egg), `vessel` (sack, canister, bottle, small bottle) | `IngredientDefinition` |
+| `data/recipes/` | ingredients and their `marks` (where the red lines are; for butter, how much of the block), `eggs`, `oven` (degrees), batter, sponge and filling colours | `RecipeDefinition` |
+| `data/ingredients/` | name, colour, `kind` (powder, scoop, liquid, butter, egg), `vessel` (what it is kept in: one of `Pantry.vessel`, with a place in `KitchenCounter.PLACES`) | `IngredientDefinition` |
 | `data/kitchen/` | things the kitchen can be given: name, line for the shop, price, what it needs first | `EquipmentDefinition` |
 | `data/unlocks/` | tools, looks, decorations, coats, colours that open together | `UnlockSet` |
 
@@ -66,23 +67,75 @@ unlocked by then. In `.tres` files write colours as `Color(r, g, b, 1)`.
 
 ## Baking
 
-`BakingStage` slides one `BakeStep` in at a time, moves the camera and passes on
-hints, praise and care (0 to 1). Props are made in code in `BakeProps`.
+**What it should be** (the user's words): "a short, tactile warm-up to
+DECORATING", in "a real, slightly cluttered home kitchen". **Never in here:**
+progress bars, percentages, stars, scores, "Perfect!" words, sparkles, glows,
+stir-in-a-circle prompts, pastel pink gradients, rounded white cards, emoji,
+default fonts.
+
+`BakingStage` brings one `BakeStep` in at a time, moves the camera and passes on
+hints and care (0 to 1). A finished step says so with its own sound and
+movement, never with a word.
 
 | Step | Action | What earns care |
 | --- | --- | --- |
-| `measure_step` | one place after another (`MeasureStation`): slide the knife to the heart and click to cut the butter; hold to pour sugar, flour, milk to the pink line; click eggs to crack them | how close to the line or heart |
-| `mix_step` | click each thing to tip it in, then mix with the kitchen's `MixTool` | round circles (spoon), wandering about (hand mixer) |
-| `PourStep` | hold to pour, move to spread | spreading it about |
-| `oven_step` | turn the dial to the heart, carry the tin in, watch, click to open | setting the dial in one go |
-| `CutStep` | click the tin off, drag along the line | staying on the line |
-| `FillStep` | hold and spread to the edges, click to set the next layer | setting it down in the middle |
+| `measure_step` | take what the recipe card names, in any order; each has its `MeasureStation` (below) | how close to the line |
+| `mix_step` | mix with the kitchen's `MixTool` | round circles (spoon), wandering about (hand mixer) |
+| `pour_step` | hold to pour, move to spread | spreading it about |
+| `oven_step` | turn the dial to the red pencil mark, carry the tin in, watch, click to open | setting the dial in one go |
+| `cut_step` | click the tin off, draw the knife along the string | staying on the string |
+| `fill_step` | hold and spread to the edges, click to set the next layer | setting it down in the middle |
 
-- **Props** are in `KitchenProps` (sack, canister, bottle, butter, eggs, scale,
-  bowl, cloth), `BakeProps` (tin, board, knives, sponge), `BakeryOven` and the
-  mixers' own files. `KitchenProps.loft()` makes soft bodies, `frame()` frames
-  with round corners.
-- **Butter:** within `PULL` of the heart the knife is drawn in; further off
+| Station | What it is |
+| --- | --- |
+| `ButterStation` | slide the knife to the red string and click; far off only dents it |
+| `PourStation` | hold to pour sugar or milk into the jug, up to its red line |
+| `EggStation` | flick the egg against the bowl, drag the halves apart |
+| `ScoopStation` | dip the cup in the tin, then sweep to level it, or click to tip it in heaped |
+
+### The counter
+
+- `KitchenCounter` is one counter for measuring, mixing and pouring: steps with
+  a constant `AT_COUNTER` are handed it over without a cut. `TIDY` steps
+  (slicing, filling) stand on `KitchenCounter.tidied()`, `ELSEWHERE` (oven) is
+  its own corner.
+- **Every place is set by hand** in `PLACES` (position, turn) and never changes.
+  Dry things back left, eggs and dairy right, small flavourings on the tray,
+  the middle free for the bowl. `Pantry` models the containers and the clutter.
+- What the recipe does not need is scenery: it has a name too, but a click only
+  says "No vanilla in this one".
+- **Pointing never fails because of an overlap:** `pointed_at()` compares
+  distances on the screen to each item's own middle line instead of asking what
+  is in front. The runner hovers every item and checks that it is the one named.
+- The light comes low from the left during baking (`BakingStage._turn_light`)
+  and is put back in `stop()`.
+- Paper, not cards: `PaperSlip` draws the hint, the order card, name tags and the
+  Menu button. Its two fonts are Windows' own (Segoe Print, Georgia) by name,
+  nothing is bundled. `UiTheme` fonts are left alone: letter plaques use them.
+
+### Eggs and flour
+
+- **Eggs at any mouse sensitivity:** `EggStation.feel()` measures the hit in
+  times *this player's own* usual speed, learned while they move about.
+  Under `SOFT` a hairline (the next tap always opens it), over `HARD` a bit of
+  shell to fish out, in between clean. `story_tests` plays slow, quick, gaming
+  (1000 a second) mice and a slow computer.
+- **Flour:** left heaped, `stage.notes["dense"]` is 1. It is saved in the Story,
+  the sponge gets a tighter crumb and the tier is 8 % lower
+  (`FillStepMaths.LOWER`). Never worse, just different.
+- **A quick hand is right too:** things that follow the hand smoothly (egg
+  halves, oven dial) are judged by where the hand *was going* when let go, not by
+  how far the model had got. Both were faults the runner found.
+
+### How it is made
+
+- **Materials:** `homeware.gdshader` (enamel, stoneware, glaze: chips, speckles,
+  bands; COLOR.r = outside, COLOR.g = wear), `old_wood`, `worktop` (staves,
+  flour dust, a wet ring), `towel`. For colours use `frost_value`, half the
+  price of `frost_noise`. **A local name in an `.gdshaderinc` must not be the
+  name of a uniform in any material using it**: the engine mixes them up.
+- `add_surface(rows, cols, place(u, v))` faces where v x u points.
+- **Butter:** within `PULL` of the string the knife is drawn in; further off
   than `ZONE` a click only dents it and the hint says which way to go.
 - **Stirring that gets easier:** the spoon hangs on a spring
   (`MixTool.follow`). At first it is weak, slow and catches on lumps, so it
@@ -127,17 +180,19 @@ does not exist in an exported release build.
   stops after that step, `--plain=true` hands the cake over undecorated,
   `--mixer=hand_mixer` or `stand_mixer` mixes with that.
   It prints seconds and frames per second for each step.
+- `--heaped=true` tips the flour in heaped. `--from=mix --only=true --cost=true`
+  prints what each material of a step costs the graphics card.
 - `--scenario=story --start=menu --steps=meet,measure`: leaves for the menu and
   goes on again at each of these steps, then checks that Sandbox is unchanged.
 - Headless: `story_tests` (`--only=story`).
 - A true first launch: no arguments, and `APPDATA` pointing at an empty folder.
 
-**Measured** (RTX 3050 laptop, 1080p, vsync off, with pictures being taken):
-measuring 98 fps, mixing 107, pouring 123, oven 92, slicing 104, filling 112.
-The short decorating part of the script reads about 50 (it includes loading),
-the same as the version before the baking was rebuilt, timed in turns. The
-script takes about 80 s through the six baking steps (55 before butter, eggs and
-the dial came in); a person will be slower.
+**Measured** (RTX 3050 laptop, 1080p, vsync off, old and new in turns with
+`--cost`): the measuring picture takes 9.3 ms (6.9 before the lived-in kitchen),
+mixing 10.0 ms (7.1): about 100 frames a second. On a busy laptop running hot the
+same scene took 57 ms, so check `nvidia-smi` before believing a slow number.
+The script takes about 100 s through the six baking steps, a dozen of them spent
+hovering over everything; a person will be slower the first time.
 
 ![Before and after](baking_before_after.jpg)
 

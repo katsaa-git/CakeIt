@@ -8,6 +8,9 @@ extends Node3D
 var stage: BakingStage
 var order: OrderDefinition
 var recipe: RecipeDefinition
+## The floury counter, for the steps that work there (a constant AT_COUNTER).
+## It is handed on from one of them to the next.
+var counter: KitchenCounter
 
 
 ## Says what to do in one short line.
@@ -42,6 +45,33 @@ func work(_delta: float) -> void:
 ## a script has a constant ELSEWHERE.)
 func is_elsewhere() -> bool:
 	return (get_script() as GDScript).get_script_constant_map().has("ELSEWHERE")
+
+
+## It works at the floury counter.
+func is_at_counter() -> bool:
+	return (get_script() as GDScript).get_script_constant_map().has("AT_COUNTER")
+
+
+## It is done on the tidied counter (a constant TIDY), which stays while the
+## work itself slides past.
+func is_tidy() -> bool:
+	return (get_script() as GDScript).get_script_constant_map().has("TIDY")
+
+
+## The counter from the step before, or one of its own. `done`: everything is
+## in the bowl already.
+func stand_at_counter(done: bool) -> void:
+	if counter == null:
+		counter = KitchenCounter.new()
+		add_child(counter)
+		counter.setup(stage, recipe, done)
+	else:
+		counter.reparent(self)
+
+
+## How heaped the flour was: 0 a light cake, 1 a slightly denser one.
+func dense() -> float:
+	return float(stage.notes.get("dense", 0.0))
 
 
 ## The step uses the cake stand, which then slides in with it.

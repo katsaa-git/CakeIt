@@ -7,5 +7,5 @@ script = ExtResource("1")
 id = &"vanilla"
 display_name = "Vanilla"
 kind = 1
-color = Color(0.78, 0.5, 0.26, 1)
-vessel = "small_bottle"
+color = Color(0.45, 0.24, 0.1, 1)
+vessel = "vanilla_bottle"

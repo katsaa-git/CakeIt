@@ -5,6 +5,7 @@ extends Node3D
 ## mixing step looks after the bowl and the batter, the tool after the hand.
 
 var stage: BakingStage
+var counter: KitchenCounter
 ## The bowl: its middle, and how wide the batter is and how high it stands.
 var pot := Vector3.ZERO
 var wide: float = 1.3
@@ -34,21 +35,8 @@ static func of(id: StringName) -> MixTool:
 	return MixTool.new()
 
 
-## Where the bowl stands.
-func pot_place() -> Vector3:
-	return Vector3.ZERO
-
-
 func look() -> void:
-	stage.look(Vector3(0.0, 0.75, 0.1), 0.82, 9.2)
-
-
-## Where the measured things wait, `i` of `count`.
-func place(i: int, count: int) -> Vector3:
-	var left: int = (count + 1) / 2
-	var row: int = i if i < left else i - left
-	var rows: int = left if i < left else count - left
-	return Vector3(-2.8 if i < left else 2.8, 0.0, 0.15 + (float(row) - float(rows - 1) * 0.5) * 1.42)
+	stage.look(Vector3(0.0, 0.72, 0.0), 0.74, 7.6)
 
 
 func build() -> void:
@@ -56,7 +44,7 @@ func build() -> void:
 
 
 func hint() -> String:
-	return "Hold the mouse button and stir in circles"
+	return "Hold the button and stir until it's smooth"
 
 
 ## Everything is in the bowl: into the hand with it.
@@ -137,6 +125,21 @@ func care() -> float:
 	return 0.7 + 0.3 * _round / maxf(_round + _loose * 3.0, 0.01)
 
 
+## Up out of the batter, a moment to let it run off, and away.
 func leave() -> void:
 	ready_to_mix = false
-	_body.create_tween().tween_property(_body, "position:y", 4.6, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	var tween: Tween = _body.create_tween()
+	tween.tween_property(_body, "position:y", level + 0.95, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(_body, "rotation", Vector3(-0.55, 0.0, -0.35), 0.4)
+	tween.tween_interval(0.45)
+	tween.tween_property(_body, "position:y", 5.4, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+
+
+## How long that takes.
+func leaving() -> float:
+	return 1.2
+
+
+## Where batter runs off it.
+func drip() -> Vector3:
+	return _body.to_global(Vector3(0.0, -0.08, 0.0))

@@ -177,6 +177,65 @@ func test_the_baked_cake_matches_the_order_and_is_saved() -> void:
 	check(not TierData.new().to_dict().has("baked"), "a Sandbox cake is written as before")
 
 
+func test_heaped_flour_makes_a_slightly_denser_cake() -> void:
+	var progress: StoryProgress = _progress("dense")
+	progress.dense = 1.0
+	progress.save()
+	var again := StoryProgress.new()
+	again.folder = progress.folder
+	check(again.load_saved() and again.dense == 1.0, "how the flour was measured is remembered")
+	again.close_order()
+	check(again.dense == 0.0, "and forgotten with the next order")
+	_wipe(progress)
+	for order: OrderDefinition in StoryContent.all(&"orders"):
+		var light: TierData = StoryMode.baked_tier(order, 1, 0.0)
+		var heavy: TierData = StoryMode.baked_tier(order, 1, 1.0)
+		check(heavy.height < light.height and heavy.height > light.height * 0.9, "%s: a little lower, never a flop" % order.id)
+		var top: float = FillStepMaths.slab_y(order, order.layers - 1, 1.0) + FillStepMaths.slab_height(order, 1.0)
+		check(is_equal_approx(top, heavy.height), "%s: its layers come to the same height" % order.id)
+
+
+func test_everything_has_its_place_on_the_counter() -> void:
+	var taken: Array[Vector3] = []
+	for each: IngredientDefinition in StoryContent.all(&"ingredients"):
+		check(KitchenCounter.PLACES.has(each.vessel), "%s has a place" % each.id)
+		var at: Vector3 = KitchenCounter.PLACES[each.vessel][0]
+		check(Vector2(at.x, at.z).length() > MixingBowl.RIM + 0.7, "%s leaves the middle to the bowl" % each.id)
+		check(not taken.has(at), "%s has it to itself" % each.id)
+		taken.append(at)
+		var vessel: Node3D = Pantry.vessel(each)
+		check(vessel != null and vessel.get_child_count() > 0, "%s has something to be kept in" % each.id)
+		vessel.free()
+
+
+## The same three taps with a slow and a fast mouse, and with one that reports
+## eight times as often: soft, good and hard are the same for all of them.
+func test_eggs_crack_alike_with_every_mouse() -> void:
+	for each: Array in [["an ordinary mouse", 1.0, 125.0], ["a slow one", 0.45, 125.0], ["a quick one", 1.8, 125.0], ["a gaming mouse", 1.0, 1000.0], ["a slow computer", 1.0, 30.0]]:
+		for tap: Array in [["soft", 0.4], ["good", 3.0], ["hard", 11.0]]:
+			var station := EggStation.new()
+			var now: float = 10.0
+			var x: float = 0.0
+			var step: float = 1.0 / float(each[2])
+			# A few seconds of ordinary moving about first.
+			while now < 14.0:
+				now += step
+				x += step * 0.8 * float(each[1]) * signf(sin(now * 5.0))
+				station.feel(now, Vector2(x, 0.4))
+			while now < 14.12:
+				now += step
+				x += step * float(tap[1]) * float(each[1])
+				station.feel(now, Vector2(x, 0.4))
+			# (What was felt earlier fades while nothing is hit.)
+			station._quick = 0.0
+			now += step
+			station.feel(now, Vector2(x + step * float(tap[1]) * float(each[1]), 0.4))
+			var force: float = station.force()
+			var got: String = "soft" if force < EggStation.SOFT else ("hard" if force > EggStation.HARD else "good")
+			check(got == tap[0], "%s, %s: %s (%.1f)" % [each[0], tap[0], got, force])
+			station.free()
+
+
 func test_batter_runs_level_and_none_is_lost() -> void:
 	var field := HeightField.new(1.2)
 	field.fill(0.1)

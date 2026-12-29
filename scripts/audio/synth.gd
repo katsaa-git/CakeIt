@@ -395,6 +395,16 @@ static func crack() -> PackedFloat32Array:
 	return normalize(out, 0.5)
 
 
+## A pencil drawn through a word: a dry little scratch.
+static func pencil() -> PackedFloat32Array:
+	var n: int = samples(0.3, RATE)
+	var out: PackedFloat32Array = swell(band(noise(n, 171), 1600.0, 5200.0, RATE), 0.03, 0.09, RATE)
+	for i in range(n):
+		# The grain of the paper.
+		out[i] *= 0.65 + 0.35 * sin(float(i) / float(RATE) * TAU * 58.0)
+	return normalize(out, 0.3)
+
+
 ## Something soft and round falling into a bowl.
 static func plop() -> PackedFloat32Array:
 	var n: int = samples(0.24, RATE)

@@ -8,4 +8,4 @@ id = &"butter"
 display_name = "Butter"
 kind = 2
 color = Color(0.97, 0.8, 0.4, 1)
-vessel = "canister"
+vessel = "butter_dish"

@@ -6,6 +6,6 @@
 script = ExtResource("1")
 id = &"flour"
 display_name = "Flour"
-kind = 0
-color = Color(0.9843, 0.9608, 0.9176, 1)
-vessel = "sack"
+kind = 4
+color = Color(0.965, 0.945, 0.9, 1)
+vessel = "flour_tin"

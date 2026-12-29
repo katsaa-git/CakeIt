@@ -18,6 +18,8 @@ var order_index: int = 0
 var step: StringName = &"intro"
 ## Baking step -> how careful it was, 0 to 1.
 var care: Dictionary = {}
+## How heaped the flour was: 0 a light cake, 1 a slightly denser one.
+var dense: float = 0.0
 ## The cake file of this order ("" before it is baked).
 var cake_id: String = ""
 var coins: int = 0
@@ -44,6 +46,7 @@ func reset() -> void:
 	order_index = 0
 	step = STEPS[0]
 	care.clear()
+	dense = 0.0
 	cake_id = ""
 	coins = 0
 	result.clear()
@@ -143,6 +146,7 @@ func close_order() -> void:
 	order_index += 1
 	step = &"meet"
 	care.clear()
+	dense = 0.0
 	cake_id = ""
 	result.clear()
 
@@ -173,7 +177,7 @@ func save() -> Error:
 	var care_data: Dictionary = {}
 	for key: StringName in care:
 		care_data[String(key)] = snappedf(float(care[key]), 0.001)
-	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served, "equipment": equipment.map(func(id: StringName) -> String: return String(id)), "using": using}
+	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "dense": snappedf(dense, 0.001), "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served, "equipment": equipment.map(func(id: StringName) -> String: return String(id)), "using": using}
 	# The new file is whole before the old one makes way.
 	var file := FileAccess.open(path() + ".new", FileAccess.WRITE)
 	if file == null:
@@ -216,6 +220,7 @@ func _take(data: Dictionary) -> bool:
 	if data.get("care") is Dictionary:
 		for key: String in data["care"]:
 			care[StringName(key)] = clampf(float(data["care"][key]), 0.0, 1.0)
+	dense = clampf(float(data.get("dense", 0.0)), 0.0, 1.0)
 	cake_id = str(data.get("cake", "")).get_file()
 	coins = maxi(int(data.get("coins", 0)), 0)
 	if data.get("sets") is Array:

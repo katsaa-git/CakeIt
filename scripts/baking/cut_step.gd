@@ -1,7 +1,8 @@
 extends BakeStep
 ## Cut: lift the tin off the cooled cake, then draw the bread knife along the
-## dashed line, once for every cut. The knife keeps close to the line itself.
+## string tied round it, once for every cut. The knife keeps close to it itself.
 
+const TIDY: bool = true
 const BOARD: float = 0.16
 const GAP: float = 0.014
 
@@ -29,8 +30,8 @@ func hint() -> String:
 func build() -> void:
 	stage.look(Vector3(0.0, 0.85, 0.0), 0.32, 8.2)
 	add_child(BakeProps.board(Vector2(4.6, 3.7)))
-	_material = BakeProps.sponge_material(recipe, 1.0)
-	_thick = FillStepMaths.slab_height(order)
+	_material = BakeProps.sponge_material(recipe, 1.0, dense())
+	_thick = FillStepMaths.slab_height(order, dense())
 	for i in range(order.layers):
 		var slab := BakeProps.node(BakeProps.slab(order.radius, _thick * float(i), _thick * float(i + 1), i == 0, i == order.layers - 1), _material, Vector3(0.0, BOARD, 0.0))
 		add_child(slab)
@@ -74,7 +75,7 @@ func _lift_tin() -> void:
 		stage.juice.puff(Vector3(0.0, 1.2, order.radius * 0.6), Color(1.0, 0.98, 0.94), 14, 0.2)
 		stage.play(&"pat", -4.0)
 		_start_cut()
-		stage.hint_changed.emit("Hold and draw the knife along the pink line")).set_delay(0.62)
+		stage.hint_changed.emit("Hold and draw the knife along the string")).set_delay(0.62)
 
 
 func _start_cut() -> void:
@@ -82,7 +83,7 @@ func _start_cut() -> void:
 	_across = 0.0
 	_drift = 0.0
 	_drift_time = 0.0
-	_guide = BakeProps.node(_dashes(), _guide_material(), Vector3(0.0, _seam_y(), 0.0))
+	_guide = BakeProps.node(_string(), _guide_material(), Vector3(0.0, _seam_y(), 0.0))
 	_guide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_guide)
 	if _knife == null:
@@ -92,29 +93,16 @@ func _start_cut() -> void:
 
 
 static func _guide_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.93, 0.36, 0.5)
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return material
+	return Materials.standard(Color(0.68, 0.2, 0.16), 0.9)
 
 
-## Short strips round the front of the cake, from left to right.
-func _dashes() -> ArrayMesh:
+## Red kitchen string round the cake, with a small knot at the front.
+func _string() -> ArrayMesh:
 	var out := MeshArrays.new()
 	var r: float = order.radius + 0.012
-	var count: int = 17
-	for k in range(count):
-		var from: float = lerpf(PI, 0.0, (float(k) + 0.2) / float(count))
-		var to: float = lerpf(PI, 0.0, (float(k) + 0.8) / float(count))
-		var first: int = out.vertex_count()
-		for i in range(5):
-			var a: float = lerpf(from, to, float(i) / 4.0)
-			for h: float in [-0.016, 0.016]:
-				out.add_vertex(Vector3(cos(a) * r, h, sin(a) * r), Vector3(cos(a), 0.0, sin(a)), Color.WHITE, Vector2.ZERO)
-		for i in range(4):
-			var n: int = first + i * 2
-			out.add_triangle(n, n + 1, n + 2)
-			out.add_triangle(n + 1, n + 3, n + 2)
+	Pantry.add_ring(out, r, 0.0, 0.013, func(p: Vector3) -> Vector3: return p + Vector3(0.0, 0.006 * sin(atan2(p.z, p.x) * 7.0), 0.0), 72, 7)
+	for side: float in [-1.0, 1.0]:
+		Pantry.add_curve(out, [Vector3(0.5, 0.0, 0.866) * r, Vector3(0.5, 0.0, 0.866) * (r + 0.05) + Vector3(side * 0.05, -0.06, 0.0), Vector3(0.5, 0.0, 0.866) * (r + 0.03) + Vector3(side * 0.09, -0.17, 0.0)], [0.02, 0.011, 0.008], 7)
 	return out.to_mesh()
 
 
@@ -154,7 +142,6 @@ func _cut_through() -> void:
 	_material.set_shader_parameter("cut_span", Vector2.ZERO)
 	_guide.queue_free()
 	stage.play(&"pat", -2.0)
-	stage.play(&"twinkle", -6.0, 1.0 + 0.1 * float(order.layers - _seam))
 	# What is above hops up a little and settles again.
 	for i in range(_seam, order.layers):
 		var slab: MeshInstance3D = _slabs[i]
@@ -167,7 +154,7 @@ func _cut_through() -> void:
 	_seam -= 1
 	if _seam < 1:
 		out.tween_property(_knife, "position:x", 8.0, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		create_tween().tween_callback(func() -> void: stage.finish(_care / float(order.layers - 1), "Even layers!", Vector3(0.0, 1.3, order.radius * 0.8))).set_delay(0.4)
+		create_tween().tween_callback(func() -> void: stage.finish(_care / float(order.layers - 1))).set_delay(0.4)
 		return
 	# Round the front and back to the start of the next line.
 	out.tween_property(_knife, "position", Vector3(0.0, _seam_y() + 0.1, order.radius + 1.6), 0.16)

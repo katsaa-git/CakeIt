@@ -4,12 +4,18 @@ extends RefCounted
 ## stacked cake is exactly the one that arrives on the decorating stand.
 
 const FILLING: float = 0.07
+## A cake with heaped flour stays this much lower.
+const LOWER: float = 0.08
 
 
-static func slab_height(order: OrderDefinition) -> float:
-	return (order.height - FILLING * float(order.layers - 1)) / float(order.layers)
+static func height(order: OrderDefinition, dense: float = 0.0) -> float:
+	return order.height * (1.0 - LOWER * clampf(dense, 0.0, 1.0))
+
+
+static func slab_height(order: OrderDefinition, dense: float = 0.0) -> float:
+	return (height(order, dense) - FILLING * float(order.layers - 1)) / float(order.layers)
 
 
 ## Where a layer's underside is, counted from the bottom layer (0).
-static func slab_y(order: OrderDefinition, layer: int) -> float:
-	return float(layer) * (slab_height(order) + FILLING)
+static func slab_y(order: OrderDefinition, layer: int, dense: float = 0.0) -> float:
+	return float(layer) * (slab_height(order, dense) + FILLING)

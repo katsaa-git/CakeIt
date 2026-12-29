@@ -1,18 +1,17 @@
 class_name MeasureStation
 extends Node3D
-## One place at the counter in the measuring step: an ingredient, where it
-## comes from and what it goes into. Subclasses say what the hand does there.
+## What the hand does with one ingredient, from the moment it is taken until
+## it is in the bowl. Subclasses: pour it (sugar, milk), cut it (butter), crack
+## it (eggs), scoop and level it (flour, cocoa).
+##
+## A station is a child of the counter's `top`, so its space is the wood's.
 
-## Measured, `care` 0 to 1.
+## It is in the bowl; `care` 0 to 1.
 signal measured(care: float)
 
-const BACK := Vector3(0.0, 0.0, -1.2)
-const FRONT := Vector3(0.0, 0.0, 0.5)
-
 var stage: BakingStage
-var glass: MeasureGlass
-## The player's hand is here now.
-var active: bool = false
+var counter: KitchenCounter
+var item: CounterItem
 
 
 static func of(kind: IngredientDefinition.Kind) -> MeasureStation:
@@ -21,16 +20,16 @@ static func of(kind: IngredientDefinition.Kind) -> MeasureStation:
 			return ButterStation.new()
 		IngredientDefinition.Kind.EGG:
 			return EggStation.new()
+		IngredientDefinition.Kind.SCOOP:
+			return ScoopStation.new()
 	return PourStation.new()
 
 
-func setup(new_stage: BakingStage, ingredient: IngredientDefinition, mark: float, zone: float, eggs: int) -> void:
-	stage = new_stage
-	glass = MeasureGlass.new()
-	add_child(glass)
-	glass.setup(ingredient, mark, zone, eggs)
-	glass.position = FRONT
-	glass.show_band(false)
+func setup(new_counter: KitchenCounter, new_item: CounterItem) -> void:
+	counter = new_counter
+	stage = counter.stage
+	item = new_item
+	item.taken = true
 	build()
 
 
@@ -42,13 +41,16 @@ func hint() -> String:
 	return ""
 
 
-## The hand comes here.
+## The hand has it.
 func begin() -> void:
-	active = true
-	glass.show_band(true)
+	pass
 
 
 func press() -> void:
+	pass
+
+
+func move() -> void:
 	pass
 
 
@@ -60,9 +62,23 @@ func work(_delta: float) -> void:
 	pass
 
 
-## Done here: a heart, a little sound, and on.
+## In the bowl, and crossed off the card.
 func finish(care: float) -> void:
-	active = false
-	glass.show_band(false)
-	stage.juice.hearts(glass.top() + Vector3(0.0, 0.25, 0.3), 5)
+	item.used = true
+	counter.cross_off(item.ingredient.id)
 	measured.emit(care)
+
+
+## The mouse in this station's space, on a level plane or an upright one.
+func on_level(y: float) -> Vector3:
+	return to_local(stage.on_level(to_global(Vector3(0.0, y, 0.0)).y))
+
+
+func on_wall(z: float) -> Vector3:
+	return to_local(stage.on_wall(z))
+
+
+## The mouse in parts of the screen's height, so that neither the size of the
+## window nor the kind of mouse matters.
+func pointer() -> Vector2:
+	return stage.pointer / stage.get_viewport().get_visible_rect().size.y

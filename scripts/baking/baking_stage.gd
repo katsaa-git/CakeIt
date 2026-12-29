@@ -1,15 +1,14 @@
 class_name BakingStage
 extends Node3D
 ## The counter while baking: brings one step after another in from the right,
-## looks after the camera, the mouse and the labels, and celebrates when a
-## step is done. The steps themselves are in measure_step.gd and so on.
+## looks after the camera, the mouse, the light and the paper tags, and lets a
+## finished step settle before the next. The steps themselves are in measure_step.gd and so on.
 
 ## A step is finished and has had its moment. `care` is 0 to 1.
 signal step_done(id: StringName, care: float)
 signal hint_changed(text: String)
 ## The player has got the hang of it: the hint may go.
 signal hint_done
-signal praised(word: String)
 
 const STEPS: Dictionary = {
 	&"measure": preload("res://scripts/baking/measure_step.gd"),
@@ -20,6 +19,8 @@ const STEPS: Dictionary = {
 	&"fill": preload("res://scripts/baking/fill_step.gd"),
 }
 const SLIDE: float = 10.5
+## The counter with its butcher block is wider.
+const FAR: float = 17.0
 
 var context: EditorContext
 var juice: Juice
@@ -32,12 +33,19 @@ var pointer := Vector2.ZERO
 var pressed: bool = false
 ## What the batter is mixed with (EquipmentDefinition in the slot &"mixer").
 var mixer: StringName = &"spoon"
+## What one step leaves for a later one (&"dense": how heaped the flour was).
+var notes: Dictionary = {}
 
 var _ready_to_work: bool = false
 var _tags: Control
-var _anchors: Dictionary = {}
 ## Closes for a moment on the way to the oven and back.
 var _veil: ColorRect
+var _tidy: Node3D
+var _light: StudioLighting
+## The room's own light, and how far it has turned into baking light.
+var _room: Dictionary = {}
+var _side: float = 0.0
+var _turning: Tween
 
 
 func setup(main: Node3D) -> void:
@@ -46,6 +54,7 @@ func setup(main: Node3D) -> void:
 	juice = main.get("juice")
 	audio = main.get("audio")
 	bakery = main.get("bakery")
+	_light = main.get("lighting")
 	var layer := CanvasLayer.new()
 	layer.name = "Tags"
 	layer.layer = 9
@@ -76,7 +85,6 @@ func start(id: StringName, new_order: OrderDefinition, at_once: bool = false) ->
 	var order: OrderDefinition = new_order
 	var before: BakeStep = step
 	var had_stand: bool = before == null and context.turntable.visible or before != null and before.needs_stand()
-	_clear_tags()
 	_ready_to_work = false
 	pressed = false
 	step_id = id
@@ -86,8 +94,18 @@ func start(id: StringName, new_order: OrderDefinition, at_once: bool = false) ->
 	step.order = order
 	step.recipe = StoryContent.recipe(order.recipe)
 	add_child(step)
+	# From mixing to pouring nobody leaves the counter.
+	var stays: bool = not at_once and before != null and before.counter != null and step.is_at_counter()
+	if stays:
+		step.counter = before.counter
 	step.build()
 	_dress_counter(false)
+	_turn_light(true, at_once)
+	if step.is_tidy() and _tidy == null:
+		_tidy = KitchenCounter.tidied()
+		add_child(_tidy)
+	elif not step.is_tidy():
+		_clear_tidy()
 	bakery.visible = not step.is_elsewhere()
 	context.view.visible = false
 	set_process(true)
@@ -100,7 +118,11 @@ func start(id: StringName, new_order: OrderDefinition, at_once: bool = false) ->
 		stand.position.x = 0.0
 		_ready_to_work = true
 		return
-	step.position.x = SLIDE
+	if stays:
+		before.queue_free()
+		_ready_to_work = true
+		return
+	step.position.x = FAR if step.counter != null else SLIDE
 	var tween: Tween = create_tween().set_parallel(true)
 	tween.tween_property(step, "position:x", 0.0, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.12)
 	if step.needs_stand() != had_stand:
@@ -108,7 +130,7 @@ func start(id: StringName, new_order: OrderDefinition, at_once: bool = false) ->
 		stand.position.x = SLIDE if step.needs_stand() else 0.0
 		tween.tween_property(stand, "position:x", 0.0 if step.needs_stand() else -SLIDE, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if step.needs_stand() else Tween.EASE_IN_OUT).set_delay(0.12)
 	if before != null:
-		tween.tween_property(before, "position:x", -SLIDE, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(before, "position:x", -FAR if before.counter != null else -SLIDE, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	play(&"swish", -8.0)
 	var current: BakeStep = step
 	tween.chain().tween_callback(func() -> void:
@@ -140,7 +162,6 @@ func _walk_over(id: StringName, order: OrderDefinition) -> void:
 
 ## Clears the counter for decorating (or for the menu).
 func stop() -> void:
-	_clear_tags()
 	_ready_to_work = false
 	set_process(false)
 	for child in get_children():
@@ -152,7 +173,60 @@ func stop() -> void:
 	context.turntable.position.x = 0.0
 	context.view.visible = true
 	bakery.visible = true
+	_clear_tidy()
 	_dress_counter(true)
+	_turn_light(false, false)
+
+
+func _clear_tidy() -> void:
+	if _tidy != null:
+		_tidy.queue_free()
+		_tidy = null
+
+
+## Baking has a window at the side: soft light from the left that gives every
+## jar a bright and a shaded cheek. Decorating keeps the light it was tuned for.
+func _turn_light(on: bool, at_once: bool) -> void:
+	if _light == null or on == (_side > 0.0) and (on or _room.is_empty()):
+		return
+	if _room.is_empty():
+		_room = {"sun": _light.sun.quaternion, "energy": _light.sun.light_energy, "blur": _light.sun.shadow_blur, "fill": _light.fill.light_energy, "shade": _light.environment.ambient_light_color, "dim": _light.environment.ambient_light_energy, "probe_dim": _light.probe.ambient_color_energy, "haze": _light.environment.fog_density, "probe": _light.probe.ambient_color}
+	for part in ["SunLeft", "SunRight", "SunAbove", "SunBelow", "SunBar"]:
+		var mask := bakery.find_child(part, true, false) as Node3D
+		if mask != null:
+			mask.visible = not on
+	if _turning != null:
+		_turning.kill()
+	if at_once:
+		_set_light(1.0 if on else 0.0)
+		return
+	_turning = create_tween()
+	_turning.tween_method(_set_light, _side, 1.0 if on else 0.0, 0.6).set_trans(Tween.TRANS_SINE)
+
+
+func _set_light(t: float) -> void:
+	_side = t
+	if t <= 0.0:
+		_light.sun.quaternion = _room["sun"]
+		_light.sun.light_energy = _room["energy"]
+		_light.sun.shadow_blur = _room["blur"]
+		_light.fill.light_energy = _room["fill"]
+		_light.environment.ambient_light_color = _room["shade"]
+		_light.probe.ambient_color = _room["probe"]
+		_light.environment.ambient_light_energy = _room["dim"]
+		_light.probe.ambient_color_energy = _room["probe_dim"]
+		_light.environment.fog_density = _room["haze"]
+		_room = {}
+		return
+	_light.sun.quaternion = (_room["sun"] as Quaternion).slerp(Basis.looking_at(Vector3(0.74, -0.58, -0.2).normalized(), Vector3.UP).get_rotation_quaternion(), t)
+	_light.sun.light_energy = lerpf(_room["energy"], 1.2, t)
+	_light.sun.shadow_blur = lerpf(_room["blur"], 4.5, t)
+	_light.fill.light_energy = lerpf(_room["fill"], 0.5, t)
+	_light.environment.ambient_light_color = (_room["shade"] as Color).lerp(Color(1.0, 0.95, 0.88), t)
+	_light.environment.ambient_light_energy = lerpf(_room["dim"], 0.36, t)
+	_light.probe.ambient_color_energy = lerpf(_room["probe_dim"], 0.33, t)
+	_light.environment.fog_density = lerpf(_room["haze"], 0.0006, t)
+	_light.probe.ambient_color = (_room["probe"] as Color).lerp(Color(1.0, 0.94, 0.86), t)
 
 
 ## The cloth and the spare bowl make room while baking.
@@ -208,41 +282,20 @@ func begun() -> void:
 	hint_done.emit()
 
 
-## A name under something on the counter.
-func tag(at: Vector3, text: String) -> Label:
-	var label := UiTheme.heading(text, 18)
-	var style := UiTheme.panel_style(14, 5.0)
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.shadow_size = 5
-	label.add_theme_stylebox_override("normal", style)
+## Paper that belongs to something on the counter; whoever makes it moves it.
+func add_label(label: Control) -> void:
 	_tags.add_child(label)
-	_anchors[label] = at
-	return label
 
 
-func move_tag(label: Label, at: Vector3) -> void:
-	_anchors[label] = at
-
-
-func _clear_tags() -> void:
-	for label: Label in _anchors:
-		label.queue_free()
-	_anchors.clear()
-
-
-## The step is finished: a chime, a sparkle and a kind word, then on.
-func finish(care: float, word: String, at: Vector3) -> void:
+## The step is finished: it is quiet for a moment, then on.
+func finish(care: float, rest: float = 0.8) -> void:
 	if not _ready_to_work:
 		return
 	_ready_to_work = false
 	hint_done.emit()
-	play(&"chime", -3.0)
-	juice.sparkle(at, Color(1.0, 0.95, 0.85))
-	praised.emit(word)
 	var done: BakeStep = step
 	var id: StringName = step_id
-	get_tree().create_timer(0.95).timeout.connect(func() -> void:
+	get_tree().create_timer(rest).timeout.connect(func() -> void:
 		if is_instance_valid(done) and step == done:
 			step_done.emit(id, clampf(care, 0.0, 1.0)))
 
@@ -252,11 +305,6 @@ func _process(delta: float) -> void:
 		return
 	if _ready_to_work:
 		step.work(delta)
-	var camera: Camera3D = context.camera
-	for label: Label in _anchors:
-		var at: Vector3 = (_anchors[label] as Vector3) + Vector3(step.position.x, 0.0, 0.0)
-		label.visible = not camera.is_position_behind(at)
-		label.position = camera.unproject_position(at) - Vector2(label.size.x * 0.5, 0.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

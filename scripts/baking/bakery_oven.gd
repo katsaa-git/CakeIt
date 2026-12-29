@@ -24,7 +24,7 @@ var degrees: float = COLDEST
 
 var _pointer: Node3D
 var _plate: Label3D
-var _heart: Node3D
+var _mark: Node3D
 var _lamp: StandardMaterial3D
 var _door: Node3D
 var _lining: StandardMaterial3D
@@ -43,7 +43,7 @@ func dial_point(value: float, away: float) -> Vector3:
 
 
 func setup(wanted: int) -> void:
-	var enamel: StandardMaterial3D = Props.glaze(Color(0.62, 0.81, 0.75), 0.22)
+	var enamel: ShaderMaterial = Pantry.homeware("oven", {"paint": Color(0.55, 0.62, 0.51), "under": Color(0.25, 0.22, 0.2), "wear": 0.12, "mottle": 0.05, "rough": 0.26, "glazed": 0.5})
 	var cream: StandardMaterial3D = Props.glaze(KitchenProps.CREAM, 0.24)
 	var brass: StandardMaterial3D = KitchenProps.brass()
 	_lining = StandardMaterial3D.new()
@@ -62,7 +62,7 @@ func setup(wanted: int) -> void:
 		[Vector3(side, MOUTH.y + 0.3, DEEP), Vector3(-(MOUTH.x + side) * 0.5, MOUTH_Y + MOUTH.y * 0.5, back)],
 		[Vector3(side, MOUTH.y + 0.3, DEEP), Vector3((MOUTH.x + side) * 0.5, MOUTH_Y + MOUTH.y * 0.5, back)],
 	]:
-		add_child(KitchenProps.node(BakeProps.rounded_box(part[0], 0.1), enamel, part[1]))
+		add_child(KitchenProps.node(Pantry.worn_box(part[0], 0.1), enamel, part[1]))
 	add_child(KitchenProps.node(BakeProps.rounded_box(Vector3(WIDE + 0.3, 0.22, DEEP + 0.3), 0.1), cream, Vector3(0.0, TOP + 0.08, back + 0.05)))
 	add_child(KitchenProps.node(BakeProps.rounded_box(Vector3(WIDE - 0.5, 0.16, DEEP - 0.5), 0.07), brass, Vector3(0.0, TOP + 0.24, back)))
 	# The flue goes up into the ceiling.
@@ -169,18 +169,19 @@ func _build_dial(wanted: int, cream: StandardMaterial3D, brass: StandardMaterial
 			var number: Label3D = KitchenProps.words(str(value), 0.125)
 			number.position = way * 0.475 + Vector3(0.0, 0.0, 0.065)
 			dial.add_child(number)
-	# The heart sits outside the ring, at what the recipe asks for.
 	var goal: float = turn_of(float(wanted))
-	_heart = KitchenProps.heart(0.13, UiTheme.ACCENT, 0.07)
-	_heart.position = Vector3(sin(goal), cos(goal), 0.0) * 0.71 + Vector3(0.0, 0.0, 0.09)
-	dial.add_child(_heart)
+	_mark = Node3D.new()
+	_mark.rotation.z = -goal
+	dial.add_child(_mark)
+	# A stroke of red wax pencil across the ring, as cooks do.
+	_mark.add_child(KitchenProps.node(Pantry._tube([Vector3(-0.012, 0.53, 0.062), Vector3(0.0, 0.62, 0.075), Vector3(0.004, 0.71, 0.115), Vector3(0.014, 0.84, 0.07)], [0.014, 0.024, 0.026, 0.012], 8), Materials.standard(Color(0.68, 0.2, 0.16), 0.8)))
 	_pointer = Node3D.new()
 	_pointer.position.z = 0.06
 	dial.add_child(_pointer)
-	var knob := KitchenProps.node(Props._lathe([Vector2(0.0, 0.0), Vector2(0.27, 0.0), Vector2(0.29, 0.03), Vector2(0.26, 0.15), Vector2(0.2, 0.19), Vector2(0.0, 0.2)], 56), Props.glaze(KitchenProps.PINK, 0.24))
+	var knob := KitchenProps.node(Props._lathe([Vector2(0.0, 0.0), Vector2(0.27, 0.0), Vector2(0.29, 0.03), Vector2(0.26, 0.15), Vector2(0.2, 0.19), Vector2(0.0, 0.2)], 56), Materials.standard(Color(0.24, 0.17, 0.14), 0.35))
 	knob.rotation.x = PI * 0.5
 	_pointer.add_child(knob)
-	_pointer.add_child(KitchenProps.node(BakeProps.rounded_box(Vector3(0.09, 0.5, 0.09), 0.035), Props.glaze(KitchenProps.PINK, 0.24), Vector3(0.0, 0.02, 0.2)))
+	_pointer.add_child(KitchenProps.node(BakeProps.rounded_box(Vector3(0.09, 0.5, 0.09), 0.035), Materials.standard(Color(0.24, 0.17, 0.14), 0.35), Vector3(0.0, 0.02, 0.2)))
 	_pointer.add_child(KitchenProps.node(BakeProps.rounded_box(Vector3(0.035, 0.17, 0.03), 0.012), cream, Vector3(0.0, 0.15, 0.25)))
 	# The little window that says it in figures.
 	add_child(KitchenProps.node(KitchenProps.frame(Vector2(1.36, 0.66), Vector2(1.18, 0.48), 0.16, 0.1, 0.12, 0.03), brass, Vector3(1.95, 4.02, 0.1)))
@@ -206,7 +207,7 @@ func _build_dial(wanted: int, cream: StandardMaterial3D, brass: StandardMaterial
 		var dome := SphereMesh.new()
 		dome.radius = 0.16
 		dome.height = 0.32
-		var bulb := KitchenProps.node(dome, _lamp if k == 0 else Props.glaze(KitchenProps.PINK, 0.2), Vector3(x, 4.02, 0.08))
+		var bulb := KitchenProps.node(dome, _lamp if k == 0 else Materials.standard(Color(0.24, 0.17, 0.14), 0.3), Vector3(x, 4.02, 0.08))
 		bulb.scale.z = 0.6
 		add_child(bulb)
 
@@ -239,7 +240,7 @@ func _make_door(cream: StandardMaterial3D, brass: StandardMaterial3D, size: Vect
 	return door
 
 
-## A checked towel over the lower bar.
+## A linen towel over the lower bar.
 func _towel(at: Vector3) -> MeshInstance3D:
 	var out := MeshArrays.new()
 	DecorationBuilder.add_surface(out, 40, 24, func(u: float, v: float) -> Vector3:
@@ -251,24 +252,7 @@ func _towel(at: Vector3) -> MeshInstance3D:
 		var wave: float = 0.05 * sin(x * 7.0 + 0.6) * smoothstep(0.0, 1.2, hang)
 		return Vector3(x * (1.0 + 0.05 * hang), cos(bend) * 0.1 - hang, sin(bend) * 0.1 + (wave if s > 0.0 else 0.0)),
 		func(_u: float, _v: float) -> Color: return Color.WHITE)
-	# (The checks are laid out in x and z: so the towel is built lying, in a way.)
-	var cotton := StandardMaterial3D.new()
-	cotton.albedo_texture = _checks()
-	cotton.roughness = 0.95
-	cotton.uv1_scale = Vector3(1.0, 2.0, 1.0)
-	cotton.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return KitchenProps.node(out.to_mesh(), cotton, at)
-
-
-static func _checks() -> ImageTexture:
-	var size: int = 256
-	var image := Image.create_empty(size, size, true, Image.FORMAT_RGB8)
-	for y in range(size):
-		for x in range(size):
-			var a: float = 0.5 * (float(x * 6 / size % 2) + float(y * 6 / size % 2))
-			image.set_pixel(x, y, Color(1.0, 0.97, 0.93).lerp(KitchenProps.PINK, a * 0.85))
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	return KitchenProps.node(out.to_mesh(), Pantry.linen(Vector2(1.5, 3.0), KitchenProps.BLUE), at)
 
 
 # --- What it does --------------------------------------------------------------------
@@ -277,10 +261,6 @@ func set_degrees(value: float) -> void:
 	degrees = clampf(value, COLDEST, HOTTEST)
 	_pointer.rotation.z = -turn_of(degrees)
 	_plate.text = "%d°" % (roundi(degrees / 5.0) * 5)
-
-
-func beat(time: float) -> void:
-	_heart.scale = Vector3.ONE * (1.0 + 0.14 * sin(time * 4.0))
 
 
 ## 0 is cold and dark, 1 hot and glowing.

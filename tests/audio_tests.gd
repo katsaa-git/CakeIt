@@ -28,6 +28,7 @@ var _recipes: Array = [
 	[&"saw", Synth.saw_loop, Synth.LOOP_RATE, true],
 	[&"whir", Synth.whir_loop, Synth.LOOP_RATE, true],
 	[&"oven", Synth.oven_loop, Synth.LOOP_RATE, true],
+	[&"pencil", Synth.pencil, Synth.RATE, false],
 	[&"crack", Synth.crack, Synth.RATE, false],
 	[&"plop", Synth.plop, Synth.RATE, false],
 	[&"undo", Synth.whoosh.bind(false), Synth.RATE, false],

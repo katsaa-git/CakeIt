@@ -5,7 +5,7 @@ extends RefCounted
 ##   --scenario=menu --start=menu --shots=<folder>
 ##   --scenario=story --start=menu [--from=<step>] [--only=true] --shots=<folder>
 ## `from` starts at that step of the first order; `only` stops after it, and
-## `--mixer=hand_mixer` (or stand_mixer) mixes with that one.
+## `--heaped=true` leaves the flour heaped, and `--mixer=hand_mixer` (or stand_mixer) mixes with that one.
 
 var runner: DevRunner
 var main: Node3D
@@ -180,6 +180,9 @@ func play() -> void:
 	await click_on(menu, "NewStory" if from == &"intro" else "Continue")
 	await until("the curtain opens", func() -> bool: return not bool(main.get("_changing")))
 	_began = Time.get_ticks_msec()
+	if runner.args.has("cost"):
+		await _cost()
+		return
 	var steps: Array[StringName] = StoryProgress.STEPS.slice(StoryProgress.STEPS.find(from))
 	for step in steps:
 		if not await until("the Story comes to %s" % step, func() -> bool: return story.progress.step == step):
@@ -230,53 +233,196 @@ func _done(step: StringName) -> void:
 
 func _play_measure() -> void:
 	await _working()
-	await wait(20)
+	await wait(30)
 	shot("c_measure_1")
 	var step: BakeStep = stage.step
-	var stations: Array[MeasureStation] = step.get("stations")
-	for i in range(stations.size()):
-		await until("the next thing comes", func() -> bool: return int(step.get("current")) == i and stations[i].active)
-		await wait(38)
-		if stations[i] is ButterStation:
-			await _cut_butter(stations[i])
-		elif stations[i] is EggStation:
-			for k in range(stations[i].glass.eggs):
-				await until("an egg is ready", func() -> bool: return not bool(stations[i].get("_busy")))
-				await runner._click(screen(stations[i].global_position + Vector3(0.0, 0.4, -0.8)))
-				if k == 0:
-					await wait(38)
-					shot("c_measure_%d_crack" % i)
-					await wait(12)
-					shot("c_measure_%d_open" % i)
+	var counter: KitchenCounter = step.counter
+	# Everything can be pointed at, whatever stands before or behind it.
+	for item in counter.items:
+		runner._send_motion(_middle(counter, item), Vector2.ZERO, 0)
+		await wait(8)
+		runner._expect(counter.hovered == item, "%s can be pointed at (got %s)" % [item.ingredient.id, counter.hovered.ingredient.id if counter.hovered != null else &"nothing"])
+	await wait(14)
+	shot("c_measure_2_hover")
+	for item in counter.items:
+		if not item.needed:
+			await runner._click(_middle(counter, item))
+			await wait(12)
+			runner._expect(step.get("station") == null and not item.used, "%s is not in this recipe" % item.ingredient.id)
+			await wait(20)
+			shot("c_measure_2_not_this")
+			break
+	var number: int = 3
+	for id in step.recipe.ingredients:
+		var item: CounterItem = counter.item_of(id)
+		await until("%s can be taken" % id, func() -> bool: return step.get("station") == null and counter.choosing and stage.is_working())
+		await wait(34)
+		runner._send_motion(_middle(counter, item), Vector2.ZERO, 0)
+		await wait(4)
+		await runner._click(_middle(counter, item))
+		await wait(4)
+		var station: MeasureStation = step.get("station")
+		runner._expect(station != null and station.item == item, "%s is in the hand" % id)
+		if station == null:
+			return
+		var name: String = "c_measure_%d_%s" % [number, id]
+		number += 1
+		var start: int = Time.get_ticks_msec()
+		if station is ButterStation:
+			await _cut_butter(station, name)
+		elif station is EggStation:
+			await _crack_eggs(station, name)
+		elif station is ScoopStation:
+			await _scoop(station, name)
 		else:
-			var glass: MeasureGlass = stations[i].glass
-			var at: Vector2 = screen(glass.global_position + Vector3(0.0, 1.0, 0.0))
-			await button(at, true)
-			await until("half full", func() -> bool: return glass.level > glass.mark * 0.6)
-			shot("c_measure_%d_pour" % i)
-			await until("up to the line", func() -> bool: return glass.level >= glass.mark - 0.02)
-			await button(at, false)
-	await _done(&"measure")
-	shot("c_measure_5_done")
-
-
-## First too little, which must only get an answer, then at the heart.
-func _cut_butter(station: MeasureStation) -> void:
-	var spot := func(part: float) -> Vector2:
-		return screen(station.global_position + Vector3(KitchenProps.BLOCK.x * (0.5 - part), 0.45, 0.78))
-	runner._send_motion(spot.call(station.glass.mark * 0.4), Vector2.ZERO, 0)
-	await wait(25)
-	await runner._click(spot.call(station.glass.mark * 0.4))
-	await wait(25)
-	runner._expect(station.active and not bool(station.get("_cutting")), "too little butter is not cut")
-	runner._send_motion(spot.call(station.glass.mark), Vector2.ZERO, 0)
+			await _pour_to_line(station, name)
+		await until("%s is in the bowl" % id, func() -> bool: return item.used)
+		print("STORY   %s took %.1f s" % [id, float(Time.get_ticks_msec() - start) / 1000.0])
+		shot(name + "_9_in")
+	runner._expect(stage.notes.get("dense", 1.0) == (1.0 if runner.args.has("heaped") else 0.0), "the flour is remembered (%s)" % stage.notes.get("dense"))
 	await wait(30)
-	shot("c_measure_butter_1")
-	await runner._click(spot.call(station.glass.mark))
-	await wait(26)
-	shot("c_measure_butter_2")
-	await wait(28)
-	shot("c_measure_butter_3")
+	shot("c_measure_9_done")
+	await _done(&"measure")
+
+
+func _middle(counter: KitchenCounter, item: CounterItem) -> Vector2:
+	return screen(counter.top.to_global(item.foot.lerp(item.top, 0.55)))
+
+
+func _pour_to_line(station: PourStation, name: String) -> void:
+	await until("it is over the jug", func() -> bool: return not bool(station.get("_busy")))
+	var at: Vector2 = screen(station.jug.global_position + Vector3(0.0, 1.0, 0.0))
+	await button(at, true)
+	await until("half full", func() -> bool: return station.jug.level > station.jug.mark * 0.6)
+	shot(name + "_1")
+	await until("up to the line", func() -> bool: return station.jug.level >= station.jug.mark - 0.02)
+	await button(at, false)
+	await wait(70)
+	shot(name + "_2")
+
+
+## First too little, which must only get an answer, then at the string.
+func _cut_butter(station: ButterStation, name: String) -> void:
+	var dish: Node3D = station.item.node
+	var spot := func(part: float) -> Vector2: return screen(dish.to_global(Vector3(float(station.call("_x", part)), 0.45, 0.28)))
+	await wait(50)
+	runner._send_motion(spot.call(station.item.mark * 0.4), Vector2.ZERO, 0)
+	await wait(25)
+	await runner._click(spot.call(station.item.mark * 0.4))
+	await wait(30)
+	runner._expect(not station.item.used and not bool(station.get("_cutting")), "too little butter is not cut")
+	runner._send_motion(spot.call(station.item.mark), Vector2.ZERO, 0)
+	await wait(30)
+	shot(name + "_1")
+	await runner._click(spot.call(station.item.mark))
+	await wait(40)
+	shot(name + "_2")
+
+
+## The first egg is tapped too softly and tapped again, the second is hit so
+## hard that a bit of shell falls in.
+func _crack_eggs(station: EggStation, name: String) -> void:
+	var counter: KitchenCounter = station.counter
+	var tall: float = runner.get_viewport().get_visible_rect().size.y
+	for k in range(counter.recipe.eggs):
+		await until("an egg is in the hand", func() -> bool: return station.phase == EggStation.Phase.HAND)
+		await wait(20)
+		var rest: Vector2 = screen(counter.top.to_global(Vector3(2.35, 1.75, EggStation.HOVER.z)))
+		var rim: Vector2 = screen(counter.top.to_global(Vector3(1.0, 0.9, EggStation.HOVER.z)))
+		runner._send_motion(rest, Vector2.ZERO, 0)
+		await wait(40)
+		if k == 0:
+			shot(name + "_1_hand")
+		if k == 0:
+			# Slowly: only a hairline.
+			var start: int = Time.get_ticks_msec()
+			while int(station.get("_taps")) == 0 and Time.get_ticks_msec() - start < 4000:
+				runner._send_motion(rest.lerp(rim, minf(float(Time.get_ticks_msec() - start) / 1500.0, 1.0)), Vector2.ZERO, 0)
+				await runner.get_tree().process_frame
+			runner._expect(int(station.get("_taps")) == 1 and station.phase == EggStation.Phase.HAND, "a soft tap only makes a hairline")
+			await wait(8)
+			shot(name + "_2_hairline")
+			runner._send_motion(rest, Vector2.ZERO, 0)
+			await wait(30)
+			start = Time.get_ticks_msec()
+			while station.phase == EggStation.Phase.HAND and Time.get_ticks_msec() - start < 3000:
+				var gone: float = float(Time.get_ticks_msec() - start) / 1000.0
+				runner._send_motion(rest.lerp(rim, minf(gone * 2.2 * tall / rest.distance_to(rim), 1.0)), Vector2.ZERO, 0)
+				await runner.get_tree().process_frame
+		else:
+			# All at once, right across: far too hard.
+			runner._send_motion(rest + Vector2(tall * 0.45, -tall * 0.2), Vector2.ZERO, 0)
+			await wait(12)
+			runner._send_motion(rim, Vector2.ZERO, 0)
+		await until("it is cracked", func() -> bool: return station.phase == EggStation.Phase.SPLIT)
+		if k == 0:
+			runner._expect(station.bit == null, "a gentle crack is a clean one")
+		else:
+			runner._expect(station.bit != null, "a hard one leaves a bit of shell")
+		await wait(6)
+		var from: Vector2 = screen(station.egg.global_position)
+		await button(from, true)
+		for i in range(18):
+			await glide(from + Vector2(tall * 0.0065 * float(i), 0.0), from + Vector2(tall * 0.0065 * float(i - 1), 0.0))
+			if i == 9 and k == 0:
+				await wait(4)
+				shot(name + "_3_apart")
+		await button(from + Vector2(tall * 0.12, 0.0), false)
+		await wait(10)
+		if k == 0:
+			shot(name + "_4_drop")
+		else:
+			await until("the shell can be fished out", func() -> bool: return station.phase == EggStation.Phase.FISH)
+			await wait(40)
+			shot(name + "_5_shell")
+			from = screen(station.bit.global_position)
+			var out: Vector2 = screen(counter.top.to_global(Vector3(1.9, 1.0, 0.5)))
+			await button(from, true)
+			for i in range(40):
+				if station.phase != EggStation.Phase.FISH:
+					break
+				await glide(from.lerp(out, float(i + 1) / 40.0), from.lerp(out, float(i) / 40.0))
+				if i == 22:
+					shot(name + "_6_fish")
+			await until("it is out", func() -> bool: return station.phase != EggStation.Phase.FISH)
+			await button(out, false)
+
+
+## `--heaped=true` tips the cup in without levelling it.
+func _scoop(station: ScoopStation, name: String) -> void:
+	await until("the cup is in the hand", func() -> bool: return station.phase == ScoopStation.Phase.SCOOP)
+	var tin: Vector2 = screen(station.counter.top.to_global(station.get("_mouth")))
+	runner._send_motion(tin + Vector2(-20.0, 0.0), Vector2.ZERO, 0)
+	await wait(20)
+	shot(name + "_1")
+	await button(tin, true)
+	for k in range(40):
+		await glide(tin + Vector2(float(k), 0.0), tin + Vector2(float(k - 1), 0.0))
+		if k == 24:
+			shot(name + "_2_dig")
+	await until("the cup comes up", func() -> bool: return station.phase != ScoopStation.Phase.SCOOP)
+	await button(tin + Vector2(40.0, 0.0), false)
+	await until("it can be levelled", func() -> bool: return station.phase == ScoopStation.Phase.LEVEL)
+	await wait(50)
+	shot(name + "_3_heaped")
+	var at: Vector2 = screen(station.cup.global_position)
+	if runner.args.has("heaped"):
+		await runner._click(tin + Vector2(40.0, 0.0))
+		await wait(50)
+		shot(name + "_5_tip")
+		return
+	var wide: float = screen(station.cup.global_position + Vector3(1.0, 0.0, 0.0)).x - at.x
+	var side: float = float(station.get("_side"))
+	for k in range(40):
+		if station.phase != ScoopStation.Phase.LEVEL:
+			break
+		runner._send_motion(at + Vector2(side * wide * lerpf(0.75, -0.75, float(k) / 39.0), 0.0), Vector2.ZERO, 0)
+		await runner.get_tree().process_frame
+		if k == 20:
+			shot(name + "_4_level")
+	await until("it is level", func() -> bool: return station.phase == ScoopStation.Phase.GONE)
+	await wait(50)
+	shot(name + "_5_tip")
 
 
 func _play_mix() -> void:
@@ -287,22 +433,13 @@ func _play_mix() -> void:
 		runner._send_key(KEY_K, false)
 		await wait(6)
 		runner._expect(stage.is_working() and (stage.mixer == first) == (k == EquipmentDefinition.MIXERS.size() - 1), "K tries the next mixer")
-	await wait(20)
-	shot("d_mix_1")
 	var step: BakeStep = stage.step
 	var tool: MixTool = step.get("tool")
-	var homes: Array = step.get("_homes")
-	for i in range(homes.size()):
-		await until("ready to tip", func() -> bool: return not bool(step.get("_busy")))
-		await runner._click(screen((homes[i] as Vector3) + Vector3(0.0, 0.3, 0.0)))
-		if i == 0 or i == 2 or i == 3:
-			await wait(44)
-			shot("d_mix_tip_%d" % i)
-	await until("the last one is in", func() -> bool: return tool.ready_to_mix)
-	await wait(20)
+	await until("it is in the hand", func() -> bool: return tool.ready_to_mix)
+	await wait(24)
+	shot("d_mix_1")
 	if tool is StandMixer:
-		shot("d_mix_stir_0")
-		await runner._click(screen(Vector3(0.0, 2.6, 0.0)))
+		await runner._click(screen(Vector3(0.0, 2.4, 0.0)))
 		await wait(5)
 		await until("the head is down", func() -> bool: return tool.ready_to_mix)
 	var y: float = tool.level
@@ -323,16 +460,17 @@ func _play_mix() -> void:
 	await button(before, false)
 	runner._expect(float(step.get("done")) >= 1.0, "the batter gets smooth")
 	print("STORY %s mixed for %.1f s, care %.2f" % [stage.mixer, float(Time.get_ticks_msec() - start) / 1000.0, tool.care()])
-	await wait(50)
+	await wait(34)
 	shot("d_mix_done")
 	await _done(&"mix")
 
 
 func _play_pour() -> void:
 	await _working()
+	var step: BakeStep = stage.step
+	await until("the bowl is picked up", func() -> bool: return float(step.get("_up")) >= 1.0)
 	await wait(20)
 	shot("e_pour_1")
-	var step: BakeStep = stage.step
 	var before: Vector2 = screen(Vector3(-0.4, 0.5, 0.0))
 	await button(before, true)
 	var start: int = Time.get_ticks_msec()
@@ -353,9 +491,9 @@ func _play_pour() -> void:
 
 func _play_bake() -> void:
 	await _working()
-	await wait(28)
+	await wait(20)
 	shot("f_bake_0")
-	await wait(100)
+	await wait(90)
 	shot("f_bake_1")
 	var step: BakeStep = stage.step
 	var oven: BakeryOven = step.get("oven")
@@ -523,3 +661,46 @@ func _play_thanks() -> void:
 	print("STORY care %.2f, %s" % [story.progress.total_care(), story.progress.result])
 	await click_on(story.ui, "TakePay")
 	await wait(20)
+
+
+## `--cost=true` with `--only=true`: what the pieces of the step's picture cost
+## the graphics card, each left out in turn. (Turns, because a warm laptop
+## slows down while it is measured.)
+func _cost() -> void:
+	await _working()
+	await wait(90)
+	var view: RID = runner.get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var parts: Dictionary = {}
+	for each: Node in stage.step.find_children("*", "GeometryInstance3D", true, false):
+		var node := each as GeometryInstance3D
+		var material: Material = node.material_override
+		var kind: String = node.get_class()
+		if material is ShaderMaterial:
+			kind = (material as ShaderMaterial).shader.resource_path.get_file()
+		elif material is StandardMaterial3D and (material as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			kind = "see-through"
+		if not parts.has(kind):
+			parts[kind] = []
+		(parts[kind] as Array).append(node)
+	print("COST %d draws, %d triangles, %d objects" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)])
+	var sums: Dictionary = {"everything": 0.0}
+	for turn in range(3):
+		for kind: String in ["everything"] + parts.keys():
+			for node: GeometryInstance3D in parts.get(kind, []):
+				node.visible = false
+			await wait(8)
+			var sum: float = 0.0
+			for k in range(12):
+				await runner.get_tree().process_frame
+				sum += RenderingServer.viewport_get_measured_render_time_gpu(view)
+			sums[kind] = float(sums.get(kind, 0.0)) + sum / 36.0
+			for node: GeometryInstance3D in parts.get(kind, []):
+				node.visible = true
+	for kind: String in sums:
+		var triangles: int = 0
+		for node: GeometryInstance3D in parts.get(kind, []):
+			if node is MeshInstance3D and (node as MeshInstance3D).mesh is ArrayMesh:
+				for i in range((node as MeshInstance3D).mesh.get_surface_count()):
+					triangles += ((node as MeshInstance3D).mesh as ArrayMesh).surface_get_array_index_len(i) / 3
+		print("COST %-28s %6.2f ms  %4d things %7d triangles" % ["everything" if kind == "everything" else "without " + kind, float(sums[kind]), (parts.get(kind, []) as Array).size(), triangles])

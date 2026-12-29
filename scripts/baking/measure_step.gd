@@ -1,79 +1,74 @@
 extends BakeStep
-## Measure: everything stands ready on a checked cloth, and the hand goes from
-## one thing to the next: cut the butter, pour the sugar, crack the eggs.
-## What is done at each place is in measure_station.gd and its subclasses.
+## Measure: everything stands where it always stands, and the recipe says what
+## goes in. Take the things in any order; each has its own small action (see
+## measure_station.gd) and goes straight into the bowl.
 
-const GAP: float = 1.85
+const AT_COUNTER: bool = true
 
-var stations: Array[MeasureStation] = []
-var current: int = 0
+var station: MeasureStation
 
-var _names: Array[Label] = []
 var _care: float = 0.0
-var _moving: bool = false
+var _count: int = 0
 
 
 func hint() -> String:
-	return stations[0].hint() if not stations.is_empty() else ""
+	return "Everything on the card goes in. Start with whatever you like"
 
 
 func build() -> void:
-	var count: int = recipe.ingredients.size()
-	var cloth: MeshInstance3D = KitchenProps.cloth(Vector2(GAP * float(count) + 1.1, 3.7))
-	cloth.position.z = -0.3
-	add_child(cloth)
-	for i in range(count):
-		var ingredient: IngredientDefinition = StoryContent.ingredient(recipe.ingredients[i])
-		var station: MeasureStation = MeasureStation.of(ingredient.kind)
-		add_child(station)
-		station.position.x = (float(i) - float(count - 1) * 0.5) * GAP
-		station.setup(stage, ingredient, recipe.marks[i], PourStation.ZONE, recipe.eggs)
-		station.measured.connect(_on_measured)
-		stations.append(station)
-		var label: Label = stage.tag(station.position + MeasureStation.FRONT + Vector3(0.0, -0.1, 0.72), ingredient.display_name)
-		label.modulate.a = 1.0 if i == 0 else 0.55
-		_names.append(label)
-	_look()
-	stations[0].begin()
+	stand_at_counter(false)
+	stage.notes["dense"] = 0.0
+	_step_back()
 
 
-## The camera leans towards the thing in hand.
-func _look() -> void:
-	stage.look(Vector3(stations[current].position.x * 0.62, 0.86, -0.1), 0.4, 8.0)
+## The whole counter in view, and a free hand.
+func _step_back() -> void:
+	counter.choosing = true
+	stage.look(Vector3(0.0, 0.8, -0.95), 0.5, 11.2)
 
 
 func press() -> void:
-	if not _moving:
-		stations[current].press()
+	if station != null:
+		station.press()
+		return
+	var item: CounterItem = counter.pointed_at()
+	if item == null:
+		return
+	if not item.needed:
+		counter.shake(item)
+		stage.play(&"tock", -12.0, 1.1)
+		stage.hint_changed.emit("No %s in this one" % item.ingredient.display_name.to_lower())
+		return
+	counter.choosing = false
+	station = MeasureStation.of(item.ingredient.kind)
+	counter.top.add_child(station)
+	station.setup(counter, item)
+	station.measured.connect(_on_measured)
+	stage.hint_changed.emit(station.hint())
+	station.begin()
+
+
+func move() -> void:
+	if station != null:
+		station.move()
 
 
 func release() -> void:
-	if not _moving:
-		stations[current].release()
+	if station != null:
+		station.release()
 
 
 func work(delta: float) -> void:
-	if not _moving and stations[current].active:
-		stations[current].work(delta)
+	if station != null:
+		station.work(delta)
 
 
 func _on_measured(care: float) -> void:
 	_care += care
-	_moving = true
-	stage.play(&"twinkle", -4.0, 0.9 + 0.1 * float(current))
-	_names[current].modulate.a = 1.0
-	_names[current].add_theme_color_override("font_color", UiTheme.ACCENT.darkened(0.2))
-	create_tween().tween_callback(_next).set_delay(0.34)
-
-
-func _next() -> void:
-	if current + 1 >= stations.size():
-		stage.look(Vector3(0.0, 0.8, -0.1), 0.42, 10.4)
-		stage.finish(_care / float(stations.size()), "All measured!", Vector3(0.0, 1.4, 0.8))
+	_count += 1
+	# (It still tidies up after itself; the hand is free already.)
+	station = null
+	if counter.is_ready():
+		stage.finish(_care / float(_count), 0.5)
 		return
-	current += 1
-	_moving = false
-	_names[current].modulate.a = 1.0
-	_look()
-	stations[current].begin()
-	stage.hint_changed.emit(stations[current].hint())
+	_step_back()

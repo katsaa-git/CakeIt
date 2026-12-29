@@ -8,4 +8,4 @@ id = &"eggs"
 display_name = "Eggs"
 kind = 3
 color = Color(0.96, 0.78, 0.35, 1)
-vessel = "canister"
+vessel = "egg_bowl"

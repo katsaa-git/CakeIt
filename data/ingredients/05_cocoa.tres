@@ -6,5 +6,6 @@
 script = ExtResource("1")
 id = &"cocoa"
 display_name = "Cocoa"
-kind = 0
+kind = 4
 color = Color(0.4784, 0.2902, 0.2, 1)
+vessel = "cocoa_tin"

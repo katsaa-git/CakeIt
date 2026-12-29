@@ -42,6 +42,21 @@ vec4 frost_noise(vec3 x) {
 	return vec4(value * 2.0 - 1.0, slope * 2.0);
 }
 
+// The same kind of noise without its slope, for things that only need a
+// colour: about half the work.
+float frost_value(vec3 x) {
+	vec3 fv_cell = floor(x);
+	ivec3 p = ivec3(fv_cell);
+	vec3 w = x - fv_cell;
+	vec3 u = w * w * (3.0 - 2.0 * w);
+	vec4 fv_low = vec4(frost_hash(p), frost_hash(p + ivec3(1, 0, 0)), frost_hash(p + ivec3(0, 1, 0)), frost_hash(p + ivec3(1, 1, 0)));
+	vec4 fv_high = vec4(frost_hash(p + ivec3(0, 0, 1)), frost_hash(p + ivec3(1, 0, 1)), frost_hash(p + ivec3(0, 1, 1)), frost_hash(p + ivec3(1, 1, 1)));
+	// (Odd names: a uniform of the same name in a material breaks the shader.)
+	vec4 fv_deep = mix(fv_low, fv_high, u.z);
+	vec2 fv_wide = mix(fv_deep.xz, fv_deep.yw, u.x);
+	return mix(fv_wide.x, fv_wide.y, u.y) * 2.0 - 1.0;
+}
+
 // How much of a detail of `frequency` (per unit) to show when one pixel
 // covers `pixel` units: it fades out before it could shimmer.
 float frost_visible(float frequency, float pixel) {

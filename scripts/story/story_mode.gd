@@ -34,7 +34,6 @@ func setup(main: Node3D, folder: String) -> void:
 	ui.setup()
 	stage.hint_changed.connect(ui.show_hint)
 	stage.hint_done.connect(ui.fade_hint)
-	stage.praised.connect(ui.praise)
 	stage.step_done.connect(_on_baked)
 	ui.letter_read.connect(func() -> void: _go_on(&"intro"))
 	ui.talk_done.connect(_on_talk_done)
@@ -118,7 +117,6 @@ func _go_on(from: StringName) -> void:
 func _show_step(at_once: bool) -> void:
 	var hud: Hud = _main.get("hud")
 	ui.card.visible = false
-	ui.show_baking(-1)
 	hud.set_interface_visible(false)
 	_main.call("_rest", true)
 	if progress.is_finished():
@@ -145,7 +143,7 @@ func _show_step(at_once: bool) -> void:
 		_:
 			ui.card.show_order(order, false)
 			ui.card.visible = true
-			ui.show_baking(StoryProgress.BAKING.find(progress.step))
+			stage.notes["dense"] = progress.dense
 			stage.mixer = progress.in_use(&"mixer")
 			stage.start(progress.step, order, at_once)
 
@@ -186,6 +184,8 @@ func _on_baked(id: StringName, care: float) -> void:
 	if not _active or progress.step != id:
 		return
 	progress.care[id] = care
+	if id == &"measure":
+		progress.dense = clampf(float(stage.notes.get("dense", 0.0)), 0.0, 1.0)
 	if id == &"fill" and not _make_cake(progress.order()):
 		return
 	_go_on(id)
@@ -196,7 +196,7 @@ func _make_cake(order: OrderDefinition) -> bool:
 	var store: CakeStore = _main.get("store")
 	store.start_new()
 	var model: CakeModel = _context.model
-	model.replace_all([baked_tier(order, model.new_id())] as Array[TierData], [] as Array[StrokeData], [] as Array[DecorationData])
+	model.replace_all([baked_tier(order, model.new_id(), progress.dense)] as Array[TierData], [] as Array[StrokeData], [] as Array[DecorationData])
 	_context.commands.clear_history()
 	store.current.cake_name = "%s's cake" % StoryContent.customer(order.customer).display_name
 	store.touch()
@@ -208,16 +208,16 @@ func _make_cake(order: OrderDefinition) -> bool:
 
 
 ## The order's cake as it comes from the oven: bare layers with a scrape of cream.
-static func baked_tier(order: OrderDefinition, id: int) -> TierData:
+static func baked_tier(order: OrderDefinition, id: int, dense: float = 0.0) -> TierData:
 	var recipe: RecipeDefinition = StoryContent.recipe(order.recipe)
 	var tier := TierData.new()
 	tier.id = id
 	tier.radius = order.radius
-	tier.height = order.height
+	tier.height = FillStepMaths.height(order, dense)
 	tier.coated = false
 	tier.coat_color = recipe.filling
 	tier.layers = order.layers
-	tier.sponge = recipe.sponge
+	tier.sponge = recipe.sponge.darkened(0.05 * dense)
 	tier.filling = recipe.filling
 	tier.flavour = recipe.id
 	return tier
