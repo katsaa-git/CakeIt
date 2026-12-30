@@ -23,6 +23,7 @@ extends Resource
 @export var satisfied: PackedStringArray = PackedStringArray()
 
 @export_group("Cake")
+## What they ask for. Empty: "surprise me", the player picks from the book.
 @export var recipe: StringName = &""
 ## The tin: the finished cake's radius and height, in units of 10 cm.
 @export var radius: float = 1.3
@@ -51,7 +52,7 @@ func validate() -> PackedStringArray:
 		problems.append("%s: needs an id" % resource_path)
 	if StoryContent.customer(customer) == null:
 		problems.append("%s: no customer '%s'" % [id, customer])
-	if StoryContent.recipe(recipe) == null:
+	if recipe != &"" and StoryContent.recipe(recipe) == null:
 		problems.append("%s: no recipe '%s'" % [id, recipe])
 	if hello.is_empty() or delighted.is_empty() or satisfied.is_empty() or card.is_empty():
 		problems.append("%s: some words are missing" % id)

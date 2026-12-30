@@ -253,6 +253,8 @@ static func vessel(ingredient: IngredientDefinition) -> Node3D:
 			return egg_bowl()
 		"butter_dish":
 			return butter_dish()
+		"sprinkle_jar":
+			return ShelfThings.sprinkle_jar(ingredient)
 	return sugar_jar(ingredient)
 
 
@@ -836,6 +838,10 @@ static func recipe_card(title: String, lines: PackedStringArray, foot: String) -
 		each.position = Vector3(-0.66, y, 0.03)
 		sheet.add_child(each)
 		var wide: float = PaperSlip.hand().get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 72).x / 72.0 * 0.2
+		# (A long one is written smaller.)
+		if wide > 1.42:
+			each.pixel_size *= 1.42 / wide
+			wide = 1.42
 		var stroke := Node3D.new()
 		stroke.name = "Line%d" % i
 		stroke.position = Vector3(-0.7, y - 0.01, 0.045)

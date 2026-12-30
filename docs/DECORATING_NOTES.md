@@ -1225,6 +1225,10 @@ a long stroke cost ~39 ms. What changed then:
   colour is picked with Decorations in hand; "Own colours" brings them back), and
   a view that stays above the shelf (`OrbitCamera.lift`; the shelf also slides
   away when a stroke comes near).
+- **Cake flavours.** "Cake flavour" on the Tiers shelf changes the cake under the
+  frosting (`TierTool.set_flavour`, `TierCommands.FlavourTier`). It shows on
+  semi-naked tiers, and dark cakes get a thinner veil so they do not turn grey.
+  Recipes and baking: `STORY_NOTES.md`, "Flavours".
 - **Audit round 4: easier to learn.** A simple piping shelf of 35 ready-made
   looks, favourites and last used for piping and decorations, and a gentle walk
   through a first cake. New `look_tests`, the `looks` input test and the `round4`

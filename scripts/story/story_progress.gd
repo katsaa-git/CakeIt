@@ -8,10 +8,10 @@ extends RefCounted
 const VERSION: int = 1
 const FILE: String = "story.json"
 ## The way through an order. The first is only for the first morning.
-const STEPS: Array[StringName] = [&"intro", &"meet", &"measure", &"mix", &"pour", &"bake", &"cut", &"fill", &"decorate", &"thanks"]
-const BAKING: Array[StringName] = [&"measure", &"mix", &"pour", &"bake", &"cut", &"fill"]
+const STEPS: Array[StringName] = [&"intro", &"meet", &"choose", &"pantry", &"measure", &"mix", &"special", &"pour", &"bake", &"cut", &"fill", &"decorate", &"thanks"]
+const BAKING: Array[StringName] = [&"measure", &"mix", &"special", &"pour", &"bake", &"cut", &"fill"]
 ## In words, for the menu.
-const STEP_NAMES: Dictionary = {&"intro": "the first morning", &"meet": "a customer at the door", &"measure": "measuring", &"mix": "mixing", &"pour": "filling the tin", &"bake": "baking", &"cut": "slicing", &"fill": "filling and stacking", &"decorate": "decorating", &"thanks": "handing over the cake"}
+const STEP_NAMES: Dictionary = {&"intro": "the first morning", &"meet": "a customer at the door", &"choose": "choosing a recipe", &"pantry": "at the pantry", &"measure": "measuring", &"mix": "mixing", &"special": "the special touch", &"pour": "filling the tin", &"bake": "baking", &"cut": "slicing", &"fill": "filling and stacking", &"decorate": "decorating", &"thanks": "handing over the cake"}
 
 var folder: String = "user://story"
 var order_index: int = 0
@@ -20,6 +20,8 @@ var step: StringName = &"intro"
 var care: Dictionary = {}
 ## How heaped the flour was: 0 a light cake, 1 a slightly denser one.
 var dense: float = 0.0
+## The recipe picked from the book ("" before that).
+var recipe: StringName = &""
 ## The cake file of this order ("" before it is baked).
 var cake_id: String = ""
 var coins: int = 0
@@ -47,6 +49,7 @@ func reset() -> void:
 	step = STEPS[0]
 	care.clear()
 	dense = 0.0
+	recipe = &""
 	cake_id = ""
 	coins = 0
 	result.clear()
@@ -107,17 +110,55 @@ func is_finished() -> bool:
 	return order() == null
 
 
+## The seasons that have begun.
+func seasons() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for each in open_sets():
+		for season in each.seasons:
+			if not out.has(season):
+				out.append(season)
+	return out
+
+
+## What is being baked: picked from the book, or else what was asked for.
+## (Stories from before the book have picked nothing.)
+func baking() -> RecipeDefinition:
+	for id: StringName in [recipe, order().recipe if order() != null else &""]:
+		var found: RecipeDefinition = StoryContent.recipe(id) if id != &"" else null
+		if found != null:
+			return found
+	var open: Array[RecipeDefinition] = StoryContent.recipes_in(seasons())
+	return open[0] if not open.is_empty() else StoryContent.all(&"recipes")[0] as RecipeDefinition
+
+
+## Nothing to do there for this recipe: the pantry stays shut when everything
+## is on the counter already.
+func skips(which: StringName) -> bool:
+	match which:
+		&"pantry":
+			return baking().from_pantry().is_empty()
+		&"special":
+			return baking().signature.is_empty()
+	return false
+
+
 ## On to the next step of this order.
 func advance() -> void:
-	step = STEPS[mini(STEPS.find(step) + 1, STEPS.size() - 1)]
+	var at: int = STEPS.find(step) + 1
+	while at < STEPS.size() - 1 and skips(STEPS[at]):
+		at += 1
+	step = STEPS[mini(at, STEPS.size() - 1)]
 
 
 ## How careful the baking was as a whole, 0 to 1.
 func total_care() -> float:
 	var sum: float = 0.0
+	var count: int = 0
 	for each in BAKING:
-		sum += float(care.get(each, 0.6))
-	return sum / float(BAKING.size())
+		if not skips(each):
+			sum += float(care.get(each, 0.6))
+			count += 1
+	return sum / float(count)
 
 
 ## The cake is handed over: works out what the customer makes of it.
@@ -147,6 +188,7 @@ func close_order() -> void:
 	step = &"meet"
 	care.clear()
 	dense = 0.0
+	recipe = &""
 	cake_id = ""
 	result.clear()
 
@@ -177,7 +219,7 @@ func save() -> Error:
 	var care_data: Dictionary = {}
 	for key: StringName in care:
 		care_data[String(key)] = snappedf(float(care[key]), 0.001)
-	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "dense": snappedf(dense, 0.001), "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served, "equipment": equipment.map(func(id: StringName) -> String: return String(id)), "using": using}
+	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "dense": snappedf(dense, 0.001), "recipe": String(recipe), "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served, "equipment": equipment.map(func(id: StringName) -> String: return String(id)), "using": using}
 	# The new file is whole before the old one makes way.
 	var file := FileAccess.open(path() + ".new", FileAccess.WRITE)
 	if file == null:
@@ -221,6 +263,9 @@ func _take(data: Dictionary) -> bool:
 		for key: String in data["care"]:
 			care[StringName(key)] = clampf(float(data["care"][key]), 0.0, 1.0)
 	dense = clampf(float(data.get("dense", 0.0)), 0.0, 1.0)
+	recipe = StringName(str(data.get("recipe", "")))
+	if recipe != &"" and StoryContent.recipe(recipe) == null:
+		recipe = &""
 	cake_id = str(data.get("cake", "")).get_file()
 	coins = maxi(int(data.get("coins", 0)), 0)
 	if data.get("sets") is Array:

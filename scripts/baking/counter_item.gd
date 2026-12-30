@@ -14,6 +14,8 @@ var reach: float = 0.4
 ## The recipe asks for it (then how much), or it only lives here.
 var needed: bool = false
 var mark: float = 0.5
+## The recipe asks for it, but only after mixing.
+var later: bool = false
 var used: bool = false
 ## In somebody's hand: the counter leaves it alone.
 var taken: bool = false

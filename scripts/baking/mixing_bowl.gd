@@ -24,6 +24,10 @@ var _material: ShaderMaterial
 var _trail := PackedVector3Array()
 var _next: int = 0
 var _things: int = 0
+## What lies on the batter: a map of MAP x MAP places, turning with it.
+const MAP: int = 48
+var _lies := PackedFloat32Array()
+var _lies_picture: ImageTexture
 
 
 func setup(new_recipe: RecipeDefinition) -> void:
@@ -35,7 +39,8 @@ func setup(new_recipe: RecipeDefinition) -> void:
 	_surface.mesh = Pantry.kept("batterdisc", _disc)
 	_material = ShaderMaterial.new()
 	_material.shader = BakeProps.BATTER
-	_material.set_shader_parameter("batter", recipe.batter)
+	_material.set_shader_parameter("batter", recipe.plain_batter)
+	BakeProps.put_bits(_material, recipe, 0.0)
 	_trail.resize(TRAIL)
 	_material.set_shader_parameter("trail", _trail)
 	_surface.material_override = _material
@@ -212,6 +217,64 @@ func smooth_out() -> void:
 	lying.clear()
 	_material.set_shader_parameter("smoothed", 1.0)
 	show_level()
+
+
+# --- The signature step ------------------------------------------------------------------
+
+## How far the batter has turned into what the recipe is to be, 0 to 1.
+func flavour(amount: float) -> void:
+	# (Each colour is multiplied down, not faded: on the way from cream to
+	# chocolate lies caramel, not grey.)
+	var from: Color = recipe.plain_batter
+	var to: Color = recipe.batter
+	_material.set_shader_parameter("batter", Color(from.r * pow(to.r / from.r, amount), from.g * pow(to.g / from.g, amount), from.b * pow(to.b / from.b, amount)))
+
+
+## The little pieces that are folded in, 0 to 1.
+func show_bits(amount: float) -> void:
+	_material.set_shader_parameter("bits", recipe.bits * amount)
+
+
+## What is going to lie on the batter: `grain` 1 for powder, 0 for drops.
+func expect_topping(color: Color, grain: float) -> void:
+	_lies.resize(MAP * MAP)
+	_lies.fill(0.0)
+	_material.set_shader_parameter("topping_color", color)
+	_material.set_shader_parameter("topping_grain", grain)
+	_show_topping()
+
+
+## Some of it lands at `spot` (from the bowl's middle), `r` wide.
+func drop_topping(spot: Vector2, r: float, amount: float) -> void:
+	var middle: Vector2 = ((spot / wide()).rotated(-swirl * 0.8) * 0.5 + Vector2(0.5, 0.5)) * float(MAP)
+	var reach: float = r / wide() * 0.5 * float(MAP)
+	for y in range(maxi(int(middle.y - reach), 0), mini(int(middle.y + reach) + 2, MAP)):
+		for x in range(maxi(int(middle.x - reach), 0), mini(int(middle.x + reach) + 2, MAP)):
+			var off: float = Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(middle) / reach
+			if off < 1.0:
+				_lies[y * MAP + x] = minf(_lies[y * MAP + x] + amount * (1.0 - off * off), 1.0)
+
+
+## The batter takes it in, and carries it round.
+func take_in(share: float, spin: float, delta: float) -> void:
+	swirl += spin * delta
+	_material.set_shader_parameter("swirl", swirl)
+	for i in range(_lies.size()):
+		_lies[i] *= 1.0 - share
+	_show_topping()
+
+
+func _show_topping() -> void:
+	var bytes := PackedByteArray()
+	bytes.resize(_lies.size())
+	for i in range(_lies.size()):
+		bytes[i] = int(_lies[i] * 255.0)
+	var image := Image.create_from_data(MAP, MAP, false, Image.FORMAT_R8, bytes)
+	if _lies_picture == null:
+		_lies_picture = ImageTexture.create_from_image(image)
+		_material.set_shader_parameter("topping", _lies_picture)
+	else:
+		_lies_picture.update(image)
 
 
 ## New points where the batter is pushed (from the bowl's middle); the old

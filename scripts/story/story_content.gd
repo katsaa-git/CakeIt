@@ -19,7 +19,7 @@ static var _found: Dictionary = {}
 static func all(kind: StringName) -> Array[Resource]:
 	if not _found.has(kind):
 		var list: Array[Resource] = Content._load_all(FOLDERS[kind])
-		if kind in [&"orders", &"unlocks", &"kitchen"]:
+		if kind in [&"orders", &"unlocks", &"kitchen", &"recipes"]:
 			list.sort_custom(func(a: Resource, b: Resource) -> bool: return a.get("sort_order") < b.get("sort_order"))
 		_found[kind] = list
 	return _found[kind]
@@ -38,6 +38,15 @@ static func customer(id: StringName) -> CustomerDefinition:
 
 static func recipe(id: StringName) -> RecipeDefinition:
 	return _one(&"recipes", id) as RecipeDefinition
+
+
+## The recipes that may be baked while these seasons are open, in the book's order.
+static func recipes_in(seasons: Array[StringName]) -> Array[RecipeDefinition]:
+	var out: Array[RecipeDefinition] = []
+	for each: RecipeDefinition in all(&"recipes"):
+		if seasons.has(each.season):
+			out.append(each)
+	return out
 
 
 static func ingredient(id: StringName) -> IngredientDefinition:

@@ -183,7 +183,18 @@ static func sponge_material(recipe: RecipeDefinition, baked: float, dense: float
 	material.set_shader_parameter("sponge", recipe.sponge)
 	material.set_shader_parameter("baked", baked)
 	material.set_shader_parameter("dense", dense)
+	put_bits(material, recipe, 1.0)
 	return material
+
+
+## The sprinkles in a recipe, for the sponge's and the batter's shader.
+static func put_bits(material: ShaderMaterial, recipe: RecipeDefinition, amount: float) -> void:
+	material.set_shader_parameter("bits", recipe.bits * amount)
+	if recipe.bits > 0.0:
+		var colors := PackedColorArray()
+		for k in range(6):
+			colors.append(recipe.bit_colors[k % recipe.bit_colors.size()])
+		material.set_shader_parameter("bit_colors", colors)
 
 
 ## What is in the tin: flat batter, or a cake risen into a dome.
@@ -195,6 +206,65 @@ static func tin_cake(mesh: ArrayMesh, radius: float, level: float, dome: float) 
 		points.append(Vector2(r, level + dome * (1.0 - pow(t, 2.6)) - 0.05 * pow(t, 14.0) * minf(dome * 8.0, 1.0)))
 	var profile: Dictionary = LatheMesh.smooth_profile(points)
 	LatheMesh.build_arrays(profile["points"], profile["normals"], 56).commit_to(mesh)
+
+
+## A slice of the finished cake, its point towards the viewer's left: the
+## layers, the cream between and round them. Stands on y = 0.
+static func slice(recipe: RecipeDefinition, layers: int = 3) -> Node3D:
+	var root := Node3D.new()
+	var tall: float = 1.15
+	var seam: float = 0.075
+	var each: float = (tall - seam * float(layers)) / float(layers)
+	var crumb: ShaderMaterial = sponge_material(recipe, 1.0)
+	var cream: StandardMaterial3D = Materials.standard(recipe.filling, 0.55)
+	for i in range(layers):
+		var y: float = float(i) * (each + seam)
+		root.add_child(node(wedge(1.5, y, y + each, 0.0), crumb))
+		root.add_child(node(wedge(1.5, y + each, y + each + seam, 0.012), cream))
+	# The frosting on its back, and a swirl on top.
+	root.add_child(node(_back(1.5, tall), cream))
+	var swirl := MeshArrays.new()
+	var points := PackedVector3Array()
+	var radii := PackedFloat32Array()
+	for k in range(40):
+		var t: float = float(k) / 39.0
+		var a: float = t * TAU * 2.6
+		points.append(Vector3(cos(a) * 0.16 * (1.0 - t), tall + 0.05 + 0.27 * t, sin(a) * 0.16 * (1.0 - t)) + Vector3(1.1, 0.0, 0.0))
+		radii.append(lerpf(0.085, 0.02, t * t))
+	DecorationBuilder.add_tube(swirl, points, radii, Color.WHITE, 12)
+	root.add_child(node(swirl.to_mesh(), cream))
+	return root
+
+
+const SLICE: float = 0.42
+
+## A piece of cake or cream, SLICE to either side of +x. `out` is how far cream
+## bulges from the cut.
+static func wedge(r: float, low: float, high: float, out: float) -> ArrayMesh:
+	var made := MeshArrays.new()
+	for side: float in [-1.0, 1.0]:
+		var a: float = SLICE * side
+		var along := Vector3(cos(a), 0.0, sin(a))
+		var away := Vector3(-sin(a), 0.0, cos(a)) * side
+		DecorationBuilder.add_surface(made, 6, 12, func(u: float, v: float) -> Vector3:
+			return along * r * u + Vector3(0.0, lerpf(low, high, v), 0.0) + away * out * sin(v * PI),
+			func(_u: float, _v: float) -> Color: return Color(0.0, 0.0, 0.0), Callable(), side > 0.0)
+	for top: bool in [true, false]:
+		DecorationBuilder.add_surface(made, 4, 12, func(u: float, v: float) -> Vector3:
+			var a: float = lerpf(-SLICE, SLICE, u)
+			return Vector3(cos(a) * r * v, high if top else low, sin(a) * r * v),
+			func(_u: float, _v: float) -> Color: return Color(0.0, 0.0, 0.0), Callable(), top)
+	return made.to_mesh()
+
+
+static func _back(r: float, tall: float) -> ArrayMesh:
+	var made := MeshArrays.new()
+	DecorationBuilder.add_surface(made, 14, 20, func(u: float, v: float) -> Vector3:
+		var a: float = lerpf(-SLICE - 0.02, SLICE + 0.02, u)
+		var bulge: float = 0.09 * pow(maxf(sin(v * PI), 0.0), 0.35) * pow(maxf(sin(u * PI), 0.0), 0.2)
+		return Vector3(cos(a), 0.0, sin(a)) * (r + bulge - 0.01) + Vector3(0.0, v * (tall + 0.02), 0.0),
+		func(_u: float, _v: float) -> Color: return Color.WHITE)
+	return made.to_mesh()
 
 
 ## One layer of the cut cake, from `low` to `high` (heights in the whole cake).

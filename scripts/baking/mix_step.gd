@@ -27,7 +27,7 @@ func build() -> void:
 	tool.build()
 	_stream = PourStream.new()
 	add_child(_stream)
-	_stream.setup(recipe.batter, false, 0.06)
+	_stream.setup(recipe.plain_batter, false, 0.06)
 	_measure()
 	tool.arrive()
 

@@ -39,10 +39,10 @@ func _init() -> void:
 	column.add_child(_button)
 
 
-func show_order(new_order: OrderDefinition, can_hand_over: bool) -> void:
+func show_order(new_order: OrderDefinition, can_hand_over: bool, recipe: RecipeDefinition) -> void:
 	order = new_order
 	_name.text = "For %s" % StoryContent.customer(order.customer).display_name
-	_cake.text = StoryContent.recipe(order.recipe).display_name
+	_cake.text = recipe.display_name
 	_button.visible = can_hand_over
 	for child in _wishes.get_children():
 		_wishes.remove_child(child)

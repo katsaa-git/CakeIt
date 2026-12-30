@@ -920,6 +920,23 @@ func _input_test_tools(context: EditorContext) -> void:
 	await get_tree().process_frame
 	_expect(model.tiers.size() == 1, "undo the added tier too")
 
+	# The cake under the frosting: a click on the shelf goes to the next flavour.
+	var flavour := (main.get("hud") as Node).find_child("Flavour", true, false) as Button
+	var was: StringName = model.tiers[0].flavour
+	await _wait_frames(20)
+	await _click(_spot(flavour))
+	await _wait_frames(4)
+	_expect(model.tiers[0].flavour != was and flavour.text != "Plain", "the shelf changes the cake's flavour (%s)" % flavour.text)
+	if args.has("shots"):
+		await _click(_spot(flavour))
+		context.commands.run(TierCommands.CoatTier.new(model, model.tiers[0].id, Color("fff5e3"), false, 0.45))
+		await _wait_frames(70)
+		_save_shot(args["shots"], "sandbox_flavour")
+		return
+	_send_key(KEY_Z, true)
+	await get_tree().process_frame
+	_expect(model.tiers[0].flavour == was, "undo brings the flavour back")
+
 	# Scraper: hold against the side while the cake spins.
 	_send_key(KEY_F, false)
 	await get_tree().process_frame
@@ -3013,8 +3030,12 @@ func _input_test_shapes(context: EditorContext) -> void:
 	_send_key(KEY_Z, true)
 	await _wait_frames(3)
 	_expect(CommandTests.snapshot(model) == before, "undo gives the heart back with everything on it")
-	_expect(await _press_button("›") and model.stand_id == Content.stands()[1].id, "the arrow brings the next stand")
-	_expect(await _press_button("‹") and model.stand_id == Content.stands()[0].id, "and back")
+	await _click(_spot((main.get("hud") as Node).find_child("Next_stand", true, false) as Button))
+	await _wait_frames(3)
+	_expect(model.stand_id == Content.stands()[1].id, "the arrow brings the next stand")
+	await _click(_spot((main.get("hud") as Node).find_child("Before_stand", true, false) as Button))
+	await _wait_frames(3)
+	_expect(model.stand_id == Content.stands()[0].id, "and back")
 
 	# Coats.
 	context.commands.run(TierCommands.ClearAll.new(model))

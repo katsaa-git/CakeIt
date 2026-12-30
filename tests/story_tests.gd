@@ -169,7 +169,7 @@ func test_strange_values_are_made_safe() -> void:
 func test_the_baked_cake_matches_the_order_and_is_saved() -> void:
 	for order: OrderDefinition in StoryContent.all(&"orders"):
 		var tier: TierData = StoryMode.baked_tier(order, 7)
-		check(tier.flavour == order.recipe and tier.layers == order.layers and is_equal_approx(tier.radius, order.radius) and is_equal_approx(tier.height, order.height), "%s: flavour, layers and size" % order.id)
+		check((order.recipe == &"" or tier.flavour == order.recipe) and tier.layers == order.layers and is_equal_approx(tier.radius, order.radius) and is_equal_approx(tier.height, order.height), "%s: flavour, layers and size" % order.id)
 		var back: TierData = TierData.from_dict(JSON.parse_string(JSON.stringify(tier.to_dict())))
 		check(back.flavour == tier.flavour and back.layers == tier.layers and back.sponge.to_html() == tier.sponge.to_html() and back.filling.to_html() == tier.filling.to_html(), "%s: still so after saving" % order.id)
 		var top: float = FillStepMaths.slab_y(order, order.layers - 1) + FillStepMaths.slab_height(order)
@@ -199,6 +199,8 @@ func test_everything_has_its_place_on_the_counter() -> void:
 	var taken: Array[Vector3] = []
 	for each: IngredientDefinition in StoryContent.all(&"ingredients"):
 		check(KitchenCounter.PLACES.has(each.vessel), "%s has a place" % each.id)
+		if each.home == IngredientDefinition.Home.PANTRY:
+			check((load("res://scripts/baking/pantry_step.gd").PLACES as Dictionary).has(each.vessel), "%s has a place in the pantry too" % each.id)
 		var at: Vector3 = KitchenCounter.PLACES[each.vessel][0]
 		check(Vector2(at.x, at.z).length() > MixingBowl.RIM + 0.7, "%s leaves the middle to the bowl" % each.id)
 		check(not taken.has(at), "%s has it to itself" % each.id)
@@ -304,3 +306,77 @@ func test_every_mixer_and_measure_has_its_own_way() -> void:
 	for value in range(100, 241, 10):
 		var turn: float = BakeryOven.turn_of(float(value))
 		check(absf(turn) <= BakeryOven.SWEEP + 0.001, "%d degrees is on the dial" % value)
+
+
+func test_what_is_asked_for_can_be_baked_by_then() -> void:
+	var progress: StoryProgress = _progress("asked")
+	while not progress.is_finished():
+		var open: Array[RecipeDefinition] = StoryContent.recipes_in(progress.seasons())
+		check(not open.is_empty(), "%s: there is something in the book" % progress.order().id)
+		if progress.order().recipe != &"":
+			check(open.has(StoryContent.recipe(progress.order().recipe)), "%s: what is asked for is in the book" % progress.order().id)
+		progress.judge(_bare_cake(progress.order()))
+		progress.close_order()
+	_wipe(progress)
+
+
+## Cocoa and vanilla are always out: only a cake that needs more goes there.
+func test_the_pantry_only_opens_when_something_is_needed() -> void:
+	var progress: StoryProgress = _progress("pantry")
+	for each: RecipeDefinition in StoryContent.all(&"recipes"):
+		progress.recipe = each.id
+		progress.step = &"choose"
+		progress.advance()
+		check(progress.step == (&"measure" if each.from_pantry().is_empty() else &"pantry"), "%s goes to %s" % [each.id, progress.step])
+		progress.step = &"mix"
+		progress.advance()
+		check(progress.step == (&"pour" if each.signature.is_empty() else &"special"), "%s has its signature step" % each.id)
+	for id: StringName in [&"flour", &"sugar", &"butter", &"eggs", &"milk", &"cocoa", &"vanilla"]:
+		check(StoryContent.ingredient(id).home == IngredientDefinition.Home.COUNTER, "%s stays on the counter" % id)
+	_wipe(progress)
+
+
+func test_recipes_wait_for_their_season() -> void:
+	var spring: Array[RecipeDefinition] = StoryContent.recipes_in([&"spring"] as Array[StringName])
+	check(StoryContent.recipes_in([] as Array[StringName]).is_empty(), "without a season the book is empty")
+	for each in spring:
+		check(each.season == &"spring", "%s is a spring recipe" % each.id)
+	check(_progress("seasons").seasons() == ([&"spring"] as Array[StringName]), "a new Story begins in spring")
+
+
+func test_the_picked_recipe_is_remembered_and_baked() -> void:
+	var progress: StoryProgress = _progress("picked")
+	check(progress.baking().id == progress.order().recipe, "what was asked for, as long as nothing is picked")
+	progress.recipe = &"chocolate"
+	progress.save()
+	var again := StoryProgress.new()
+	again.folder = progress.folder
+	check(again.load_saved() and again.baking().id == &"chocolate", "the choice is remembered")
+	var tier: TierData = StoryMode.baked_tier(again.order(), 3, 0.0, again.baking())
+	check(tier.flavour == &"chocolate" and tier.sponge == StoryContent.recipe(&"chocolate").sponge, "and that is what is baked")
+	check(again._take({"version": 1, "step": "mix", "recipe": "no_such_cake"}) and again.recipe == &"" and again.baking() != null, "a recipe that is gone does not stop the Story")
+	progress.close_order()
+	check(progress.recipe == &"", "the next order chooses again")
+	_wipe(progress)
+
+
+func test_every_signature_step_exists() -> void:
+	for kind: StringName in SignatureAct.KINDS:
+		var act: SignatureAct = SignatureAct.of_kind(kind)
+		check(act != null, "%s can be done" % kind)
+		act.free()
+
+
+func test_sandbox_changes_a_flavour_and_back() -> void:
+	var model := CakeModel.new()
+	var tier := TierData.new()
+	tier.id = model.new_id()
+	model.replace_all([tier] as Array[TierData], [] as Array[StrokeData], [] as Array[DecorationData])
+	var before: String = JSON.stringify(tier.to_dict())
+	for each: RecipeDefinition in StoryContent.all(&"recipes"):
+		var command := TierCommands.FlavourTier.new(tier, each)
+		command.execute(model)
+		check(model.tiers[0].flavour == each.id and model.tiers[0].sponge == each.sponge, "%s in Sandbox" % each.id)
+		check(TierData.from_dict(tier.to_dict()).flavour == each.id, "%s is saved with the cake" % each.id)
+		command.revert(model)
+		check(JSON.stringify(model.tiers[0].to_dict()) == before, "undone, the cake is written as before")

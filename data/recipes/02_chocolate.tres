@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chocolate"
+display_name = "Chocolate cake with vanilla cream"
+short_name = "Chocolate"
+sort_order = 20
+about = "Shake the cocoa in slowly, like the first snow. Lick the spoon."
+signature = Array[StringName]([&"sift"])
+specials = Array[StringName]([&"cocoa"])
+ingredients = Array[StringName]([&"butter", &"sugar", &"eggs", &"flour", &"milk"])
+marks = PackedFloat32Array(0.4, 0.6, 0.5, 0.62, 0.58)
+eggs = 2
+oven = 170
+plain_batter = Color(0.9843, 0.8902, 0.7059, 1)
+batter = Color(0.35, 0.2, 0.115, 1)
+sponge = Color(0.37, 0.245, 0.175, 1)
+filling_name = "vanilla cream"
+filling = Color(0.985, 0.93, 0.83, 1)

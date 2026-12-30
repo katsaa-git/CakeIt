@@ -5,7 +5,8 @@ extends Node3D
 ## (StoryProgress). It borrows the stand, the tools and the interface from
 ## main.gd and gives them back when it leaves.
 ##
-##   intro > meet > measure > mix > pour > bake > cut > fill > decorate > thanks
+##   intro > meet > choose > pantry > measure > mix > special > pour >
+##   bake > cut > fill > decorate > thanks
 
 signal menu_wanted
 
@@ -37,6 +38,7 @@ func setup(main: Node3D, folder: String) -> void:
 	stage.step_done.connect(_on_baked)
 	ui.letter_read.connect(func() -> void: _go_on(&"intro"))
 	ui.talk_done.connect(_on_talk_done)
+	ui.recipe_picked.connect(_on_recipe_picked)
 	ui.paid.connect(_on_paid)
 	ui.menu_wanted.connect(func() -> void: menu_wanted.emit())
 	ui.finished_closed.connect(func() -> void: menu_wanted.emit())
@@ -126,7 +128,12 @@ func _show_step(at_once: bool) -> void:
 		return
 	var order: OrderDefinition = progress.order()
 	ui.show_menu_button(progress.step != &"decorate")
+	stage.recipe = progress.baking()
+	stage.open_recipes = StoryContent.recipes_in(progress.seasons())
 	match progress.step:
+		&"choose":
+			_quiet_bakery()
+			ui.show_book(order, stage.open_recipes)
 		&"intro":
 			_quiet_bakery()
 			ui.show_letter(load(INTRO) as StoryIntro)
@@ -141,7 +148,7 @@ func _show_step(at_once: bool) -> void:
 			var delighted: bool = progress.result.get("delighted", false)
 			_ring_in(order, order.delighted if delighted else order.satisfied, "You're so welcome", delighted)
 		_:
-			ui.card.show_order(order, false)
+			ui.card.show_order(order, false, progress.baking())
 			ui.card.visible = true
 			stage.notes["dense"] = progress.dense
 			stage.mixer = progress.in_use(&"mixer")
@@ -180,6 +187,13 @@ func _on_talk_done() -> void:
 		ui.show_slip(progress.result, progress.coins + progress.pay())
 
 
+func _on_recipe_picked(id: StringName) -> void:
+	if not _active or progress.step != &"choose":
+		return
+	progress.recipe = id
+	_go_on(&"choose")
+
+
 func _on_baked(id: StringName, care: float) -> void:
 	if not _active or progress.step != id:
 		return
@@ -196,7 +210,7 @@ func _make_cake(order: OrderDefinition) -> bool:
 	var store: CakeStore = _main.get("store")
 	store.start_new()
 	var model: CakeModel = _context.model
-	model.replace_all([baked_tier(order, model.new_id(), progress.dense)] as Array[TierData], [] as Array[StrokeData], [] as Array[DecorationData])
+	model.replace_all([baked_tier(order, model.new_id(), progress.dense, progress.baking())] as Array[TierData], [] as Array[StrokeData], [] as Array[DecorationData])
 	_context.commands.clear_history()
 	store.current.cake_name = "%s's cake" % StoryContent.customer(order.customer).display_name
 	store.touch()
@@ -208,8 +222,9 @@ func _make_cake(order: OrderDefinition) -> bool:
 
 
 ## The order's cake as it comes from the oven: bare layers with a scrape of cream.
-static func baked_tier(order: OrderDefinition, id: int, dense: float = 0.0) -> TierData:
-	var recipe: RecipeDefinition = StoryContent.recipe(order.recipe)
+static func baked_tier(order: OrderDefinition, id: int, dense: float = 0.0, recipe: RecipeDefinition = null) -> TierData:
+	if recipe == null:
+		recipe = StoryContent.recipe(order.recipe) if order.recipe != &"" else StoryContent.all(&"recipes")[0] as RecipeDefinition
 	var tier := TierData.new()
 	tier.id = id
 	tier.radius = order.radius
@@ -260,7 +275,7 @@ func _show_decorating(order: OrderDefinition) -> void:
 	_main.call("_face_cake")
 	var tools: ToolController = _main.get("tools")
 	tools.select_tool(&"coat")
-	ui.card.show_order(order, true)
+	ui.card.show_order(order, true, progress.baking())
 	ui.card.refresh(_context.model)
 	UiMotion.pop_in(ui.card, Vector2(0.0, 0.0))
 	if fresh_from_baking:

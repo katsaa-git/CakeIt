@@ -11,8 +11,10 @@ signal hint_changed(text: String)
 signal hint_done
 
 const STEPS: Dictionary = {
+	&"pantry": preload("res://scripts/baking/pantry_step.gd"),
 	&"measure": preload("res://scripts/baking/measure_step.gd"),
 	&"mix": preload("res://scripts/baking/mix_step.gd"),
+	&"special": preload("res://scripts/baking/signature_step.gd"),
 	&"pour": preload("res://scripts/baking/pour_step.gd"),
 	&"bake": preload("res://scripts/baking/oven_step.gd"),
 	&"cut": preload("res://scripts/baking/cut_step.gd"),
@@ -33,6 +35,10 @@ var pointer := Vector2.ZERO
 var pressed: bool = false
 ## What the batter is mixed with (EquipmentDefinition in the slot &"mixer").
 var mixer: StringName = &"spoon"
+## What is being baked (set before a step starts).
+var recipe: RecipeDefinition
+## The recipes in the book: what they need is what the pantry holds.
+var open_recipes: Array[RecipeDefinition] = []
 ## What one step leaves for a later one (&"dense": how heaped the flour was).
 var notes: Dictionary = {}
 
@@ -79,7 +85,7 @@ func is_working() -> bool:
 
 ## Brings the step in; the one before slides away. `at_once` when a curtain hides it.
 func start(id: StringName, new_order: OrderDefinition, at_once: bool = false) -> void:
-	if not at_once and step != null and (STEPS[id] as GDScript).get_script_constant_map().has("ELSEWHERE") != step.is_elsewhere():
+	if not at_once and (STEPS[id] as GDScript).get_script_constant_map().has("ELSEWHERE") != (step != null and step.is_elsewhere()):
 		_walk_over(id, new_order)
 		return
 	var order: OrderDefinition = new_order
@@ -92,7 +98,7 @@ func start(id: StringName, new_order: OrderDefinition, at_once: bool = false) ->
 	step.name = String(id).capitalize()
 	step.stage = self
 	step.order = order
-	step.recipe = StoryContent.recipe(order.recipe)
+	step.recipe = recipe
 	add_child(step)
 	# From mixing to pouring nobody leaves the counter.
 	var stays: bool = not at_once and before != null and before.counter != null and step.is_at_counter()
@@ -152,7 +158,7 @@ func _walk_over(id: StringName, order: OrderDefinition) -> void:
 	var tween: Tween = create_tween()
 	tween.tween_property(_veil, "modulate:a", 1.0, 0.28)
 	tween.tween_callback(func() -> void:
-		if step == leaving and is_instance_valid(leaving):
+		if step == leaving:
 			start(id, order, true)
 			context.camera.jump())
 	tween.tween_interval(0.12)

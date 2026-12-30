@@ -408,6 +408,8 @@ void fragment() {
 		inside = mix(sponge, srgb_to_linear(filling_color), filling);
 		float swipe = frost_noise(p * vec3(1.3, 3.6, 1.3) + seed * 7.0).x + 0.45 * frost_noise(p * vec3(3.4, 13.0, 3.4) + seed * 5.0).x;
 		float veil = mix(0.16, 0.8, smoothstep(-0.55, 0.85, swipe));
+		// Through a scrape as thick as on pale sponge, a dark cake would look grey.
+		veil *= mix(0.5, 1.0, smoothstep(0.08, 0.32, dot(srgb_to_linear(sponge_color), vec3(0.3333))));
 		// Holes stay open under a thin scrape.
 		veil *= 1.0 - 0.45 * clamp(pit, 0.0, 1.0);
 		float edge_y = min(p.y, tier_height - p.y) + 0.03 * wander.x;

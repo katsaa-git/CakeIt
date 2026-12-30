@@ -17,6 +17,9 @@ extends Resource
 @export var palettes: Array[StringName] = []
 ## Things for the kitchen (EquipmentDefinition) that come as a present.
 @export var equipment: Array[StringName] = []
+## Seasons that begin: their recipes come into the book, and what those need
+## into the pantry.
+@export var seasons: Array[StringName] = []
 
 
 func ids(kind: StringName) -> Array[StringName]:

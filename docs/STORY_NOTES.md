@@ -10,7 +10,9 @@ customers and orders without code. Decorating itself: `DECORATING_NOTES.md`.
 | A. Menu, both modes, separate saves | Done |
 | B. One whole order, with all six baking steps | Done |
 | B2. Mixing and baking rebuilt after the user's feedback (props, butter, eggs, mixers, oven, kitchen upgrades) | Done |
-| B3. The lived-in kitchen: one counter by hand, new eggs and flour, detailed mixers, paper instead of cards | Done. **Stopped here for the user's playtest** |
+| B3. The lived-in kitchen: one counter by hand, new eggs and flour, detailed mixers, paper instead of cards | Done, not playtested yet |
+| D1. Cake flavours, part 1: recipe book, pantry, signature steps, vanilla, chocolate and confetti, flavours in Sandbox | Done. **Stopped here for the user's playtest** |
+| D2. Lemon blueberry, gluten-free, carrot, marble, red velvet | Waits for the playtest |
 | C. Polish after feedback, two more orders, quick bake | Not started |
 
 **All Story words are placeholders** (Rosa, the letter, the order) until the
@@ -36,7 +38,7 @@ purpose: seasons, the shop (the kitchen upgrades are ready for it, see below), t
 ## The Story
 
 `StoryMode` walks through `StoryProgress.STEPS`:
-intro > meet > measure > mix > pour > bake > cut > fill > decorate > thanks.
+intro > meet > choose > pantry > measure > mix > special > pour > bake > cut > fill > decorate > thanks.
 Progress is written after every finished step (new file first, the old one kept
 as `.bak`), so Continue starts at the step that was not finished yet. A step in
 the middle starts again from its beginning.
@@ -54,16 +56,70 @@ the middle starts again from its beginning.
 | --- | --- | --- |
 | `data/customers/` | name, a line about them, looks (skin, hair, clothes, glasses, extra) | `CustomerDefinition` |
 | `data/orders/` | words, recipe, tin size, layers, wishes, pay, `unlocks` | `OrderDefinition`, `OrderWish` |
-| `data/recipes/` | ingredients and their `marks` (where the red lines are; for butter, how much of the block), `eggs`, `oven` (degrees), batter, sponge and filling colours | `RecipeDefinition` |
-| `data/ingredients/` | name, colour, `kind` (powder, scoop, liquid, butter, egg), `vessel` (what it is kept in: one of `Pantry.vessel`, with a place in `KitchenCounter.PLACES`) | `IngredientDefinition` |
+| `data/recipes/` | everything about a flavour, see below: ingredients and their `marks` (where the red lines are; for butter, how much of the block), `eggs`, `oven` (degrees), batter, sponge and filling colours | `RecipeDefinition` |
+| `data/ingredients/` | name, colour, `kind` (powder, scoop, liquid, butter, egg), `vessel` (what it is kept in: one of `Pantry.vessel`, with a place in `KitchenCounter.PLACES`), `home` (counter or pantry; from the pantry it also needs a place in `PantryStep.PLACES`) | `IngredientDefinition` |
 | `data/kitchen/` | things the kitchen can be given: name, line for the shop, price, what it needs first | `EquipmentDefinition` |
-| `data/unlocks/` | tools, looks, decorations, coats, colours that open together | `UnlockSet` |
+| `data/unlocks/` | tools, looks, decorations, coats, colours that open together; `seasons` that begin | `UnlockSet` |
 
 Orders play by `sort_order`. Wishes are a coat colour, a number of one
 decoration (an id also matches longer ones: `strawberry` counts
 `strawberry_half`), or piping (tenths of the way round). `story_tests` checks
 that every file is complete and that each order can be delighted with what is
 unlocked by then. In `.tres` files write colours as `Color(r, g, b, 1)`.
+
+## Flavours
+
+**The user's plan** (words shortened): each cake has its own signature step.
+Decided with the user: **cocoa and vanilla stay on the counter** with the flour,
+sugar, butter, eggs and milk. The pantry only opens (once per cake) when a recipe
+needs something else.
+
+| Cake | From the pantry | Signature step | Season | State |
+| --- | --- | --- | --- | --- |
+| Vanilla | nothing | `splash`: a splash of vanilla | spring | done |
+| Chocolate | nothing | `sift`: scoop cocoa, shake the sieve | spring | done |
+| Confetti | sprinkles | `fold`: scatter, then fold | spring | done |
+| Lemon blueberry | lemon, blueberries | zest; fold, few = whole berries, many = purple ribbons; customers may like either (small tip, never needed to delight) | summer | part 2 |
+| Gluten-free | its flour | scooped and levelled in place of flour | summer | part 2 |
+| Carrot | carrot | long strips of peel, then the box grater | autumn | part 2 |
+| Marble | black cocoa | pour two batters, draw a skewer through | autumn | part 2 |
+| Red velvet | red colouring | `sift`, then drops of red | winter | part 2 |
+
+The seasons are a suggestion; the user has not confirmed them. **Style stats** are
+still to come from the user: `RecipeDefinition.stats` is empty and nothing reads it.
+
+- **A new cake is a `.tres` in `data/recipes/`:** names, `about` (the line in the
+  book), `season`, measured `ingredients`, `signature` and `specials` (the
+  acts in order and the ingredient of each), `plain_batter` before and `batter`
+  after them, `sponge` (crumb), `bits` with `bit_colors` (sprinkles baked in).
+- **A new signature step** is a `SignatureAct` subclass and its name in
+  `SignatureAct.KINDS`. `signature_step` does a recipe's acts one after another,
+  so one act serves several cakes. `pick_up`, `carry` and `put_down` hold a
+  bottle or jar over the bowl; `MixingBowl.drop_topping` and `take_in` are what
+  lies on the batter, `flavour` its colour, `show_bits` what is folded in.
+- **The book** (`RecipeBook`) opens at what the customer asked for, and only that
+  can be baked. An order with an empty `recipe` is "surprise me": any open one.
+- **Seasons:** `UnlockSet.seasons` opens them; the recipes of a season then appear
+  in the book and their things in the pantry. What is not open is not shown.
+- `StoryProgress.recipe` keeps the choice; `skips()` leaves out steps that a
+  recipe does not need. Saves from before have none and bake what was asked.
+- **Pantry and counter** share `ItemPlace` (pointing, names, shaking the head).
+- **Sandbox:** all flavours, no baking. "Cake flavour" on the Tiers shelf
+  (`TierCommands.FlavourTier`, can be undone); it shows on semi-naked tiers.
+- Sprinkles are drawn all through the cake by `cake_bits.gdshaderinc`, so
+  every cut goes through some. On the decorating stand only the crumb's colour
+  is carried over.
+
+**Placeholder art that wants a final version:** the pantry cupboard and its
+shelves, jam jars, cookbooks, sprinkle jar, sieve (all `ShelfThings` and
+`pantry_step.gd`), the recipe book's cover and pages (`recipe_book.gd`), the cake
+slice in its photos (`BakeProps.slice`), and Wilf with his order.
+
+![Flavours](flavours.jpg)
+
+**Measured** (same laptop, 1080p, graphics card time per picture): pantry 5.7 ms,
+signature step 8.8 ms. In the automatic player's hands the book takes 5 s, the pantry
+4 s, vanilla 5 s, confetti 12 s and chocolate 13 s; a person takes longer.
 
 ## Baking
 
@@ -81,6 +137,8 @@ movement, never with a word.
 | --- | --- | --- |
 | `measure_step` | take what the recipe card names, in any order; each has its `MeasureStation` (below) | how close to the line |
 | `mix_step` | mix with the kitchen's `MixTool` | round circles (spoon), wandering about (hand mixer) |
+| `pantry_step` | click what the recipe needs | nothing, it is only fetching |
+| `signature_step` | the recipe's own `SignatureAct`s | sifting all over the bowl |
 | `pour_step` | hold to pour, move to spread | spreading it about |
 | `oven_step` | turn the dial to the red pencil mark, carry the tin in, watch, click to open | setting the dial in one go |
 | `cut_step` | click the tin off, draw the knife along the string | staying on the string |
@@ -180,6 +238,7 @@ does not exist in an exported release build.
   stops after that step, `--plain=true` hands the cake over undecorated,
   `--mixer=hand_mixer` or `stand_mixer` mixes with that.
   It prints seconds and frames per second for each step.
+- `--order=2` plays the second order, `--recipe=confetti` bakes that one.
 - `--heaped=true` tips the flour in heaped. `--from=mix --only=true --cost=true`
   prints what each material of a step costs the graphics card.
 - `--scenario=story --start=menu --steps=meet,measure`: leaves for the menu and
@@ -198,8 +257,8 @@ hovering over everything; a person will be slower the first time.
 
 ## Known issues
 
-- The sounds (bell, ding, coins, powder, trickle, saw, crack, plop, mixer, oven) were measured, not
-  listened to.
+- The sounds (bell, ding, coins, powder, trickle, saw, crack, plop, mixer, oven) were measured
+  not listened to. The book, pantry and signature steps reuse sounds the game had.
 - The input tests `shapes,spatula` in one run fail in the spatula part, also
   before round 5. Run `spatula` by itself.
 - The title on the menu is still the working title "CakeGame".

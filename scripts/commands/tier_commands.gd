@@ -132,6 +132,25 @@ class CoatTier extends CakeCommand:
 		model.set_fresh_coat(tier_id, old_color, old_coated, old_smoothness, animate, old_shine, old_paint, old_style)
 
 
+## Another cake under the frosting.
+class FlavourTier extends CakeCommand:
+	var tier_id: int
+	var before: Array
+	var after: Array
+
+	func _init(tier: TierData, recipe: RecipeDefinition) -> void:
+		tier_id = tier.id
+		before = [tier.flavour, tier.sponge, tier.filling]
+		after = [recipe.id, recipe.sponge, recipe.filling] if recipe != null else [&"", TierData.PLAIN_SPONGE, TierData.PLAIN_FILLING]
+		label = "Cake flavour"
+
+	func execute(model: CakeModel) -> void:
+		model.set_flavour(tier_id, after[0], after[1], after[2])
+
+	func revert(model: CakeModel) -> void:
+		model.set_flavour(tier_id, before[0], before[1], before[2])
+
+
 class ChangeStand extends CakeCommand:
 	var old_id: StringName
 	var new_id: StringName

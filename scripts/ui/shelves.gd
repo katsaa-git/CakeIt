@@ -563,6 +563,7 @@ class TierShelf extends HBoxContainer:
 	var _height_buttons: Dictionary = {}
 	var _shape_buttons: Dictionary = {}
 	var _stand_name: Button
+	var _flavour_name: Button
 	var _remove: Button
 
 	func setup(new_context: EditorContext, tier_tool: TierTool) -> void:
@@ -620,25 +621,45 @@ class TierShelf extends HBoxContainer:
 		action_row.add_child(_remove)
 		add_child(actions)
 		add_child(Shelves.divider())
-		var stand_box := Shelves.section("Cake stand")
-		var stand_row := HBoxContainer.new()
-		stand_row.add_theme_constant_override("separation", 2)
-		stand_box.add_child(stand_row)
-		var back := Shelves.pill("‹", "The stand before")
-		back.pressed.connect(_step_stand.bind(-1))
-		_stand_name = Shelves.pill("", "")
-		_stand_name.custom_minimum_size.x = 156.0
-		_stand_name.pressed.connect(_step_stand.bind(1))
-		var next := Shelves.pill("›", "The next stand")
-		next.pressed.connect(_step_stand.bind(1))
-		for button: Button in [back, _stand_name, next]:
-			stand_row.add_child(button)
-		add_child(stand_box)
+		_flavour_name = _add_stepper("Cake flavour", "flavour", 118.0, _step_flavour)
+		_flavour_name.name = "Flavour"
+		add_child(Shelves.divider())
+		_stand_name = _add_stepper("Cake stand", "stand", 156.0, _step_stand)
 		context.model.stand_changed.connect(_refresh)
 		context.tier_selection_changed.connect(func(_id: int) -> void: _refresh())
 		context.model.tiers_changed.connect(_refresh)
 		context.model.reset.connect(_refresh)
 		_refresh()
+
+	## ‹ name ›: one thing after another.
+	func _add_stepper(title: String, what: String, wide: float, step: Callable) -> Button:
+		var box := Shelves.section(title)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
+		box.add_child(row)
+		var back := Shelves.pill("‹", "The %s before" % what)
+		back.name = "Before_%s" % what
+		back.pressed.connect(step.bind(-1))
+		var middle := Shelves.pill("", "")
+		middle.custom_minimum_size.x = wide
+		middle.pressed.connect(step.bind(1))
+		var next := Shelves.pill("›", "The next %s" % what)
+		next.name = "Next_%s" % what
+		next.pressed.connect(step.bind(1))
+		for button: Button in [back, middle, next]:
+			row.add_child(button)
+		add_child(box)
+		return middle
+
+	## Plain sponge, then every recipe: Sandbox knows them all.
+	func _step_flavour(by: int) -> void:
+		var tier: TierData = tool.selected_tier()
+		if tier == null:
+			return
+		var all: Array[Resource] = [null]
+		all.append_array(StoryContent.all(&"recipes"))
+		var at: int = maxi(all.find(StoryContent.recipe(tier.flavour)), 0)
+		tool.set_flavour(all[posmod(at + by, all.size())] as RecipeDefinition)
 
 	func _step_stand(by: int) -> void:
 		var stands: Array[StandDefinition] = Content.stands()
@@ -650,6 +671,9 @@ class TierShelf extends HBoxContainer:
 		var stand: StandDefinition = Content.stand(context.model.stand_id)
 		_stand_name.text = stand.display_name
 		_stand_name.tooltip_text = stand.description
+		var recipe: RecipeDefinition = StoryContent.recipe(tier.flavour) if tier != null else null
+		_flavour_name.text = recipe.short_name if recipe != null else "Plain"
+		_flavour_name.tooltip_text = "What is under the frosting. You see it on a semi-naked tier"
 		for shape_id: StringName in _shape_buttons:
 			(_shape_buttons[shape_id] as Button).set_pressed_no_signal(tier != null and tier.shape_id == shape_id)
 		for value: float in _width_buttons:

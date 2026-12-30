@@ -47,6 +47,11 @@ func build() -> void:
 	_tin.add_child(_batter)
 	_bowl = counter.bowl
 	_bowl.smooth_out()
+	_bowl.flavour(1.0)
+	_bowl.show_bits(1.0)
+	for each in recipe.specials:
+		counter.item_of(each).used = true
+		counter.cross_off(each, true)
 	_stream = PourStream.new()
 	add_child(_stream)
 	_stream.setup(recipe.batter, false, 0.12)

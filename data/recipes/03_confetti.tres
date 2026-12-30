@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"confetti"
+display_name = "Confetti cake with vanilla cream"
+short_name = "Confetti"
+sort_order = 30
+about = "For birthdays, and for days that ought to have been one."
+signature = Array[StringName]([&"fold"])
+specials = Array[StringName]([&"confetti"])
+ingredients = Array[StringName]([&"butter", &"sugar", &"eggs", &"flour", &"milk"])
+marks = PackedFloat32Array(0.45, 0.55, 0.5, 0.68, 0.52)
+eggs = 2
+oven = 180
+plain_batter = Color(0.985, 0.91, 0.76, 1)
+batter = Color(0.985, 0.91, 0.76, 1)
+sponge = Color(0.955, 0.835, 0.63, 1)
+bits = 0.9
+bit_colors = PackedColorArray(0.86, 0.3, 0.38, 1, 0.95, 0.66, 0.22, 1, 0.36, 0.62, 0.46, 1, 0.3, 0.55, 0.76, 1, 0.93, 0.5, 0.62, 1, 0.56, 0.42, 0.7, 1)
+filling_name = "vanilla cream"
+filling = Color(0.99, 0.94, 0.85, 1)

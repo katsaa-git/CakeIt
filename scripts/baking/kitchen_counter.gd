@@ -1,5 +1,5 @@
 class_name KitchenCounter
-extends Node3D
+extends ItemPlace
 ## The place where the batter is made: a floury butcher block with everything
 ## standing where it always stands. Dry things at the back left, eggs and
 ## dairy on the right, the small bottles on a tray, and the middle clear for
@@ -20,6 +20,8 @@ const PLACES: Dictionary = {
 	"milk_bottle": [Vector3(2.2, 0.0, -2.5), -0.2, 1.75, 0.36],
 	"egg_bowl": [Vector3(3.5, 0.0, -1.62), 0.1, 0.55, 0.8],
 	"butter_dish": [Vector3(3.15, 0.0, 0.95), -0.13, 0.55, 0.9],
+	# From the pantry, only when a cake needs them.
+	"sprinkle_jar": [Vector3(-2.75, 0.0, 2.05), 0.12, 0.85, 0.36],
 }
 const TRAY := Vector3(-3.98, 0.0, -0.4)
 const SCRAPS := Vector3(2.28, 0.0, -0.5)
@@ -27,21 +29,12 @@ const JUG := Vector3(-2.3, 0.0, 0.95)
 const CUP := Vector3(-2.75, Pantry.CUP_DEEP, -0.55)
 const CARD_AT := Vector3(0.62, 0.0, -3.05)
 
-var stage: BakingStage
 var recipe: RecipeDefinition
-var top: Node3D
-var items: Array[CounterItem] = []
 var bowl: MixingBowl
 var jug: MeasuringJug
 var card: Node3D
 ## The copper cup, once it has been used.
 var cup: Node3D
-var hovered: CounterItem
-## The player may take something.
-var choosing: bool = false
-
-var _tag: PaperSlip
-var _tag_words: Label
 
 
 ## `done`: everything is in the bowl already.
@@ -78,11 +71,7 @@ func setup(new_stage: BakingStage, new_recipe: RecipeDefinition, done: bool) -> 
 		cup.position = CUP
 		cup.rotation.y = PI * 0.8
 		top.add_child(cup)
-	_tag = PaperSlip.new(PaperSlip.Cut.TAG, Vector2(16.0, 1.0))
-	_tag_words = PaperSlip.write("", 21)
-	_tag.add_child(_tag_words)
-	_tag.visible = false
-	stage.add_label(_tag)
+	make_tag()
 
 
 ## The same counter tidied up for slicing and filling: only what stands along
@@ -112,11 +101,6 @@ static func tidied() -> Node3D:
 		thing.rotation.y = each[2]
 		root.add_child(thing)
 	return root
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(_tag):
-		_tag.queue_free()
 
 
 func _build_block() -> void:
@@ -153,40 +137,24 @@ func _build_company() -> void:
 
 
 func _put(ingredient: IngredientDefinition) -> void:
-	if not PLACES.has(ingredient.vessel):
+	# (Things from the pantry only come out for a cake that needs them.)
+	if not PLACES.has(ingredient.vessel) or ingredient.home == IngredientDefinition.Home.PANTRY and not recipe.everything().has(ingredient.id):
 		return
-	var place: Array = PLACES[ingredient.vessel]
-	var item := CounterItem.new()
-	item.ingredient = ingredient
-	item.node = Pantry.vessel(ingredient)
-	item.place = place[0]
-	item.turn = place[1]
-	item.reach = place[3]
-	item.foot = item.place + Vector3(0.0, minf(float(place[2]) * 0.5, item.reach), 0.0)
-	item.top = item.place + Vector3(0.0, maxf(float(place[2]) - item.reach * 0.6, item.foot.y - item.place.y), 0.0)
+	var item: CounterItem = place(ingredient, PLACES[ingredient.vessel])
 	var index: int = recipe.ingredients.find(ingredient.id)
 	item.needed = index >= 0
+	item.later = index < 0 and recipe.specials.has(ingredient.id)
 	if item.needed:
 		item.mark = recipe.marks[index]
-	top.add_child(item.node)
-	item.settle(false, 0.0)
-	items.append(item)
 
 
 func _lines() -> PackedStringArray:
 	var out := PackedStringArray()
-	for id in recipe.ingredients:
+	for id in recipe.everything():
 		var each: IngredientDefinition = StoryContent.ingredient(id)
 		var words: String = each.display_name.to_lower()
 		out.append("%d %s" % [recipe.eggs, words if recipe.eggs > 1 else words.trim_suffix("s")] if each.kind == IngredientDefinition.Kind.EGG else words)
 	return out
-
-
-func item_of(id: StringName) -> CounterItem:
-	for item in items:
-		if item.ingredient.id == id:
-			return item
-	return null
 
 
 func is_ready() -> bool:
@@ -198,7 +166,7 @@ func is_ready() -> bool:
 
 ## A pencil line through it on the card.
 func cross_off(id: StringName, at_once: bool = false) -> void:
-	var line := card.find_child("Line%d" % recipe.ingredients.find(id), true, false) as Node3D
+	var line := card.find_child("Line%d" % recipe.everything().find(id), true, false) as Node3D
 	if line == null:
 		return
 	line.visible = true
@@ -228,55 +196,6 @@ func make_room() -> void:
 		var thing: Node3D = each[0]
 		if thing != null and is_instance_valid(thing):
 			thing.create_tween().tween_property(thing, "position", each[1], 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-
-
-# --- Pointing at things ----------------------------------------------------------------
-
-## What the pointer means. Things overlap, so it is not simply what is drawn
-## there: something the recipe needs wins, then whatever is pointed at most
-## nearly in the middle, and what is hovered already keeps a small lead.
-func pointed_at() -> CounterItem:
-	var best: CounterItem = null
-	var score: float = 0.22
-	var tall: float = stage.get_viewport().get_visible_rect().size.y
-	for item in items:
-		if item.taken or item.used:
-			continue
-		var a: Vector2 = stage.on_screen(top.to_global(item.foot))
-		var b: Vector2 = stage.on_screen(top.to_global(item.top))
-		var side: Vector3 = stage.context.camera.global_basis.x * item.reach
-		var wide: float = maxf(stage.on_screen(top.to_global(item.foot) + side).distance_to(a), 24.0)
-		var near: Vector2 = Geometry2D.get_closest_point_to_segment(stage.pointer, a, b)
-		# (0 in the middle, 1 at its edge; small things get some room around.)
-		var off: float = near.distance_to(stage.pointer) / maxf(wide, tall * 0.035)
-		var mine: float = off - 1.0 - (0.45 if item.needed else 0.0) - (0.12 if item == hovered else 0.0)
-		if off < (1.3 if item.needed else 1.05) and mine < score:
-			score = mine
-			best = item
-	return best
-
-
-func _process(delta: float) -> void:
-	hovered = pointed_at() if choosing and stage.is_working() else null
-	for item in items:
-		item.settle(item == hovered, delta)
-	_tag.visible = hovered != null
-	if hovered != null:
-		_tag_words.text = hovered.ingredient.display_name.to_lower()
-		_tag.reset_size()
-		var at: Vector2 = stage.on_screen(top.to_global(hovered.top + Vector3(0.0, hovered.reach * 0.8 + 0.35, 0.0)))
-		_tag.position = (at - Vector2(_tag.size.x * 0.5, _tag.size.y + 4.0)).round()
-		_tag.pivot_offset = _tag.size * 0.5
-		_tag.rotation = -0.035
-
-
-## Not in this recipe: it only rocks a little.
-func shake(item: CounterItem) -> void:
-	item.taken = true
-	var tween: Tween = create_tween()
-	for turn: float in [0.05, -0.045, 0.025, 0.0]:
-		tween.tween_property(item.node, "rotation:z", turn, 0.07)
-	tween.tween_callback(func() -> void: item.taken = false)
 
 
 ## Back where it belongs.

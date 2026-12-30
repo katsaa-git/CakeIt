@@ -94,6 +94,13 @@ func set_stand(id: StringName) -> void:
 	stand_changed.emit()
 
 
+## What the selected tier is baked from (null: plain sponge).
+func set_flavour(recipe: RecipeDefinition) -> void:
+	var tier: TierData = selected_tier()
+	if tier != null and tier.flavour != (recipe.id if recipe != null else &""):
+		context.commands.run(TierCommands.FlavourTier.new(tier, recipe))
+
+
 ## Adds a tier on top, a size smaller than the current top tier.
 func add_tier() -> void:
 	var model: CakeModel = context.model
@@ -112,6 +119,9 @@ func add_tier() -> void:
 		tier.coat_shine = top.coat_shine
 		tier.shape_id = top.shape_id
 		tier.smoothness = top.smoothness
+		tier.flavour = top.flavour
+		tier.sponge = top.sponge
+		tier.filling = top.filling
 	context.commands.run(TierCommands.AddTier.new(tier, model.tiers.size()))
 	context.select_tier(tier.id)
 	_refresh_glow()

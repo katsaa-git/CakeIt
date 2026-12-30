@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode diffuse_lambert_wrap, specular_schlick_ggx;
 
 #include "res://art/shaders/frosting.gdshaderinc"
+#include "res://art/shaders/cake_bits.gdshaderinc"
 
 const int TRAIL = 26;
 
@@ -18,6 +19,12 @@ uniform float swirl = 0.0;
 // x, y in the bowl (1 = the rim) and how deep the furrow still is.
 uniform vec3 trail[26];
 uniform float furrow_width = 0.1;
+
+// What lies on it and has not been taken in yet: cocoa, drops of vanilla. The
+// map is as wide as the bowl; `topping_grain` 1 is powder, 0 something wet.
+uniform sampler2D topping : hint_default_black, filter_linear, repeat_disable;
+uniform vec3 topping_color : source_color = vec3(0.3, 0.17, 0.1);
+uniform float topping_grain : hint_range(0.0, 1.0) = 1.0;
 
 varying vec2 at;
 
@@ -67,8 +74,22 @@ void fragment() {
 	lumpy = mix(lumpy, rich, smoothstep(0.2, 0.55, b) * 0.9);
 	vec3 albedo = mix(lumpy, batter, smoothstep(0.05, 0.9, smoothed));
 	albedo *= 0.94 + 1.1 * clamp(here, -0.07, 0.06);
+	if (bits > 0.0) {
+		vec4 piece = cake_bits(vec3(turned(at, -swirl * 0.8), 0.31).xzy * 1.2, 6.5, bits);
+		albedo = mix(albedo, piece.rgb, piece.a * 0.94);
+	}
+	float lies = texture(topping, turned(at, -swirl * 0.8) * 0.5 + 0.5).r;
+	float over = 0.0;
+	if (lies > 0.004) {
+		float speck = frost_hash(ivec3(floor(vec3(at * 150.0, 3.0))));
+		float grains = smoothstep(-0.12, 0.12, lies * 1.35 - 0.12 - speck * 0.75 + 0.12 * a);
+		float wet = smoothstep(0.08, 0.75, lies + 0.25 * b * lies);
+		over = mix(wet * 0.85, grains, topping_grain);
+		albedo = mix(albedo, topping_color * (0.88 + 0.24 * speck * topping_grain), over);
+	}
 	ALBEDO = albedo;
-	ROUGHNESS = mix(0.8, 0.2, smoothed);
-	SPECULAR = mix(0.3, 0.55, smoothed);
+	ROUGHNESS = mix(mix(0.8, 0.2, smoothed), 0.95, over * topping_grain);
+	// (On dark batter the same sheen would look like a grey film.)
+	SPECULAR = mix(0.3, 0.55, smoothed) * mix(0.35, 1.0, smoothstep(0.04, 0.4, dot(albedo, vec3(0.3333))));
 	SSS_STRENGTH = 0.25;
 }

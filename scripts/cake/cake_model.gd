@@ -114,6 +114,17 @@ func replace_tier(tier: TierData) -> void:
 	tiers_changed.emit()
 
 
+## What the tier is baked from. An empty flavour is the plain sponge.
+func set_flavour(tier_id: int, flavour: StringName, sponge: Color, filling: Color) -> void:
+	var tier: TierData = tier_by_id(tier_id)
+	if tier == null:
+		return
+	tier.flavour = flavour
+	tier.sponge = sponge
+	tier.filling = filling
+	tiers_changed.emit()
+
+
 func set_coat(tier_id: int, color: Color, coated: bool, smoothness: float, animate: bool, shine: float = 0.0, style: StringName = &"") -> void:
 	var tier: TierData = tier_by_id(tier_id)
 	if tier == null:

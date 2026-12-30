@@ -272,6 +272,10 @@ Containers, clutter, mixers and oven (`Pantry`, `HandMixer`, `StandMixer`,
 `BakeryOven`): pictures in `../baking_before_after.jpg` and `../mixers.jpg`,
 how they are made in `../STORY_NOTES.md`.
 
+Placeholders for the flavours (`ShelfThings`, `pantry_step.gd`, `recipe_book.gd`,
+picture `../flavours.jpg`): pantry cupboard, jam jars, cookbooks, sprinkle jar,
+sieve, recipe book and cake slice. They fit the style but want a final version.
+
 ## Bakery room
 
 ![Bakery room](sheet_kitchen.jpg)

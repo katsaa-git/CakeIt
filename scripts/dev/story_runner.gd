@@ -6,6 +6,8 @@ extends RefCounted
 ##   --scenario=story --start=menu [--from=<step>] [--only=true] --shots=<folder>
 ## `from` starts at that step of the first order; `only` stops after it, and
 ## `--heaped=true` leaves the flour heaped, and `--mixer=hand_mixer` (or stand_mixer) mixes with that one.
+## `--order=2` plays the second order, `--recipe=confetti` bakes that (from the
+## book when it is a "surprise me" order).
 
 var runner: DevRunner
 var main: Node3D
@@ -94,6 +96,9 @@ func prepare(step: StringName) -> void:
 	progress.folder = story.progress.folder
 	progress.reset()
 	progress.step = step
+	progress.order_index = int(str(runner.args.get("order", "1"))) - 1
+	if step != &"choose":
+		progress.recipe = StringName(str(runner.args.get("recipe", "")))
 	if runner.args.has("mixer"):
 		progress.gain(StringName(str(runner.args["mixer"])))
 	progress.save()
@@ -185,6 +190,8 @@ func play() -> void:
 		return
 	var steps: Array[StringName] = StoryProgress.STEPS.slice(StoryProgress.STEPS.find(from))
 	for step in steps:
+		if step != from and story.progress.skips(step):
+			continue
 		if not await until("the Story comes to %s" % step, func() -> bool: return story.progress.step == step):
 			return
 		var start: int = Time.get_ticks_msec()
@@ -195,7 +202,7 @@ func play() -> void:
 		print("STORY %s took %.1f s, %.0f fps" % [step, seconds, float(Engine.get_frames_drawn() - drawn) / seconds])
 		if only or runner._input_failures > 0:
 			return
-	runner._expect(story.progress.is_finished(), "the order is done")
+	runner._expect(story.progress.is_finished() or story.progress.order_index > int(str(runner.args.get("order", "1"))) - 1, "the order is done")
 	await wait(50)
 	shot("n_end")
 
@@ -220,6 +227,166 @@ func _play_meet() -> void:
 	await wait(60)
 	shot("b_customer_2")
 	await click_on(story.ui, "Accept")
+
+
+func _play_choose() -> void:
+	var book: RecipeBook = story.ui.book
+	await until("the book is open", func() -> bool: return UiMotion.is_open(book))
+	await wait(50)
+	shot("b_book_1")
+	var asked: StringName = story.progress.order().recipe
+	var wanted := StringName(str(runner.args.get("recipe", asked if asked != &"" else &"chocolate")))
+	runner._expect(asked == &"" or book.recipes[book.shown].id == asked, "the book is open at what was asked for")
+	# Every tab, and back to the one that is baked.
+	for each in book.recipes.duplicate():
+		await click_on(book, "Tab_%s" % each.id)
+		await wait(8)
+		if each == book.recipes[1]:
+			shot("b_book_turning")
+		await until("the page has turned", func() -> bool: return book._turning < 0.0)
+		await wait(12)
+		runner._expect(book.recipes[book.shown] == each, "the book is open at %s" % each.id)
+		runner._expect(book._go.disabled == (asked != &"" and asked != each.id), "%s can be baked only if nobody asked for another" % each.id)
+		shot("b_book_%s" % each.id)
+	await click_on(book, "Tab_%s" % wanted)
+	await wait(4)
+	await until("the page has turned", func() -> bool: return book._turning < 0.0)
+	await wait(10)
+	await click_on(book, "BakeThis")
+	runner._expect(story.progress.recipe == wanted, "%s is picked" % wanted)
+
+
+func _play_pantry() -> void:
+	await _working()
+	await wait(12)
+	shot("b_pantry_0")
+	var step: BakeStep = stage.step
+	var shelves: ItemPlace = step.get("shelves")
+	await until("the doors are open", func() -> bool: return shelves.choosing)
+	await wait(20)
+	shot("b_pantry_1")
+	for item in shelves.items:
+		runner._send_motion(_middle(shelves, item), Vector2.ZERO, 0)
+		await wait(8)
+		runner._expect(shelves.hovered == item, "%s can be pointed at" % item.ingredient.id)
+		runner._expect(item.needed == step.recipe.from_pantry().has(item.ingredient.id), "only what is needed stands forward")
+	await wait(12)
+	shot("b_pantry_2_hover")
+	for item in shelves.items:
+		if item.needed:
+			await runner._click(_middle(shelves, item))
+			await wait(26)
+			shot("b_pantry_3_%s" % item.ingredient.id)
+			await wait(30)
+	shot("b_pantry_4_tray")
+	await _done(&"pantry")
+
+
+func _play_special() -> void:
+	await _working()
+	var step: BakeStep = stage.step
+	for k in range(step.recipe.signature.size()):
+		var kind: StringName = step.recipe.signature[k]
+		await until("%s begins" % kind, func() -> bool: return int(step.get("_index")) == k)
+		var act: SignatureAct = step.get("act")
+		await call("_act_" + String(kind), act)
+		await until("%s is done" % kind, func() -> bool: return act.item.used, 6.0)
+		await wait(6)
+		shot("d_special_%s_9" % kind)
+	await _done(&"special")
+
+
+func _over_bowl(act: SignatureAct, x: float, z: float) -> Vector2:
+	return screen(act.counter.top.to_global(Vector3(x, act.level(), z)))
+
+
+func _act_splash(act: SignatureAct) -> void:
+	await until("the bottle is in the hand", func() -> bool: return act.up >= 1.0)
+	runner._send_motion(_over_bowl(act, 0.2, 0.2), Vector2.ZERO, 0)
+	await wait(40)
+	shot("d_special_splash_1")
+	var before: Vector2 = _over_bowl(act, 0.2, 0.2)
+	await button(before, true)
+	var start: int = Time.get_ticks_msec()
+	var taken: bool = false
+	while not bool(act.get("_done")) and Time.get_ticks_msec() - start < 6000:
+		var t: float = float(Time.get_ticks_msec() - start) / 1000.0
+		var at: Vector2 = _over_bowl(act, cos(t * 2.0) * 0.4, sin(t * 2.0) * 0.4)
+		await glide(at, before)
+		before = at
+		if t > 0.9 and not taken:
+			taken = true
+			shot("d_special_splash_2")
+	await button(before, false)
+	await wait(20)
+	shot("d_special_splash_3")
+
+
+func _act_sift(act: SignatureAct) -> void:
+	var scoop: ScoopStation = act.get("_scoop")
+	await until("the cup is in the hand", func() -> bool: return scoop.phase == ScoopStation.Phase.SCOOP)
+	await wait(35)
+	var tin: Vector2 = screen(act.counter.top.to_global(scoop.get("_mouth")))
+	runner._send_motion(tin, Vector2.ZERO, 0)
+	await wait(12)
+	shot("d_special_sift_1")
+	await button(tin, true)
+	await until("it is full", func() -> bool: return int(act.get("phase")) > 0)
+	await button(tin, false)
+	await wait(52)
+	shot("d_special_sift_2_fill")
+	await until("it can be shaken", func() -> bool: return int(act.get("phase")) == 2)
+	await wait(20)
+	var start: int = Time.get_ticks_msec()
+	var before: Vector2 = _over_bowl(act, 0.0, 0.0)
+	var pictures: Array = [0.85, 0.5, 0.15]
+	while int(act.get("phase")) == 2 and Time.get_ticks_msec() - start < 14000:
+		var t: float = float(Time.get_ticks_msec() - start) / 1000.0
+		var at: Vector2 = _over_bowl(act, sin(t * 11.0) * 0.6, 0.25 * sin(t * 1.3))
+		runner._send_motion(at, at - before, 0)
+		await runner.get_tree().process_frame
+		before = at
+		if not pictures.is_empty() and float(act.get("left")) < float(pictures[0]):
+			shot("d_special_sift_3_left_%d" % int(float(pictures.pop_front()) * 100.0))
+	print("STORY   shaking took %.1f s" % (float(Time.get_ticks_msec() - start) / 1000.0))
+	await wait(25)
+	shot("d_special_sift_4_last")
+
+
+func _act_fold(act: SignatureAct) -> void:
+	await until("the jar is in the hand", func() -> bool: return act.up >= 1.0)
+	var before: Vector2 = _over_bowl(act, 0.3, 0.0)
+	runner._send_motion(before, Vector2.ZERO, 0)
+	await wait(25)
+	await button(before, true)
+	var start: int = Time.get_ticks_msec()
+	var taken: bool = false
+	while int(act.get("phase")) == 0 and Time.get_ticks_msec() - start < 6000:
+		var t: float = float(Time.get_ticks_msec() - start) / 1000.0
+		var at: Vector2 = _over_bowl(act, cos(t * 2.6) * 0.5, sin(t * 2.6) * 0.5)
+		await glide(at, before)
+		before = at
+		if t > 1.0 and not taken:
+			taken = true
+			shot("d_special_fold_1_scatter")
+	await button(before, false)
+	await until("the spatula is in the hand", func() -> bool: return int(act.get("phase")) == 2)
+	await wait(25)
+	shot("d_special_fold_2")
+	await button(before, true)
+	start = Time.get_ticks_msec()
+	var pictures: Array = [1, 3]
+	while int(act.get("phase")) == 2 and Time.get_ticks_msec() - start < 14000:
+		var t: float = float(Time.get_ticks_msec() - start) / 1000.0
+		var at: Vector2 = _over_bowl(act, sin(t * 4.0) * 0.85, cos(t * 1.4) * 0.5)
+		await glide(at, before)
+		before = at
+		if not pictures.is_empty() and int(act.get("folds")) >= int(pictures[0]):
+			shot("d_special_fold_3_%d" % int(pictures.pop_front()))
+	await button(before, false)
+	print("STORY   folding took %.1f s" % (float(Time.get_ticks_msec() - start) / 1000.0))
+	await wait(20)
+	shot("d_special_fold_4")
 
 
 func _working() -> bool:
@@ -285,7 +452,7 @@ func _play_measure() -> void:
 	await _done(&"measure")
 
 
-func _middle(counter: KitchenCounter, item: CounterItem) -> Vector2:
+func _middle(counter: ItemPlace, item: CounterItem) -> Vector2:
 	return screen(counter.top.to_global(item.foot.lerp(item.top, 0.55)))
 
 
@@ -616,15 +783,22 @@ func _play_decorate() -> void:
 	var order: OrderDefinition = story.progress.order()
 	var model: CakeModel = context.model
 	var tier: TierData = model.tiers[0]
-	runner._expect(tier.flavour == order.recipe and tier.layers == order.layers and is_equal_approx(tier.radius, order.radius), "the cake is the one that was baked")
+	runner._expect(tier.flavour == story.progress.baking().id and tier.layers == order.layers and is_equal_approx(tier.radius, order.radius), "the cake is the one that was baked")
 	if runner.args.has("plain"):
 		await click_on(story.ui, "HandOver")
 		await wait(20)
 		shot("i_decorate_ask")
 		await click_on(main.get("hud"), "Yes")
 		return
-	# Pink coat, a border, strawberries: with the starter shelf.
-	context.set_color(Color("f7b6c4"))
+	# What was wished for, with the starter shelf.
+	var coat := Color("f7b6c4")
+	var berry := Content.decoration(&"strawberry") as DecorationDefinition
+	for wish in order.wishes:
+		if wish.kind == OrderWish.Kind.COAT_COLOR:
+			coat = wish.color
+		elif wish.kind == OrderWish.Kind.DECORATION:
+			berry = Content.decoration(wish.id) as DecorationDefinition
+	context.set_color(coat)
 	(main.get("tools") as ToolController).select_tool(&"coat")
 	await wait(10)
 	await runner._click(runner._front_of(context, tier, 0.5))
@@ -636,7 +810,6 @@ func _play_decorate() -> void:
 	context.set_color(Color("fff6e9"))
 	context.commands.run(AddStrokeCommand.new(WindowCake._ring(model, tier, tier.height, tier.radius - 0.1, &"shell_border", Color("fff6e9"), 1)))
 	(main.get("tools") as ToolController).select_tool(&"decorate")
-	var berry := Content.decoration(&"strawberry") as DecorationDefinition
 	for k in range(5):
 		var a: float = TAU * float(k) / 5.0
 		((main.get("tools") as ToolController).tools[&"decorate"] as DecorationTool).place_one(berry, tier.id, Vector3(cos(a) * 0.6, tier.height, sin(a) * 0.6), Vector3.UP)

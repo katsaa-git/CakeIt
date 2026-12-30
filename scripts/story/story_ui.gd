@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal letter_read
 signal talk_done
+signal recipe_picked(id: StringName)
 signal paid
 signal finished_closed
 signal menu_wanted
@@ -13,6 +14,7 @@ signal menu_wanted
 const PLACEHOLDER: String = "Placeholder text"
 
 var card: OrderCard
+var book: RecipeBook
 
 var _root: Control
 var _letter: ShopSign
@@ -59,6 +61,11 @@ func setup() -> void:
 	_build_baking()
 	_build_talk()
 	_build_letter()
+	book = RecipeBook.new()
+	_root.add_child(book)
+	book.setup()
+	book.turned.connect(func() -> void: audio.play(&"page", -6.0))
+	book.picked.connect(func(id: StringName) -> void: recipe_picked.emit(id))
 	_build_slip()
 	_build_end()
 	# In front of the customer, who takes every other click.
@@ -67,7 +74,7 @@ func setup() -> void:
 
 
 func hide_all() -> void:
-	for each: Control in [_letter, _talk, _slip, _end, _hint, _menu, card]:
+	for each: Control in [_letter, _talk, _slip, _end, _hint, _menu, card, book]:
 		each.visible = false
 
 
@@ -320,6 +327,13 @@ func _build_baking() -> void:
 	_menu.offset_bottom = 62.0
 	_menu.pressed.connect(func() -> void: menu_wanted.emit())
 	_root.add_child(_menu)
+
+
+## Grandmother's recipe book, open at what was asked for.
+func show_book(order: OrderDefinition, recipes: Array[RecipeDefinition]) -> void:
+	audio.play(&"page", -4.0, 0.85)
+	book.show_recipes(recipes, order.recipe, StoryContent.customer(order.customer).display_name)
+	UiMotion.pop_in(book)
 
 
 func show_menu_button(on: bool) -> void:

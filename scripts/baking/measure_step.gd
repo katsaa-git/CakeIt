@@ -37,7 +37,8 @@ func press() -> void:
 	if not item.needed:
 		counter.shake(item)
 		stage.play(&"tock", -12.0, 1.1)
-		stage.hint_changed.emit("No %s in this one" % item.ingredient.display_name.to_lower())
+		var called: String = item.ingredient.display_name.to_lower()
+		stage.hint_changed.emit("The %s will have its turn once it's mixed" % called if item.later else "No %s in this one" % called)
 		return
 	counter.choosing = false
 	station = MeasureStation.of(item.ingredient.kind)

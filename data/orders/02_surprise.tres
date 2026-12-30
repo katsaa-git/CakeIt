@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="OrderDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/order_definition.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/story/order_wish.gd" id="2"]
+
+[sub_resource type="Resource" id="Cream"]
+script = ExtResource("2")
+kind = 0
+text = "Cream frosting"
+color = Color(1, 0.965, 0.89, 1)
+
+[sub_resource type="Resource" id="Border"]
+script = ExtResource("2")
+kind = 2
+text = "A piped border"
+amount = 8
+
+[sub_resource type="Resource" id="Daisies"]
+script = ExtResource("2")
+kind = 1
+text = "At least 3 daisies"
+id = &"daisy"
+amount = 3
+
+[resource]
+script = ExtResource("1")
+id = &"spring_surprise"
+sort_order = 20
+season = &"spring"
+placeholder = true
+customer = &"second_customer"
+hello = PackedStringArray("Morning! Nothing but bills today, sorry.", "Rosa has been telling everybody about that cake. Everybody.", "Could you make one for the sorting office? I can never choose, so surprise me.", "Something plain and pretty on the outside, with a few daisies. What is inside is up to you.")
+accept = "Leave it to me"
+thanks = "Marvellous. I will finish my round and come back."
+card = "Cream, with a piped border and daisies"
+delighted = PackedStringArray("Now that is worth walking up the hill for.", "Nobody will sort a single letter until it is gone.", "I would never have picked that. It is perfect.")
+satisfied = PackedStringArray("That will cheer them up no end.", "Thank you. I will carry it very, very flat.")
+recipe = &""
+radius = 1.3
+height = 1.05
+layers = 3
+wishes = Array[ExtResource("2")]([SubResource("Cream"), SubResource("Border"), SubResource("Daisies")])
+price = 45
+tip = 15
+care_bonus = 10
