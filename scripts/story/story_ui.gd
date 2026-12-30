@@ -46,6 +46,8 @@ var _slip: PanelContainer
 var _slip_rows: VBoxContainer
 var _slip_title: Label
 var _end: ShopSign
+## For playtesting: bake for the last customer again (debug builds only).
+signal again_wanted
 var audio: AudioManager
 
 
@@ -442,6 +444,11 @@ func _build_end() -> void:
 	button.name = "EndToMenu"
 	button.pressed.connect(func() -> void: finished_closed.emit())
 	column.add_child(button)
+	if OS.is_debug_build():
+		var again := _button("Testing: bake another cake")
+		again.name = "BakeAgain"
+		again.pressed.connect(func() -> void: again_wanted.emit())
+		column.add_child(again)
 
 
 func show_end() -> void:

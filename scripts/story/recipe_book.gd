@@ -6,6 +6,8 @@ extends Control
 
 signal picked(id: StringName)
 signal turned
+## The button for playtesting was pressed (debug builds only).
+signal everything_wanted
 
 const SIZE := Vector2(1080.0, 640.0)
 const COVER := Color(0.42, 0.25, 0.2)
@@ -28,6 +30,7 @@ var _how: Label
 var _note: Label
 var _go: Button
 var _tabs: VBoxContainer
+var _all: Button
 ## A page on its way over: 0 lies on the right, 1 on the left.
 var _turning: float = -1.0
 var _back: bool = false
@@ -58,6 +61,12 @@ func setup() -> void:
 	leaf.set_anchors_preset(Control.PRESET_FULL_RECT)
 	leaf.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(leaf)
+	if OS.is_debug_build():
+		_all = PaperSlip.button("Testing: show all cakes")
+		_all.name = "AllCakes"
+		_all.position = Vector2(82.0, SIZE.y + 14.0)
+		_all.pressed.connect(func() -> void: everything_wanted.emit())
+		add_child(_all)
 
 
 func _build_left() -> void:
@@ -177,7 +186,7 @@ static func _gap(tall: float) -> Control:
 
 ## For playtesting: every recipe there is, whatever was asked for.
 func open_everything() -> void:
-	if not UiMotion.is_open(self) or _turning >= 0.0:
+	if _turning >= 0.0:
 		return
 	var everything: Array[RecipeDefinition] = []
 	everything.assign(StoryContent.all(&"recipes"))
@@ -197,6 +206,8 @@ func show_recipes(all: Array[RecipeDefinition], asked: StringName, who: String) 
 	for child in _tabs.get_children():
 		_tabs.remove_child(child)
 		child.queue_free()
+	if _all != null:
+		_all.visible = recipes.size() < StoryContent.all(&"recipes").size() or asked != &""
 	shown = 0
 	for i in range(recipes.size()):
 		if recipes[i].id == asked:

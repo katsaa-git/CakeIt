@@ -206,8 +206,11 @@ func play() -> void:
 	await wait(50)
 	shot("n_end")
 	if runner.args.has("every") and story.progress.is_finished():
-		await _press_k()
-		runner._expect(await until("K brings the last customer back", func() -> bool: return UiMotion.is_open(story.ui.book)), "K works after the last order")
+		await click_on(story.ui, "BakeAgain")
+		runner._expect(await until("the last customer is back", func() -> bool: return UiMotion.is_open(story.ui.book)), "another cake can be baked after the last order")
+		await wait(40)
+		shot("n_again")
+		runner._expect(story.ui.book.recipes.size() == StoryContent.all(&"recipes").size() and not story.ui.book._go.disabled, "and it can be any of them")
 
 
 func _press_k() -> void:
@@ -247,9 +250,14 @@ func _play_choose() -> void:
 	shot("b_book_1")
 	var asked: StringName = story.progress.order().recipe
 	if runner.args.has("every"):
-		await _press_k()
+		# (The button, or K.)
+		if runner.args["every"] == "key":
+			await _press_k()
+		else:
+			await click_on(book, "AllCakes")
+			await wait(20)
 		asked = &""
-		runner._expect(book.recipes.size() == StoryContent.all(&"recipes").size(), "K shows every recipe")
+		runner._expect(book.recipes.size() == StoryContent.all(&"recipes").size(), "every recipe is there")
 		shot("b_book_2_every")
 	var wanted := StringName(str(runner.args.get("recipe", asked if asked != &"" else &"chocolate")))
 	runner._expect(asked == &"" or book.recipes[book.shown].id == asked, "the book is open at what was asked for")

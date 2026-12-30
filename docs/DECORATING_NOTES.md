@@ -9,7 +9,7 @@ to extend it, and what still needs work. Newest milestone first in the log.
 user's playtest. Read `docs/STORY_NOTES.md` first.**
 
 The project is `C:\Users\celia\CakeGame\CakeIt` (GitHub `katsaa-git/CakeIt`,
-branch `main`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.exe`
+branch: see `CLAUDE.md`). Godot is at `C:\Users\celia\CakeGame\Godot_v4.7.2-stable_win64.exe`
 (use the `_console` one from a terminal).
 
 **The plan now has numbered milestones** (they replace the old G and H):

@@ -42,6 +42,8 @@ func setup(main: Node3D, folder: String) -> void:
 	ui.recipe_picked.connect(_on_recipe_picked)
 	ui.paid.connect(_on_paid)
 	ui.menu_wanted.connect(func() -> void: menu_wanted.emit())
+	ui.book.everything_wanted.connect(_open_for_testing)
+	ui.again_wanted.connect(_open_for_testing)
 	ui.finished_closed.connect(func() -> void: menu_wanted.emit())
 	ui.card.hand_over.connect(_ask_hand_over)
 	_context.commands.changed.connect(func(_c: CakeCommand, _d: int) -> void: _refresh_card())
@@ -137,6 +139,8 @@ func _show_step(at_once: bool) -> void:
 		&"choose":
 			_quiet_bakery()
 			ui.show_book(order, stage.open_recipes)
+			if _all_flavours:
+				ui.book.open_everything()
 		&"intro":
 			_quiet_bakery()
 			ui.show_letter(load(INTRO) as StoryIntro)
@@ -303,15 +307,20 @@ func _process(_delta: float) -> void:
 		ui.card.modulate.a = 1.0
 
 
-## While the seasons are not there yet: K in the recipe book opens every flavour
-## (whatever was asked for), and after the last order it brings that customer
-## back. Only when the game is started from the editor.
+## While the seasons are not there yet: a button in the recipe book (or K)
+## opens every flavour, whatever was asked for, and one after the last order
+## brings that customer back. Not in a released game.
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not _active or not OS.is_debug_build() or not event.is_pressed() or event.is_echo() or (event as InputEventKey).keycode != KEY_K:
 		return
+	_open_for_testing()
+
+
+func _open_for_testing() -> void:
 	if progress.is_finished():
 		progress.order_index = StoryContent.all(&"orders").size() - 1
 		progress.step = &"choose"
+		_all_flavours = true
 		ui.hide_all()
 		_show_step(false)
 	elif progress.step == &"choose":

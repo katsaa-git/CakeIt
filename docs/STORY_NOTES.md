@@ -11,8 +11,8 @@ customers and orders without code. Decorating itself: `DECORATING_NOTES.md`.
 | B. One whole order, with all six baking steps | Done |
 | B2. Mixing and baking rebuilt after the user's feedback (props, butter, eggs, mixers, oven, kitchen upgrades) | Done |
 | B3. The lived-in kitchen: one counter by hand, new eggs and flour, detailed mixers, paper instead of cards | Done, not playtested yet |
-| D1. Cake flavours, part 1: recipe book, pantry, signature steps, vanilla, chocolate and confetti, flavours in Sandbox | Done. **Stopped here for the user's playtest** |
-| D2. Lemon blueberry, gluten-free, carrot, marble, red velvet | Waits for the playtest |
+| D1. Cake flavours, part 1: recipe book, pantry, signature steps, vanilla, chocolate and confetti, flavours in Sandbox | Done |
+| D2. Lemon blueberry, gluten-free, carrot, marble, red velvet | Done. **Stopped here for the user's playtest** |
 | C. Polish after feedback, two more orders, quick bake | Not started |
 
 **All Story words are placeholders** (Rosa, the letter, the order) until the
@@ -106,8 +106,9 @@ still to come from the user: `RecipeDefinition.stats` is empty and nothing reads
 - **Marble:** `MarblePattern` is a picture of where the dark batter is. The skewer
   moves the *places*, not the colours, so fine lines stay crisp. It is saved in
   `touches["pattern"]` (about 2 KB) and shows in the tin, the oven and every cut.
-- **Playtest key:** in the recipe book, **K** opens every flavour, whatever was
-  asked for. On "Closed for today", K brings the last customer back at the book.
+- **For playtesting:** "Testing: show all cakes" under the recipe book (or **K**)
+  opens every flavour, whatever was asked for. "Testing: bake another cake" on
+  "Closed for today" brings the last customer back at the book.
   Debug builds only (`OS.is_debug_build`).
 - **The book** (`RecipeBook`) opens at what the customer asked for, and only that
   can be baked. An order with an empty `recipe` is "surprise me": any open one.
@@ -263,7 +264,7 @@ does not exist in an exported release build.
   `--mixer=hand_mixer` or `stand_mixer` mixes with that.
   It prints seconds and frames per second for each step.
 - `--order=2` plays the second order, `--recipe=confetti` bakes that one.
-  `--every=true` presses K in the book, so any recipe can be baked for any order;
+  `--every=true` clicks "show all cakes" (`--every=key`: presses K), so any recipe can be baked for any order;
   `--folds=9` folds blueberries until they are ribbons.
 - `--heaped=true` tips the flour in heaped. `--from=mix --only=true --cost=true`
   prints what each material of a step costs the graphics card.
