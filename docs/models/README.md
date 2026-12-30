@@ -308,3 +308,14 @@ sieve, recipe book and cake slice. They fit the style but want a final version.
 | Heart and square tiers | **New** | Same plump edges as the round one; piping, drips and ribbons follow them. |
 | Fondant, marble, glaze, velvet, ombré coats | **New** | See `docs/shapes_coats_stands.jpg`. |
 | Cake stands | **New** | Blush scallop (as before), mint milk glass, gilded pearl, marble and brass, walnut, baker's turntable. |
+
+## Cake flavours, part 2 (December 2026)
+
+First versions, in the style of the kitchen; all of them may get final artwork.
+
+| Model | Rating | Why |
+| --- | --- | --- |
+| Carrots, peel, box grater, peeler | **New** | Skin comes off in strips (`rind.gdshader`), the carrot gets shorter, shreds pile up. |
+| Lemons, fine grater | **New** | Dimpled skin that wears off in patches down to the pith. |
+| Blueberry punnet | **New** | Chip-wood basket; berries with a crown and a dusty bloom. |
+| Flour bag, black cocoa, red bottle | **New** | Paper bag with a rolled top; the other two are recoloured. |

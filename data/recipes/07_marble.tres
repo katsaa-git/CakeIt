@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"marble"
+display_name = "Marble cake with vanilla cream"
+short_name = "Marble"
+sort_order = 70
+season = &"autumn"
+about = "One dark, one pale. Draw through them once or twice, and then leave well alone."
+signature = Array[StringName]([&"halve", &"sift"])
+specials = Array[StringName]([&"black_cocoa", &"black_cocoa"])
+ingredients = Array[StringName]([&"butter", &"sugar", &"eggs", &"flour", &"milk"])
+marks = PackedFloat32Array(0.45, 0.55, 0.5, 0.66, 0.52)
+eggs = 2
+oven = 180
+plain_batter = Color(0.985, 0.905, 0.74, 1)
+batter = Color(0.985, 0.905, 0.74, 1)
+batter_steps = PackedColorArray(0.985, 0.905, 0.74, 1, 0.2, 0.135, 0.11, 1)
+marbled = true
+second_batter = Color(0.2, 0.135, 0.11, 1)
+second_sponge = Color(0.25, 0.165, 0.13, 1)
+sponge = Color(0.945, 0.8, 0.57, 1)
+filling_name = "vanilla cream"
+filling = Color(0.985, 0.94, 0.85, 1)

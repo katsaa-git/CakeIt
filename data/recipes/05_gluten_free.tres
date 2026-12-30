@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"gluten_free"
+display_name = "Gluten-free sponge with raspberry cream"
+short_name = "Gluten-free"
+sort_order = 50
+season = &"summer"
+about = "For Edith, who had missed cake for years. The other flour, and nobody will know."
+signature = Array[StringName]([&"splash"])
+specials = Array[StringName]([&"vanilla"])
+ingredients = Array[StringName]([&"butter", &"sugar", &"eggs", &"gluten_free_flour", &"milk"])
+marks = PackedFloat32Array(0.45, 0.55, 0.5, 0.66, 0.52)
+eggs = 2
+oven = 180
+plain_batter = Color(0.98, 0.9, 0.735, 1)
+batter = Color(0.965, 0.87, 0.69, 1)
+sponge = Color(0.925, 0.79, 0.57, 1)
+filling_name = "raspberry cream"
+filling = Color(0.93, 0.6, 0.66, 1)

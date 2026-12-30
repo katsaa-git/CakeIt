@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lemon_blueberry"
+display_name = "Lemon blueberry cake with lemon cream"
+short_name = "Lemon blueberry"
+sort_order = 40
+season = &"summer"
+about = "Fold gently for whole berries, or on and on for purple ribbons. She never could decide."
+signature = Array[StringName]([&"zest", &"berries"])
+specials = Array[StringName]([&"lemon", &"blueberries"])
+ingredients = Array[StringName]([&"butter", &"sugar", &"eggs", &"flour", &"milk"])
+marks = PackedFloat32Array(0.45, 0.55, 0.5, 0.66, 0.52)
+eggs = 2
+oven = 180
+plain_batter = Color(0.985, 0.905, 0.74, 1)
+batter = Color(0.93, 0.83, 0.75, 1)
+batter_steps = PackedColorArray(0.985, 0.9, 0.62, 1, 0.93, 0.83, 0.75, 1)
+berries = 0.85
+juice = Color(0.45, 0.27, 0.52, 1)
+sponge = Color(0.955, 0.83, 0.55, 1)
+filling_name = "lemon cream"
+filling = Color(0.99, 0.94, 0.74, 1)

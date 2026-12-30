@@ -205,6 +205,17 @@ func play() -> void:
 	runner._expect(story.progress.is_finished() or story.progress.order_index > int(str(runner.args.get("order", "1"))) - 1, "the order is done")
 	await wait(50)
 	shot("n_end")
+	if runner.args.has("every") and story.progress.is_finished():
+		await _press_k()
+		runner._expect(await until("K brings the last customer back", func() -> bool: return UiMotion.is_open(story.ui.book)), "K works after the last order")
+
+
+func _press_k() -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_K
+	key.pressed = true
+	Input.parse_input_event(key)
+	await wait(20)
 
 
 func _play_intro() -> void:
@@ -235,6 +246,11 @@ func _play_choose() -> void:
 	await wait(50)
 	shot("b_book_1")
 	var asked: StringName = story.progress.order().recipe
+	if runner.args.has("every"):
+		await _press_k()
+		asked = &""
+		runner._expect(book.recipes.size() == StoryContent.all(&"recipes").size(), "K shows every recipe")
+		shot("b_book_2_every")
 	var wanted := StringName(str(runner.args.get("recipe", asked if asked != &"" else &"chocolate")))
 	runner._expect(asked == &"" or book.recipes[book.shown].id == asked, "the book is open at what was asked for")
 	# Every tab, and back to the one that is baked.
@@ -290,7 +306,7 @@ func _play_special() -> void:
 		await until("%s begins" % kind, func() -> bool: return int(step.get("_index")) == k)
 		var act: SignatureAct = step.get("act")
 		await call("_act_" + String(kind), act)
-		await until("%s is done" % kind, func() -> bool: return act.item.used, 6.0)
+		await until("%s is done" % kind, func() -> bool: return act.item.used or not act.last_use, 6.0)
 		await wait(6)
 		shot("d_special_%s_9" % kind)
 	await _done(&"special")
@@ -387,6 +403,88 @@ func _act_fold(act: SignatureAct) -> void:
 	print("STORY   folding took %.1f s" % (float(Time.get_ticks_msec() - start) / 1000.0))
 	await wait(20)
 	shot("d_special_fold_4")
+
+
+## Holds the button and moves as `at` says, until `enough`.
+func _hold_while(enough: Callable, at: Callable, most: float, pictures: Dictionary = {}, share: Callable = Callable()) -> void:
+	var before: Vector2 = at.call(0.0)
+	runner._send_motion(before, Vector2.ZERO, 0)
+	await wait(12)
+	await button(before, true)
+	var start: int = Time.get_ticks_msec()
+	var left: Array = pictures.keys()
+	while not bool(enough.call()) and Time.get_ticks_msec() - start < int(most * 1000.0):
+		var t: float = float(Time.get_ticks_msec() - start) / 1000.0
+		var now: Vector2 = at.call(t)
+		await glide(now, before)
+		before = now
+		if not left.is_empty() and (float(share.call()) if share.is_valid() else t) >= float(left[0]):
+			shot(pictures[left.pop_front()])
+	await button(before, false)
+	runner._expect(bool(enough.call()), "the work gets done in time")
+	print("STORY   that took %.1f s" % (float(Time.get_ticks_msec() - start) / 1000.0))
+
+
+func _act_drops(act: SignatureAct) -> void:
+	await until("the bottle is in the hand", func() -> bool: return act.up >= 1.0)
+	await _hold_while(func() -> bool: return int(act.get("_fallen")) >= 9, func(t: float) -> Vector2: return _over_bowl(act, cos(t * 2.4) * 0.5, sin(t * 2.4) * 0.45), 6.0, {0.9: "d_special_drops_1", 1.7: "d_special_drops_2"})
+	await wait(40)
+	shot("d_special_drops_3")
+
+
+func _act_halve(act: SignatureAct) -> void:
+	await until("the bowl is in the hand", func() -> bool: return act.up >= 1.0)
+	await wait(20)
+	shot("d_special_halve_1")
+	await _hold_while(func() -> bool: return bool(act.get("_done")), func(_t: float) -> Vector2: return screen(act.counter.top.to_global(KitchenCounter.SECOND + Vector3(0.0, 0.8, 0.0))), 5.0, {1.0: "d_special_halve_2"})
+
+
+func _act_zest(act: SignatureAct) -> void:
+	await until("the lemon is in the hand", func() -> bool: return bool(act.get("_ready_to_rub")))
+	await _hold_while(func() -> bool: return float(act.get("left")) <= 0.0, func(t: float) -> Vector2: return screen(act.to_global(Vector3(sin(t * 8.0) * 0.9, 1.32, 0.0))), 10.0, {0.4: "d_special_zest_1", 0.85: "d_special_zest_2"}, func() -> float: return 1.0 - float(act.get("left")))
+	await wait(25)
+	shot("d_special_zest_3")
+
+
+## `--folds=9`: until they are ribbons; otherwise they stay whole.
+func _act_berries(act: SignatureAct) -> void:
+	await until("the punnet is in the hand", func() -> bool: return act.up >= 1.0)
+	await _hold_while(func() -> bool: return int(act.get("phase")) > 0, func(t: float) -> Vector2: return _over_bowl(act, cos(t * 2.6) * 0.5, sin(t * 2.6) * 0.5), 6.0, {1.2: "d_special_berries_1"})
+	await until("the spatula is in the hand", func() -> bool: return int(act.get("phase")) == 2)
+	await wait(20)
+	shot("d_special_berries_2")
+	var many: int = int(str(runner.args.get("folds", "3")))
+	await _hold_while(func() -> bool: return int(act.get("folds")) >= many or int(act.get("phase")) > 2, func(t: float) -> Vector2: return _over_bowl(act, sin(t * 4.0) * 0.85, cos(t * 1.4) * 0.5), 14.0, {3.0: "d_special_berries_3", 6.0: "d_special_berries_4"}, func() -> float: return float(act.get("folds")))
+	await wait(20)
+	shot("d_special_berries_5")
+	await until("letting go is enough", func() -> bool: return int(act.get("phase")) > 2, 4.0)
+	runner._expect((float(act.get("burst")) >= OrderDefinition.BURST) == (many > 5), "%d folds leave them %.2f burst" % [many, float(act.get("burst"))])
+
+
+func _act_grate(act: SignatureAct) -> void:
+	await until("the peeler is in the hand", func() -> bool: return int(act.get("phase")) == 1)
+	await wait(20)
+	var along := func(t: float) -> Vector2:
+		var carrot: Node3D = act.get("_carrot")
+		return screen(act.to_global(Vector3(carrot.position.x + cos(t * 5.0) * 1.15, 0.5, carrot.position.z)))
+	await _hold_while(func() -> bool: return int(act.get("strip")) >= 5, along, 14.0, {0.3: "d_special_grate_1", 0.5: "d_special_grate_2", 2.0: "d_special_grate_3"})
+	await until("the grater stands", func() -> bool: return int(act.get("phase")) == 3)
+	await wait(12)
+	shot("d_special_grate_4")
+	await _hold_while(func() -> bool: return float(act.get("left")) <= 0.0, func(t: float) -> Vector2: return screen(act.to_global(Vector3(0.1, 0.95 + sin(t * 9.0) * 0.6, 2.33))), 12.0, {0.4: "d_special_grate_5", 0.92: "d_special_grate_6"}, func() -> float: return 1.0 - float(act.get("left")))
+	await wait(48)
+	shot("d_special_grate_7")
+	await wait(70)
+	shot("d_special_grate_8")
+
+
+func _draw_marble(step: BakeStep) -> void:
+	await until("the skewer is in the hand", func() -> bool: return bool(step.get("_drawing")), 6.0)
+	await wait(20)
+	shot("e_pour_5_skewer")
+	await _hold_while(func() -> bool: return float(step.get("_drawn")) >= 11.0, func(t: float) -> Vector2: return screen(Vector3(-1.1 + fmod(t * 0.5, 2.2), 0.6, sin(t * 5.0) * 1.15)), 12.0, {3.0: "e_pour_6_drawn"})
+	await wait(20)
+	shot("e_pour_7_drawn")
 
 
 func _working() -> bool:
@@ -642,17 +740,26 @@ func _play_pour() -> void:
 	await button(before, true)
 	var start: int = Time.get_ticks_msec()
 	var pictures: Array = [1.4, 3.0]
+	var bowls: int = 1
 	while not bool(step.get("_full")) and Time.get_ticks_msec() - start < 12000:
 		var t: float = float(Time.get_ticks_msec() - start) / 1000.0
 		var at: Vector2 = screen(Vector3(cos(t * 1.3) * 0.6, 0.5, sin(t * 1.3) * 0.6))
 		await glide(at, before)
 		before = at
+		if int(step.get("_round")) + 1 > bowls:
+			# (The next bowl: let go and wait for it, as people do.)
+			bowls += 1
+			await button(before, false)
+			await until("the dark bowl comes", func() -> bool: return float(step.get("_up")) >= 1.0)
+			await button(before, true)
 		if not pictures.is_empty() and t > float(pictures[0]):
 			shot("e_pour_%d" % (4 - pictures.size()))
 			pictures.pop_front()
 	await button(before, false)
 	await wait(50)
 	shot("e_pour_4_level")
+	if step.recipe.marbled:
+		await _draw_marble(step)
 	await _done(&"pour")
 
 

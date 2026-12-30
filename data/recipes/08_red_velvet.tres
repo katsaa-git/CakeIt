@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"red_velvet"
+display_name = "Red velvet cake with soft cheese cream"
+short_name = "Red velvet"
+sort_order = 80
+season = &"winter"
+about = "A little cocoa first, then the red. For evenings with snow at the window."
+signature = Array[StringName]([&"sift", &"drops"])
+specials = Array[StringName]([&"cocoa", &"red_colouring"])
+ingredients = Array[StringName]([&"butter", &"sugar", &"eggs", &"flour", &"milk"])
+marks = PackedFloat32Array(0.45, 0.55, 0.5, 0.66, 0.52)
+eggs = 2
+oven = 170
+plain_batter = Color(0.985, 0.905, 0.74, 1)
+batter = Color(0.56, 0.085, 0.075, 1)
+batter_steps = PackedColorArray(0.66, 0.46, 0.33, 1, 0.56, 0.085, 0.075, 1)
+sponge = Color(0.6, 0.13, 0.115, 1)
+filling_name = "soft cheese cream"
+filling = Color(0.99, 0.955, 0.9, 1)

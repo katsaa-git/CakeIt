@@ -400,6 +400,8 @@ func show_slip(result: Dictionary, coins_after: int) -> void:
 		_slip_row("Careful baking", int(result["care"]), false)
 	if int(result.get("tip", 0)) > 0:
 		_slip_row("A happy tip", int(result["tip"]), false)
+	if int(result.get("berries", 0)) > 0:
+		_slip_row("Berries just right", int(result["berries"]), false)
 	_slip_row("In the till", coins_after, true)
 	UiMotion.pop_in(_slip)
 

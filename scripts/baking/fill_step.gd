@@ -38,7 +38,7 @@ func build() -> void:
 	var tray: Node3D = BakeProps.board(Vector2(3.1, 3.1))
 	tray.position = Vector3(SIDE.x, 0.0, SIDE.z)
 	add_child(tray)
-	var material: ShaderMaterial = BakeProps.sponge_material(recipe, 1.0, dense())
+	var material: ShaderMaterial = BakeProps.sponge_material(recipe, 1.0, stage.notes)
 	var thick: float = FillStepMaths.slab_height(order, dense())
 	for i in range(order.layers):
 		var slab := Node3D.new()

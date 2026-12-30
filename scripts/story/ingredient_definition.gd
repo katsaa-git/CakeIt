@@ -17,7 +17,7 @@ enum Home { COUNTER, PANTRY }
 @export var color := Color("fff8ec")
 ## What it is kept in (Pantry.vessel); where that stands: KitchenCounter.PLACES,
 ## and for things from the pantry also PantryStep.PLACES.
-@export_enum("flour_tin", "sugar_jar", "cocoa_tin", "milk_bottle", "vanilla_bottle", "egg_bowl", "butter_dish", "sprinkle_jar") var vessel: String = "sugar_jar"
+@export_enum("flour_tin", "sugar_jar", "cocoa_tin", "milk_bottle", "vanilla_bottle", "egg_bowl", "butter_dish", "sprinkle_jar", "flour_bag", "black_cocoa_tin", "colour_bottle", "carrots", "lemons", "punnet") var vessel: String = "sugar_jar"
 
 
 func validate() -> PackedStringArray:

@@ -196,15 +196,20 @@ func test_heaped_flour_makes_a_slightly_denser_cake() -> void:
 
 
 func test_everything_has_its_place_on_the_counter() -> void:
-	var taken: Array[Vector3] = []
+	for recipe: RecipeDefinition in StoryContent.all(&"recipes"):
+		# (Two things from the pantry may share a place, but never in one cake.)
+		var taken: Array[Vector3] = []
+		for id in recipe.everything():
+			var place: Vector3 = KitchenCounter.PLACES[StoryContent.ingredient(id).vessel][0]
+			for other in taken:
+				check(other.distance_to(place) > 0.6, "%s: %s has its place to itself" % [recipe.id, id])
+			taken.append(place)
 	for each: IngredientDefinition in StoryContent.all(&"ingredients"):
 		check(KitchenCounter.PLACES.has(each.vessel), "%s has a place" % each.id)
 		if each.home == IngredientDefinition.Home.PANTRY:
 			check((load("res://scripts/baking/pantry_step.gd").PLACES as Dictionary).has(each.vessel), "%s has a place in the pantry too" % each.id)
 		var at: Vector3 = KitchenCounter.PLACES[each.vessel][0]
 		check(Vector2(at.x, at.z).length() > MixingBowl.RIM + 0.7, "%s leaves the middle to the bowl" % each.id)
-		check(not taken.has(at), "%s has it to itself" % each.id)
-		taken.append(at)
 		var vessel: Node3D = Pantry.vessel(each)
 		check(vessel != null and vessel.get_child_count() > 0, "%s has something to be kept in" % each.id)
 		vessel.free()
@@ -367,6 +372,70 @@ func test_every_signature_step_exists() -> void:
 		act.free()
 
 
+func test_every_flavour_has_its_season() -> void:
+	var seasons: Dictionary = {}
+	for recipe: RecipeDefinition in StoryContent.all(&"recipes"):
+		seasons.get_or_add(recipe.season, []).append(recipe.id)
+		check(recipe.validate().is_empty(), "%s is complete: %s" % [recipe.id, recipe.validate()])
+		check(recipe.batter_after(recipe.signature.size()) == recipe.batter or recipe.marbled, "%s: the signature step leads to its batter" % recipe.id)
+	check(StoryContent.all(&"recipes").size() == 8, "there are eight cakes")
+	for season: StringName in [&"spring", &"summer", &"autumn", &"winter"]:
+		check(seasons.has(season), "%s brings a cake" % season)
+	check(not StoryContent.recipe(&"gluten_free").everything().has(&"flour"), "no ordinary flour in the gluten-free sponge")
+
+
+## Whole berries or ribbons: a small extra, never a reason to be less happy.
+func test_berries_the_way_they_are_liked() -> void:
+	var lemon: RecipeDefinition = StoryContent.recipe(&"lemon_blueberry")
+	var order := OrderDefinition.new()
+	check(not order.likes_berries(lemon, 0.0) and not order.likes_berries(lemon, 1.0), "nothing extra if it does not matter")
+	order.berries = "ribbons"
+	check(order.likes_berries(lemon, 1.0) and not order.likes_berries(lemon, 0.0), "ribbons are liked")
+	check(not order.likes_berries(StoryContent.recipe(&"vanilla"), 1.0), "but only where there are berries")
+	order.berries = "whole"
+	check(order.likes_berries(lemon, 0.0) and not order.likes_berries(lemon, 1.0), "whole ones are liked")
+	check(lemon.crumb(1.0) != lemon.crumb(0.0), "burst berries colour the crumb")
+	check(lemon.final_batter(0.0) != lemon.final_batter(1.0), "and the batter")
+
+
+func test_a_marble_pattern_is_drawn_and_kept() -> void:
+	var pattern := MarblePattern.new()
+	check(pattern.dark() == 0.0, "all pale at first")
+	for k in range(12):
+		pattern.pour(Vector2(-0.3, 0.0), 0.3, 0.2)
+	var before: float = pattern.dark()
+	check(before > 0.04, "the dark batter is in")
+	var there: int = 64 * MarblePattern.SIZE + 90
+	check(pattern.cells[there] < 0.1, "and has not got this far")
+	for k in range(20):
+		pattern.draw(Vector2(-0.3 + 0.05 * float(k + 1), 0.0), Vector2(0.05, 0.0), 0.12)
+	check(pattern.cells[there] > 0.5, "the skewer draws it along")
+	check(absf(pattern.dark() - before) < before * 0.5, "without making much more of it")
+	var text: String = pattern.packed()
+	check(text.length() < 6000, "it is small enough to save (%d)" % text.length())
+	var again: MarblePattern = MarblePattern.from(text)
+	var off: float = 0.0
+	for i in range(pattern.cells.size()):
+		off += absf(again.cells[i] - pattern.cells[i])
+	check(off / float(pattern.cells.size()) < 0.03, "it comes back the same")
+	for bad: String in ["", "x", "AAAA", "%%%", "A".repeat(20000)]:
+		check(MarblePattern.from(bad) == MarblePattern.usual(), "a broken one becomes the usual one")
+
+
+func test_what_was_done_to_a_cake_is_remembered() -> void:
+	var progress: StoryProgress = _progress("touches")
+	progress.touches = {"burst": 0.7, "pattern": "abc"}
+	progress.save()
+	var again := StoryProgress.new()
+	again.folder = progress.folder
+	check(again.load_saved(), "read back")
+	check(is_equal_approx(float(again.touches.get("burst", 0.0)), 0.7), "how far the berries burst")
+	check(str(again.touches.get("pattern", "")) == "abc", "the pattern")
+	again._take({"version": 1, "touches": {"burst": "many", "pattern": [1], "other": 3}})
+	check(again.touches.is_empty(), "strange values are left out")
+	_wipe(progress)
+
+
 func test_sandbox_changes_a_flavour_and_back() -> void:
 	var model := CakeModel.new()
 	var tier := TierData.new()
@@ -376,7 +445,7 @@ func test_sandbox_changes_a_flavour_and_back() -> void:
 	for each: RecipeDefinition in StoryContent.all(&"recipes"):
 		var command := TierCommands.FlavourTier.new(tier, each)
 		command.execute(model)
-		check(model.tiers[0].flavour == each.id and model.tiers[0].sponge == each.sponge, "%s in Sandbox" % each.id)
+		check(model.tiers[0].flavour == each.id and model.tiers[0].sponge == each.crumb(), "%s in Sandbox" % each.id)
 		check(TierData.from_dict(tier.to_dict()).flavour == each.id, "%s is saved with the cake" % each.id)
 		command.revert(model)
 		check(JSON.stringify(model.tiers[0].to_dict()) == before, "undone, the cake is written as before")

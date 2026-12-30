@@ -26,7 +26,10 @@ func _next() -> void:
 	if _index >= recipe.signature.size():
 		stage.finish(_care / float(_index), 0.35)
 		return
+	counter.bowl.turn_from(recipe.batter_after(_index), recipe.batter_after(_index + 1))
+	counter.bowl.flavour(0.0)
 	act = SignatureAct.of_kind(recipe.signature[_index])
+	act.last_use = recipe.specials.find(recipe.specials[_index], _index + 1) < 0
 	counter.top.add_child(act)
 	act.setup(counter, counter.item_of(recipe.specials[_index]))
 	act.measured.connect(func(care: float) -> void:

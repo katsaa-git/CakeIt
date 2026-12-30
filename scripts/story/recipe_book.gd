@@ -175,6 +175,15 @@ static func _gap(tall: float) -> Control:
 	return gap
 
 
+## For playtesting: every recipe there is, whatever was asked for.
+func open_everything() -> void:
+	if not UiMotion.is_open(self) or _turning >= 0.0:
+		return
+	var everything: Array[RecipeDefinition] = []
+	everything.assign(StoryContent.all(&"recipes"))
+	show_recipes(everything, &"", _who)
+
+
 ## `asked`: what the customer wants ("" = anything).
 func show_recipes(all: Array[RecipeDefinition], asked: StringName, who: String) -> void:
 	recipes = all.duplicate()

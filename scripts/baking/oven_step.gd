@@ -46,7 +46,7 @@ func build() -> void:
 	_tin = Node3D.new()
 	add_child(_tin)
 	_tin.add_child(BakeProps.tin(order.radius, BakeProps.tin_height(order)))
-	_material = BakeProps.sponge_material(recipe, 0.0, dense())
+	_material = BakeProps.sponge_material(recipe, 0.0, stage.notes)
 	var cake := MeshInstance3D.new()
 	cake.mesh = _cake
 	cake.material_override = _material

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RecipeDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/story/recipe_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"carrot"
+display_name = "Carrot cake with soft cheese cream"
+short_name = "Carrot"
+sort_order = 60
+season = &"autumn"
+about = "Peel them, grate them, and mind your knuckles."
+signature = Array[StringName]([&"grate"])
+specials = Array[StringName]([&"carrot"])
+ingredients = Array[StringName]([&"butter", &"sugar", &"eggs", &"flour", &"milk"])
+marks = PackedFloat32Array(0.45, 0.55, 0.5, 0.66, 0.52)
+eggs = 2
+oven = 180
+plain_batter = Color(0.95, 0.83, 0.62, 1)
+batter = Color(0.9, 0.69, 0.42, 1)
+bits = 0.8
+bit_colors = PackedColorArray(0.93, 0.47, 0.14, 1, 0.86, 0.38, 0.1, 1, 0.96, 0.56, 0.2, 1, 0.8, 0.36, 0.12, 1)
+sponge = Color(0.72, 0.55, 0.39, 1)
+filling_name = "soft cheese cream"
+filling = Color(0.985, 0.95, 0.88, 1)

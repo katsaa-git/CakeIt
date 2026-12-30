@@ -8,6 +8,8 @@ const SIZE: float = 1.1
 const RIM: float = 1.42
 const TALL: float = 1.08
 const TRAIL: int = 26
+## How full it still is when half has gone into another bowl.
+const HALF: float = 0.62
 ## Where each new thing lands, so that nothing hides the one before.
 const SPOTS: Array[Vector2] = [Vector2(-0.34, 0.22), Vector2(0.36, 0.26), Vector2(0.06, -0.4), Vector2(-0.42, -0.24), Vector2(0.46, -0.2), Vector2(0.0, 0.1)]
 
@@ -19,6 +21,8 @@ var swirl: float = 0.0
 ## Things lying in it: [node, where, how high it stands].
 var lying: Array[Dictionary] = []
 
+var _from: Color
+var _to: Color
 var _surface: MeshInstance3D
 var _material: ShaderMaterial
 var _trail := PackedVector3Array()
@@ -30,9 +34,10 @@ var _lies := PackedFloat32Array()
 var _lies_picture: ImageTexture
 
 
-func setup(new_recipe: RecipeDefinition) -> void:
+func setup(new_recipe: RecipeDefinition, shell: Node3D = Pantry.mixing_bowl()) -> void:
 	recipe = new_recipe
-	var shell: Node3D = Pantry.mixing_bowl()
+	_from = recipe.plain_batter
+	_to = recipe.batter
 	shell.scale = Vector3.ONE * SIZE
 	add_child(shell)
 	_surface = MeshInstance3D.new()
@@ -225,9 +230,19 @@ func smooth_out() -> void:
 func flavour(amount: float) -> void:
 	# (Each colour is multiplied down, not faded: on the way from cream to
 	# chocolate lies caramel, not grey.)
-	var from: Color = recipe.plain_batter
-	var to: Color = recipe.batter
-	_material.set_shader_parameter("batter", Color(from.r * pow(to.r / from.r, amount), from.g * pow(to.g / from.g, amount), from.b * pow(to.b / from.b, amount)))
+	_material.set_shader_parameter("batter", Color(_from.r * pow(_to.r / _from.r, amount), _from.g * pow(_to.g / _from.g, amount), _from.b * pow(_to.b / _from.b, amount)))
+
+
+## Which colours the next part of the signature step leads from and to.
+func turn_from(from: Color, to: Color) -> void:
+	_from = from
+	_to = to
+
+
+## Berries folded in: how many are in the batter, and how far they have burst.
+func show_berries(amount: float, burst: float) -> void:
+	BakeProps.put_berries(_material, recipe, burst)
+	_material.set_shader_parameter("berries", recipe.berries * amount * (1.0 - 0.85 * burst))
 
 
 ## The little pieces that are folded in, 0 to 1.
@@ -279,7 +294,7 @@ func _show_topping() -> void:
 
 ## New points where the batter is pushed (from the bowl's middle); the old
 ## ones close, in no hurry once it is smooth, and are carried along.
-func furrow(touches: PackedVector2Array, spin: float, delta: float, close: float) -> void:
+func furrow(touches: PackedVector2Array, spin: float, delta: float, close: float, deep: float = 1.0) -> void:
 	for i in range(TRAIL):
 		var each: Vector3 = _trail[i]
 		if each.z <= 0.0:
@@ -293,9 +308,19 @@ func furrow(touches: PackedVector2Array, spin: float, delta: float, close: float
 			if each.z > 0.85 and Vector2(each.x, each.y).distance_to(p) < 0.07:
 				fresh = false
 		if fresh:
-			_trail[_next] = Vector3(p.x, p.y, 1.0)
+			_trail[_next] = Vector3(p.x, p.y, deep)
 			_next = (_next + 1) % TRAIL
 	_material.set_shader_parameter("trail", _trail)
+
+
+## In the hand: picked up as far as `up`, its lip `high` over `spot`, tipped as
+## far as `tilt`.
+func hold_over(spot: Vector2, high: float, tilt: float, up: float, home: Vector3) -> void:
+	var turn: float = lerpf(-0.08, -1.28, tilt) * up
+	var lip: Vector2 = (Vector2(RIM + 0.02, TALL) * scale.x).rotated(turn)
+	var held := Vector3(spot.x - lip.x, high + 0.3 * (1.0 - tilt) - lip.y, spot.y)
+	rotation = Vector3(0.0, rotation.y * (1.0 - up), turn)
+	position = home.lerp(held, up)
 
 
 ## Tipped to pour (`turn`, over its +x side): how much batter is left. The

@@ -9,8 +9,15 @@ const KINDS: Dictionary = {
 	&"splash": "res://scripts/baking/splash_act.gd",
 	&"sift": "res://scripts/baking/sift_act.gd",
 	&"fold": "res://scripts/baking/fold_act.gd",
+	&"drops": "res://scripts/baking/drops_act.gd",
+	&"zest": "res://scripts/baking/zest_act.gd",
+	&"berries": "res://scripts/baking/berry_act.gd",
+	&"grate": "res://scripts/baking/carrot_act.gd",
+	&"halve": "res://scripts/baking/halve_act.gd",
 }
 
+## Nothing after this needs the same ingredient, so it is crossed off.
+var last_use: bool = true
 ## Where something is held over the batter, from the bowl's middle.
 var spot := Vector2.ZERO
 var tilt: float = 0.0
@@ -23,6 +30,13 @@ var _lid_rest: Transform3D
 
 static func of_kind(kind: StringName) -> SignatureAct:
 	return (load(KINDS[kind]) as GDScript).new() as SignatureAct
+
+
+func finish(care: float) -> void:
+	if last_use:
+		super.finish(care)
+	else:
+		measured.emit(care)
 
 
 func look_at_bowl(close: float = 7.0) -> void:

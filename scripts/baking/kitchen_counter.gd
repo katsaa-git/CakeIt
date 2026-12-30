@@ -20,17 +20,28 @@ const PLACES: Dictionary = {
 	"milk_bottle": [Vector3(2.2, 0.0, -2.5), -0.2, 1.75, 0.36],
 	"egg_bowl": [Vector3(3.5, 0.0, -1.62), 0.1, 0.55, 0.8],
 	"butter_dish": [Vector3(3.15, 0.0, 0.95), -0.13, 0.55, 0.9],
-	# From the pantry, only when a cake needs them.
+	# From the pantry, only when a cake needs them. (Two of them in one cake
+	# must not stand in the same place.)
+	"flour_bag": [Vector3(-3.6, 0.0, 2.1), 0.3, 1.35, 0.52],
+	"black_cocoa_tin": [Vector3(-2.75, 0.0, 1.95), 0.3, 1.0, 0.4],
+	"colour_bottle": [Vector3(-2.5, 0.0, 1.85), -0.1, 0.7, 0.22],
+	"carrots": [Vector3(-2.75, 0.0, 1.95), 0.5, 0.6, 0.6],
+	"lemons": [Vector3(-2.7, 0.0, 1.95), 0.1, 0.75, 0.6],
+	"punnet": [Vector3(2.05, 0.0, 2.2), 0.25, 0.5, 0.55],
 	"sprinkle_jar": [Vector3(-2.75, 0.0, 2.05), 0.12, 0.85, 0.36],
 }
 const TRAY := Vector3(-3.98, 0.0, -0.4)
 const SCRAPS := Vector3(2.28, 0.0, -0.5)
 const JUG := Vector3(-2.3, 0.0, 0.95)
 const CUP := Vector3(-2.75, Pantry.CUP_DEEP, -0.55)
+## The little bowl for the other half of a marble cake.
+const SECOND := Vector3(1.6, 0.0, 2.25)
+const SECOND_SIZE: float = 0.6
 const CARD_AT := Vector3(0.62, 0.0, -3.05)
 
 var recipe: RecipeDefinition
 var bowl: MixingBowl
+var second: MixingBowl
 var jug: MeasuringJug
 var card: Node3D
 ## The copper cup, once it has been used.
@@ -162,6 +173,19 @@ func is_ready() -> bool:
 		if item.needed and not item.used:
 			return false
 	return true
+
+
+## The second bowl, `full` of the pale batter.
+func bring_second_bowl(full: float) -> MixingBowl:
+	if second == null:
+		second = MixingBowl.new()
+		second.scale = Vector3.ONE * SECOND_SIZE
+		top.add_child(second)
+		second.setup(recipe, Pantry.mixing_bowl(true))
+		second.smooth_out()
+		second.position = SECOND
+	second.show_left(full, 0.0)
+	return second
 
 
 ## A pencil line through it on the card.

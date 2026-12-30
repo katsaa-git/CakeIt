@@ -78,6 +78,18 @@ void fragment() {
 		vec4 piece = cake_bits(vec3(turned(at, -swirl * 0.8), 0.31).xzy * 1.2, 6.5, bits);
 		albedo = mix(albedo, piece.rgb, piece.a * 0.94);
 	}
+	if (ribbons > 0.0) {
+		albedo = mix(albedo, juice * 1.3, cake_ribbons(vec3(turned(at, -swirl * 0.8 + 0.8 * r), 0.2).xzy * 1.3) * ribbons * 0.85);
+	}
+	if (berries > 0.0) {
+		vec3 lean;
+		vec4 berry = cake_berries(vec3(turned(at, -swirl * 0.8), 0.17).xzy * 1.06, berries * 0.65, 0.2, lean);
+		// Round blue tops standing out of the batter.
+		float top = 1.0 - smoothstep(0.75, 1.1, length(lean.xz));
+		albedo = mix(albedo, mix(berry.rgb, juice * vec3(0.45, 1.0, 0.95), top), berry.a);
+		vec2 way = turned(lean.xz, swirl * 0.8);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(way.x, 0.0, way.y, 0.0)).xyz * berry.a * 0.75);
+	}
 	float lies = texture(topping, turned(at, -swirl * 0.8) * 0.5 + 0.5).r;
 	float over = 0.0;
 	if (lies > 0.004) {

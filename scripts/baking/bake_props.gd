@@ -177,13 +177,16 @@ static func spoon() -> Node3D:
 
 # --- The cake itself ----------------------------------------------------------------
 
-static func sponge_material(recipe: RecipeDefinition, baked: float, dense: float = 0.0) -> ShaderMaterial:
+static func sponge_material(recipe: RecipeDefinition, baked: float, notes: Dictionary = {}) -> ShaderMaterial:
 	var material := Materials.set_shader(SPONGE).duplicate() as ShaderMaterial
-	material.set_shader_parameter("batter", recipe.batter)
+	material.set_shader_parameter("batter", recipe.final_batter(float(notes.get("burst", 0.0))))
 	material.set_shader_parameter("sponge", recipe.sponge)
 	material.set_shader_parameter("baked", baked)
-	material.set_shader_parameter("dense", dense)
+	material.set_shader_parameter("dense", float(notes.get("dense", 0.0)))
 	put_bits(material, recipe, 1.0)
+	put_berries(material, recipe, float(notes.get("burst", 0.0)))
+	if recipe.marbled:
+		put_marble(material, recipe, MarblePattern.from(str(notes.get("pattern", ""))).picture(), float(notes.get("radius", 1.4)))
 	return material
 
 
@@ -195,6 +198,21 @@ static func put_bits(material: ShaderMaterial, recipe: RecipeDefinition, amount:
 		for k in range(6):
 			colors.append(recipe.bit_colors[k % recipe.bit_colors.size()])
 		material.set_shader_parameter("bit_colors", colors)
+
+
+## Blueberries: whole, burst into ribbons, or some of both.
+static func put_berries(material: ShaderMaterial, recipe: RecipeDefinition, burst: float) -> void:
+	material.set_shader_parameter("berries", recipe.berries * (1.0 - 0.85 * burst))
+	material.set_shader_parameter("ribbons", burst if recipe.berries > 0.0 else 0.0)
+	material.set_shader_parameter("juice", recipe.juice)
+
+
+static func put_marble(material: ShaderMaterial, recipe: RecipeDefinition, picture: Texture2D, span: float) -> void:
+	material.set_shader_parameter("marbled", 1.0)
+	material.set_shader_parameter("marble_map", picture)
+	material.set_shader_parameter("marble_span", span)
+	material.set_shader_parameter("batter_two", recipe.second_batter)
+	material.set_shader_parameter("sponge_two", recipe.second_sponge)
 
 
 ## What is in the tin: flat batter, or a cake risen into a dome.

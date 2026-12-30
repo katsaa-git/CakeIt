@@ -17,6 +17,12 @@ const SHELVES: Array[float] = [0.0, 2.15, 4.2]
 ## wide it is to the pointer (as in KitchenCounter.PLACES).
 const PLACES: Dictionary = {
 	"sprinkle_jar": [Vector3(0.55, 2.15, -0.75), -0.1, 0.9, 0.38],
+	"black_cocoa_tin": [Vector3(-0.65, 2.15, -0.95), 0.14, 1.0, 0.42],
+	"colour_bottle": [Vector3(1.4, 2.15, -0.7), -0.15, 0.7, 0.26],
+	"flour_bag": [Vector3(2.5, 2.15, -0.95), -0.08, 1.35, 0.55],
+	"lemons": [Vector3(-1.85, 0.0, -0.85), 0.2, 0.8, 0.62],
+	"punnet": [Vector3(0.1, 0.0, -0.95), -0.12, 0.5, 0.55],
+	"carrots": [Vector3(2.35, 0.0, -0.8), -0.2, 0.65, 0.8],
 }
 const TRAY := Vector3(0.0, 0.0, 0.95)
 
@@ -80,7 +86,9 @@ func _in_stock() -> Array[IngredientDefinition]:
 func _light(item: CounterItem) -> void:
 	var lamp := SpotLight3D.new()
 	lamp.light_color = Color(1.0, 0.86, 0.62)
-	lamp.light_energy = 9.0
+	# (Pale paper needs less of it. It comes up as the doors open, or it would shine through them.)
+	lamp.light_energy = 0.0
+	create_tween().tween_property(lamp, "light_energy", 4.5 if item.ingredient.vessel == "flour_bag" else 9.0, 0.6).set_delay(0.75)
 	lamp.spot_range = 5.0
 	lamp.spot_angle = 15.0
 	lamp.spot_angle_attenuation = 1.6
@@ -231,9 +239,13 @@ func _build_company() -> void:
 		[ShelfThings.jam_jar(Color(0.35, 0.08, 0.2), Color(0.78, 0.56, 0.48), "currant"), Vector3(-1.85, 2.15, -1.15), 0.05],
 		[ShelfThings.jam_jar(Color(0.86, 0.55, 0.12), Color(0.68, 0.71, 0.6), "honey"), Vector3(3.6, 2.15, -1.0), -0.1],
 		[crock, Vector3(-3.4, 0.0, -0.7), 0.6],
-		[Pantry.scrap_bowl(), Vector3(-1.95, 0.0, -0.75), 0.0],
-		[Pantry.rolling_pin(), Vector3(2.5, 0.0, -0.6), 0.14],
 	]
+	# (Where fruit will lie once its season has come.)
+	var vessels: Array = _in_stock().map(func(each: IngredientDefinition) -> String: return each.vessel)
+	if not vessels.has("lemons"):
+		pile.append([Pantry.scrap_bowl(), Vector3(-1.95, 0.0, -0.75), 0.0])
+	if not vessels.has("carrots"):
+		pile.append([Pantry.rolling_pin(), Vector3(2.5, 0.0, -0.6), 0.14])
 	for each: Array in pile:
 		var thing: Node3D = each[0]
 		thing.position = each[1]

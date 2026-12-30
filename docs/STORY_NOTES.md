@@ -79,11 +79,11 @@ needs something else.
 | Vanilla | nothing | `splash`: a splash of vanilla | spring | done |
 | Chocolate | nothing | `sift`: scoop cocoa, shake the sieve | spring | done |
 | Confetti | sprinkles | `fold`: scatter, then fold | spring | done |
-| Lemon blueberry | lemon, blueberries | zest; fold, few = whole berries, many = purple ribbons; customers may like either (small tip, never needed to delight) | summer | part 2 |
-| Gluten-free | its flour | scooped and levelled in place of flour | summer | part 2 |
-| Carrot | carrot | long strips of peel, then the box grater | autumn | part 2 |
-| Marble | black cocoa | pour two batters, draw a skewer through | autumn | part 2 |
-| Red velvet | red colouring | `sift`, then drops of red | winter | part 2 |
+| Lemon blueberry | lemon, blueberries | `zest`: rub a lemon along a fine grater; `berries`: fold, few = whole berries, many = purple ribbons | summer | done |
+| Gluten-free | its flour | scooped and levelled in place of flour; then `splash` | summer | done |
+| Carrot | carrot | `grate`: long strips of peel, then the box grater | autumn | done |
+| Marble | black cocoa | `halve`: half into a little bowl; `sift` black cocoa; the skewer is part of the pour step | autumn | done |
+| Red velvet | red colouring | `sift`, then `drops` of red | winter | done |
 
 The seasons are a suggestion; the user has not confirmed them. **Style stats** are
 still to come from the user: `RecipeDefinition.stats` is empty and nothing reads it.
@@ -97,6 +97,18 @@ still to come from the user: `RecipeDefinition.stats` is empty and nothing reads
   so one act serves several cakes. `pick_up`, `carry` and `put_down` hold a
   bottle or jar over the bowl; `MixingBowl.drop_topping` and `take_in` are what
   lies on the batter, `flavour` its colour, `show_bits` what is folded in.
+- **`batter_steps`** gives the batter a colour after each act (cocoa brown before
+  red). An ingredient used by two acts is only crossed off after the last one.
+- **Berries:** `StoryProgress.touches["burst"]` (0 whole, 1 ribbons) is what the
+  player chose, simply by letting go after three folds or going on. An order may
+  prefer one (`OrderDefinition.berries`, Wilf likes ribbons): a small extra on the
+  slip ("Berries just right"), never needed to delight.
+- **Marble:** `MarblePattern` is a picture of where the dark batter is. The skewer
+  moves the *places*, not the colours, so fine lines stay crisp. It is saved in
+  `touches["pattern"]` (about 2 KB) and shows in the tin, the oven and every cut.
+- **Playtest key:** in the recipe book, **K** opens every flavour, whatever was
+  asked for. On "Closed for today", K brings the last customer back at the book.
+  Debug builds only (`OS.is_debug_build`).
 - **The book** (`RecipeBook`) opens at what the customer asked for, and only that
   can be baked. An order with an empty `recipe` is "surprise me": any open one.
 - **Seasons:** `UnlockSet.seasons` opens them; the recipes of a season then appear
@@ -113,13 +125,25 @@ still to come from the user: `RecipeDefinition.stats` is empty and nothing reads
 **Placeholder art that wants a final version:** the pantry cupboard and its
 shelves, jam jars, cookbooks, sprinkle jar, sieve (all `ShelfThings` and
 `pantry_step.gd`), the recipe book's cover and pages (`recipe_book.gd`), the cake
-slice in its photos (`BakeProps.slice`), and Wilf with his order.
+slice in its photos (`BakeProps.slice`), and Wilf with his order. From part 2, all in
+`market_things.gd` unless noted: gluten-free flour bag, black cocoa tin and red
+bottle (recoloured in `pantry.gd`), carrots, peel, peeler, box grater, lemons and
+their dish, fine grater, blueberry punnet, skewer, the little blue bowl (the mixing
+bowl again, smaller).
 
 ![Flavours](flavours.jpg)
+
+![The other five](flavours_2.jpg)
 
 **Measured** (same laptop, 1080p, graphics card time per picture): pantry 5.7 ms,
 signature step 8.8 ms. In the automatic player's hands the book takes 5 s, the pantry
 4 s, vanilla 5 s, confetti 12 s and chocolate 13 s; a person takes longer.
+Part 2: zest and berries 8.8 ms, carrot 9.1 ms. The pour step was only measured while
+another game was running (marble 17 ms, vanilla 19 ms side by side): marble costs no
+more, but the real number is still to be taken. The automatic player needs 17 s for
+carrot, red velvet and whole berries, 24 s for ribbons, and 20 s more than vanilla for
+marble (two bowls and the skewer). With all of the baking that is above the 60 to 90 s
+that were planned.
 
 ## Baking
 
@@ -239,6 +263,8 @@ does not exist in an exported release build.
   `--mixer=hand_mixer` or `stand_mixer` mixes with that.
   It prints seconds and frames per second for each step.
 - `--order=2` plays the second order, `--recipe=confetti` bakes that one.
+  `--every=true` presses K in the book, so any recipe can be baked for any order;
+  `--folds=9` folds blueberries until they are ribbons.
 - `--heaped=true` tips the flour in heaped. `--from=mix --only=true --cost=true`
   prints what each material of a step costs the graphics card.
 - `--scenario=story --start=menu --steps=meet,measure`: leaves for the menu and

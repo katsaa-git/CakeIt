@@ -98,6 +98,7 @@ func start(id: StringName, new_order: OrderDefinition, at_once: bool = false) ->
 	step.name = String(id).capitalize()
 	step.stage = self
 	step.order = order
+	notes["radius"] = order.radius
 	step.recipe = recipe
 	add_child(step)
 	# From mixing to pouring nobody leaves the counter.

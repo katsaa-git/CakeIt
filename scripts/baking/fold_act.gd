@@ -5,12 +5,13 @@ extends SignatureAct
 
 enum Phase { SCATTER, TAKE, FOLD, LAST, DONE }
 
-const COUNT: int = 170
 const TIME: float = 1.7
 ## A few strokes across the bowl.
 const FOLDS: int = 5
 
 var phase: Phase = Phase.SCATTER
+## How many pieces.
+var count: int = 170
 var folds: int = 0
 
 var _rods: MultiMeshInstance3D
@@ -33,13 +34,13 @@ func hint() -> String:
 
 func build() -> void:
 	_rods = MultiMeshInstance3D.new()
-	_rods.multimesh = ShelfThings.rod_field(COUNT)
+	_rods.multimesh = ShelfThings.rod_field(count)
 	_rods.multimesh.visible_instance_count = 0
 	_rods.material_override = ShelfThings.rod_material()
 	_rods.custom_aabb = AABB(Vector3(-2.0, -0.5, -2.0), Vector3(4.0, 4.0, 4.0))
 	add_child(_rods)
 	var colors: PackedColorArray = counter.recipe.bit_colors
-	for i in range(COUNT):
+	for i in range(count):
 		_rods.multimesh.set_instance_color(i, colors[i * 7 % colors.size()] if not colors.is_empty() else item.ingredient.color)
 
 
@@ -74,9 +75,8 @@ func _scatter(delta: float) -> void:
 	# (A little shake keeps them coming.)
 	item.node.rotation.z += sin(_out * 70.0) * 0.05
 	_out = minf(_out + delta / TIME, 1.0)
-	stage.audio.hold_loop(&"powder", 0.5, 1.75, 12.0)
-	stage.audio.play_limited(&"tick", 0.06, -24.0, 1.5)
-	while _at.size() < int(_out * float(COUNT)):
+	_sound_of_falling()
+	while _at.size() < int(_out * float(count)):
 		var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * 0.42
 		_at.append((spot + off).limit_length(counter.bowl.wide() * 0.86))
 		_fall.append(0.0)
@@ -86,6 +86,11 @@ func _scatter(delta: float) -> void:
 		phase = Phase.TAKE
 		put_down()
 		_take_spatula()
+
+
+func _sound_of_falling() -> void:
+	stage.audio.hold_loop(&"powder", 0.5, 1.75, 12.0)
+	stage.audio.play_limited(&"tick", 0.06, -24.0, 1.5)
 
 
 func _take_spatula() -> void:
@@ -99,7 +104,11 @@ func _take_spatula() -> void:
 	tween.tween_property(_spatula, "position", Vector3(spot.x, level() + 0.3, spot.y), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.2)
 	tween.tween_callback(func() -> void:
 		phase = Phase.FOLD
-		stage.hint_changed.emit("Hold and fold them in, right across the bowl"))
+		stage.hint_changed.emit(_fold_hint()))
+
+
+func _fold_hint() -> String:
+	return "Hold and fold them in, right across the bowl"
 
 
 # --- Fold ----------------------------------------------------------------------------------
@@ -122,6 +131,7 @@ func _fold(delta: float) -> void:
 			folds += 1
 			_spin += 1.3
 			stage.play(&"squish", -10.0, 0.75 + 0.04 * float(folds))
+			_on_fold()
 		stage.audio.hold_loop(&"trickle", clampf(_speed.length() * 0.09, 0.0, 0.5), 0.6, 6.0)
 		for i in range(_at.size()):
 			var near: float = 1.0 - _at[i].distance_to(spot) / 0.42
@@ -129,26 +139,48 @@ func _fold(delta: float) -> void:
 				_at[i] = (_at[i] + moved * near * 0.8).limit_length(counter.bowl.wide() * 0.86)
 				_turn[i] += moved.length() * near * 5.0
 				_on_top[i] = maxf(_on_top[i] - moved.length() * near * 0.55, 0.0)
-		counter.bowl.show_bits(smoothstep(0.0, 1.0, minf(_way / (whole * float(FOLDS)), 1.0)))
-		if folds >= FOLDS:
-			phase = Phase.LAST
-			var away: Tween = _spatula.create_tween()
-			away.tween_property(_spatula, "position:y", level() + 0.8, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			away.tween_interval(0.2)
-			away.tween_property(_spatula, "position", Vector3(2.4, 5.2, 0.4), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		_mixed(_way / whole)
+	if _is_enough(delta):
+		phase = Phase.LAST
+		var away: Tween = _spatula.create_tween()
+		away.tween_property(_spatula, "position:y", level() + 0.8, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		away.tween_interval(0.2)
+		away.tween_property(_spatula, "position", Vector3(2.4, 5.2, 0.4), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_go_round(touches, delta)
+
+
+## What another act does differently: how the batter changes, what every fold
+## brings, and when it is enough.
+func _mixed(folded: float) -> void:
+	counter.bowl.show_bits(smoothstep(0.0, 1.0, minf(folded / float(FOLDS), 1.0)))
+
+
+func _on_fold() -> void:
+	pass
+
+
+func _is_enough(_delta: float) -> bool:
+	return folds >= FOLDS
+
+
+func _settle_bits() -> void:
+	counter.bowl.show_bits(1.0)
 
 
 func _last(delta: float) -> void:
 	_since += delta
-	for i in range(_on_top.size()):
-		_on_top[i] = maxf(_on_top[i] - delta * 1.4, 0.0)
-	counter.bowl.show_bits(1.0)
+	_sink(delta)
+	_settle_bits()
 	_go_round(PackedVector2Array(), delta)
 	if _since > 1.0:
 		phase = Phase.DONE
 		_rods.visible = false
 		finish(1.0)
+
+
+func _sink(delta: float) -> void:
+	for i in range(_on_top.size()):
+		_on_top[i] = maxf(_on_top[i] - delta * 1.4, 0.0)
 
 
 ## The batter turns a little with every fold, and what lies on it too.
@@ -163,10 +195,10 @@ func _go_round(touches: PackedVector2Array, delta: float) -> void:
 func _draw_rods(delta: float) -> void:
 	var many: MultiMesh = _rods.multimesh
 	many.visible_instance_count = _at.size()
-	var size: float = counter.bowl.wide()
+	var wide: float = counter.bowl.wide()
 	for i in range(_at.size()):
 		_fall[i] = minf(_fall[i] + delta * 3.2, 1.0)
-		var r: float = _at[i].length() / size
+		var r: float = _at[i].length() / wide
 		var y: float = level() + 0.046 * r * r + 0.012 + 0.9 * (1.0 - _fall[i] * _fall[i])
 		var lie := Basis(Vector3.UP, _turn[i]) * Basis(Vector3.RIGHT, PI * 0.5 + 0.5 * (1.0 - _fall[i]) * sin(_turn[i] * 3.0))
 		many.set_instance_transform(i, Transform3D(lie.scaled(Vector3.ONE * maxf(smoothstep(0.0, 0.5, _on_top[i]), 0.001)), Vector3(_at[i].x, y - 0.03 * (1.0 - _on_top[i]), _at[i].y)))

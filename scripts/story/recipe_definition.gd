@@ -39,13 +39,46 @@ extends Resource
 ## The batter when it has just been mixed, and after the signature step.
 @export var plain_batter := Color("fbe3b4")
 @export var batter := Color("fbe3b4")
+## Its colour after each part of the signature step, if there are several
+## (cocoa first, then red). Empty: it only turns with the last one.
+@export var batter_steps := PackedColorArray()
 ## The crumb.
 @export var sponge := Color("edc487")
 ## Little pieces baked in (sprinkles): how many, 0 to 1, and their colours.
 @export_range(0.0, 1.0) var bits: float = 0.0
 @export var bit_colors := PackedColorArray()
+## Whole blueberries (0 to 1), which burst into ribbons of `juice` if they are
+## folded for long.
+@export_range(0.0, 1.0) var berries: float = 0.0
+@export var juice := Color("6d4683")
+## Two batters in one tin: `batter` and this one, drawn through with a skewer.
+@export var marbled: bool = false
+@export var second_batter := Color("3a2a24")
+@export var second_sponge := Color("463129")
 @export var filling_name: String = "vanilla buttercream"
 @export var filling := Color("fdf0dc")
+
+
+## The batter's colour once `done` parts of the signature step are finished.
+func batter_after(done: int) -> Color:
+	if done <= 0:
+		return plain_batter
+	if done <= batter_steps.size():
+		return batter_steps[done - 1]
+	return batter if done >= signature.size() else plain_batter
+
+
+## The batter as it goes into the tin. Only burst berries colour it.
+func final_batter(burst: float) -> Color:
+	return batter_after(signature.size() - 1).lerp(batter, burst) if berries > 0.0 else batter
+
+
+## The crumb where only one colour can be shown (the decorating stand). `burst`:
+## how far the berries went.
+func crumb(burst: float = 0.0) -> Color:
+	if marbled:
+		return sponge.lerp(second_sponge, 0.3)
+	return sponge.lerp(juice.lightened(0.25), 0.3 * burst if berries > 0.0 else 0.0)
 
 
 ## Everything that goes in, the measured things first.
@@ -92,6 +125,8 @@ func validate() -> PackedStringArray:
 	for each in signature:
 		if not SignatureAct.KINDS.has(each):
 			problems.append("%s: no signature step '%s'" % [id, each])
+	if batter_steps.size() > signature.size():
+		problems.append("%s: more colours than parts of the signature step" % id)
 	if bits > 0.0 and bit_colors.is_empty():
 		problems.append("%s: its little pieces have no colour" % id)
 	return problems

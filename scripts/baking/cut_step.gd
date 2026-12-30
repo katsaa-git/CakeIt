@@ -30,7 +30,7 @@ func hint() -> String:
 func build() -> void:
 	stage.look(Vector3(0.0, 0.85, 0.0), 0.32, 8.2)
 	add_child(BakeProps.board(Vector2(4.6, 3.7)))
-	_material = BakeProps.sponge_material(recipe, 1.0, dense())
+	_material = BakeProps.sponge_material(recipe, 1.0, stage.notes)
 	_thick = FillStepMaths.slab_height(order, dense())
 	for i in range(order.layers):
 		var slab := BakeProps.node(BakeProps.slab(order.radius, _thick * float(i), _thick * float(i + 1), i == 0, i == order.layers - 1), _material, Vector3(0.0, BOARD, 0.0))

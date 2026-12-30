@@ -255,6 +255,18 @@ static func vessel(ingredient: IngredientDefinition) -> Node3D:
 			return butter_dish()
 		"sprinkle_jar":
 			return ShelfThings.sprinkle_jar(ingredient)
+		"flour_bag":
+			return MarketThings.flour_bag(ingredient)
+		"black_cocoa_tin":
+			return cocoa_tin(ingredient)
+		"colour_bottle":
+			return vanilla_bottle(ingredient)
+		"carrots":
+			return MarketThings.carrots()
+		"lemons":
+			return MarketThings.lemons()
+		"punnet":
+			return MarketThings.punnet()
 	return sugar_jar(ingredient)
 
 
@@ -410,20 +422,24 @@ static func milk_bottle(ingredient: IngredientDefinition) -> Node3D:
 ## A pressed tin with a slip lid, its paint gone at the corners.
 static func cocoa_tin(ingredient: IngredientDefinition) -> Node3D:
 	var root := Node3D.new()
-	var paint: ShaderMaterial = homeware("cocoa", {"paint": Color(0.4, 0.2, 0.14), "trim": Color(0.8, 0.62, 0.34), "inner": Color(0.6, 0.58, 0.55), "under": Color(0.62, 0.6, 0.57), "wear": 1.0, "metal_under": 1.0, "rough": 0.38, "glazed": 0.15, "mottle": 0.09, "bands": PackedVector2Array([Vector2(-0.39, 0.012), Vector2(0.37, 0.012), Vector2(0.0, 0.0), Vector2(0.0, 0.0)])})
+	var black: bool = ingredient.vessel == "black_cocoa_tin"
+	var key: String = "black_" if black else ""
+	var paint: ShaderMaterial = homeware(key + "cocoa", {"paint": Color(0.17, 0.17, 0.19) if black else Color(0.4, 0.2, 0.14), "trim": Color(0.8, 0.62, 0.34), "inner": Color(0.6, 0.58, 0.55), "under": Color(0.62, 0.6, 0.57), "wear": 1.0, "metal_under": 1.0, "rough": 0.38, "glazed": 0.15, "mottle": 0.09, "bands": PackedVector2Array([Vector2(-0.39, 0.012), Vector2(0.37, 0.012), Vector2(0.0, 0.0), Vector2(0.0, 0.0)])})
 	root.add_child(node(kept("cocoa", func() -> ArrayMesh: return worn_box(Vector3(0.78, 0.94, 0.52), 0.05)), paint, Vector3(0.0, 0.47, 0.0)))
 	var stopper := Node3D.new()
 	stopper.name = "Stopper"
 	stopper.position.y = 0.94
 	stopper.rotation.y = 0.03
-	stopper.add_child(node(kept("cocoa_lid", func() -> ArrayMesh: return worn_box(Vector3(0.82, 0.2, 0.56), 0.05)), homeware("cocoa_lid", {"paint": Color(0.36, 0.18, 0.13), "inner": Color(0.6, 0.58, 0.55), "under": Color(0.62, 0.6, 0.57), "wear": 1.0, "metal_under": 1.0, "rough": 0.38, "glazed": 0.15, "mottle": 0.09})))
+	stopper.add_child(node(kept("cocoa_lid", func() -> ArrayMesh: return worn_box(Vector3(0.82, 0.2, 0.56), 0.05)), homeware(key + "cocoa_lid", {"paint": Color(0.14, 0.14, 0.16) if black else Color(0.36, 0.18, 0.13), "inner": Color(0.6, 0.58, 0.55), "under": Color(0.62, 0.6, 0.57), "wear": 1.0, "metal_under": 1.0, "rough": 0.38, "glazed": 0.15, "mottle": 0.09})))
 	root.add_child(stopper)
 	var panel := node(kept("cocoa_panel", func() -> ArrayMesh: return worn_box(Vector3(0.6, 0.44, 0.02), 0.009)), homeware("cocoa_panel", {"paint": Color(0.86, 0.76, 0.56), "wear": 0.6, "under": Color(0.45, 0.25, 0.18), "rough": 0.5, "glazed": 0.0, "mottle": 0.1}), Vector3(0.0, 0.48, 0.262))
 	root.add_child(panel)
 	var words: Label3D = flat_words("COCOA", 0.155, Color(0.35, 0.18, 0.13), PaperSlip.serif(true))
+	if black:
+		words.text = "BLACK"
 	words.position = Vector3(0.0, 0.52, 0.276)
 	root.add_child(words)
-	var small: Label3D = flat_words("finest dark", 0.075, Color(0.35, 0.18, 0.13), PaperSlip.serif(false))
+	var small: Label3D = flat_words("cocoa" if black else "finest dark", 0.1 if black else 0.075, Color(0.35, 0.18, 0.13), PaperSlip.serif(false))
 	small.position = Vector3(0.0, 0.37, 0.276)
 	root.add_child(small)
 	root.set_meta("color", ingredient.color)
@@ -434,8 +450,9 @@ static func cocoa_tin(ingredient: IngredientDefinition) -> Node3D:
 ## A tiny brown bottle with a tag in somebody's handwriting.
 static func vanilla_bottle(ingredient: IngredientDefinition) -> Node3D:
 	var root := Node3D.new()
-	var brown: StandardMaterial3D = kept("brownglass", func() -> StandardMaterial3D:
-		var material: StandardMaterial3D = Props.glaze(Color(0.27, 0.13, 0.06), 0.08).duplicate()
+	var red: bool = ingredient.vessel == "colour_bottle"
+	var brown: StandardMaterial3D = kept("redglass" if red else "brownglass", func() -> StandardMaterial3D:
+		var material: StandardMaterial3D = Props.glaze(Color(0.55, 0.03, 0.06) if red else Color(0.27, 0.13, 0.06), 0.08).duplicate()
 		material.rim_enabled = true
 		material.rim = 0.5
 		material.rim_tint = 0.8
@@ -451,7 +468,7 @@ static func vanilla_bottle(ingredient: IngredientDefinition) -> Node3D:
 		add_ring(twine, 0.083, 0.565 + 0.02 * float(k), 0.01, Callable(), 24, 6)
 	add_curve(twine, [Vector3(0.03, 0.57, 0.085), Vector3(0.07, 0.5, 0.17), Vector3(0.06, 0.41, 0.235)], [0.008, 0.008, 0.008], 6)
 	root.add_child(node(twine.to_mesh(), string_material()))
-	var card: Node3D = tag(ingredient.display_name.to_lower(), Vector2(0.46, 0.21), 0.125, -0.14)
+	var card: Node3D = tag("red" if red else ingredient.display_name.to_lower(), Vector2(0.46, 0.21), 0.125, -0.14)
 	card.position = Vector3(0.05, 0.29, 0.245)
 	root.add_child(card)
 	marker(root, "Mouth", Vector3(0.09, 0.68, 0.0))
@@ -562,12 +579,12 @@ static func butter_dish(whole: bool = true) -> Node3D:
 # --- What else is lying about -------------------------------------------------------------
 
 ## The mixing bowl every kitchen has: buff stoneware, cream lines, thick rim.
-static func mixing_bowl() -> Node3D:
+static func mixing_bowl(blue: bool = false) -> Node3D:
 	var root := Node3D.new()
 	root.add_child(node(kept("mixingbowl", func() -> ArrayMesh: return thrown([Vector2(0.0, 0.03), Vector2(0.46, 0.03), Vector2(0.5, 0.0), Vector2(0.6, 0.0), Vector2(0.64, 0.06), Vector2(0.86, 0.22), Vector2(1.1, 0.5),
 		Vector2(1.21, 0.8), Vector2(1.25, 0.86), Vector2(1.31, 0.9), Vector2(1.3, 0.975), Vector2(1.22, 0.985), Vector2(1.155, 0.9), Vector2(1.06, 0.6), Vector2(0.8, 0.3), Vector2(0.45, 0.17), Vector2(0.0, 0.14)], 11, Callable(),
 		func(a: float, f: float) -> float: return 0.72 * exp(-pow((f - 9.6) / 0.8, 2.0)) * (0.6 + 0.4 * sin(a * 3.0)), 112)),
-		homeware("mixingbowl", {"paint": Color(0.79, 0.62, 0.42), "trim": Color(0.93, 0.89, 0.8), "inner": Color(0.92, 0.88, 0.79), "under": Color(0.72, 0.55, 0.4), "speck": Color(0.42, 0.28, 0.18), "speckle": 0.45, "bare_below": 0.05, "wear": 1.0, "mottle": 0.06, "rough": 0.22, "bands": PackedVector2Array([Vector2(0.72, 0.022), Vector2(0.64, 0.022), Vector2(0.54, 0.05), Vector2(0.44, 0.022)])})))
+		homeware("mixingbowl_blue" if blue else "mixingbowl", {"paint": Color(0.48, 0.6, 0.68) if blue else Color(0.79, 0.62, 0.42), "trim": Color(0.93, 0.89, 0.8), "inner": Color(0.92, 0.88, 0.79), "under": Color(0.72, 0.55, 0.4), "speck": Color(0.42, 0.28, 0.18), "speckle": 0.45, "bare_below": 0.05, "wear": 1.0, "mottle": 0.06, "rough": 0.22, "bands": PackedVector2Array([Vector2(0.72, 0.022), Vector2(0.64, 0.022), Vector2(0.54, 0.05), Vector2(0.44, 0.022)])})))
 	return root
 
 
@@ -823,9 +840,7 @@ static func recipe_card(title: String, lines: PackedStringArray, foot: String) -
 			return Vector3((u - 0.5) * CARD.x, v * CARD.y, -0.02 + 0.04 * pow((u - 0.5) * 2.0, 2.0) + 0.1 * corner * corner),
 			func(_u: float, _v: float) -> Color: return Color.WHITE, func(u: float, v: float) -> Vector2: return Vector2(u, 1.0 - v), true)
 		return out.to_mesh()), paper))
-	var top: Label3D = flat_words(title, 0.19, PENCIL, PaperSlip.hand())
-	top.width = (CARD.x - 0.16) / top.pixel_size
-	top.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var top: Label3D = flat_words(title, 0.19 * minf(1.0, 12.5 / float(title.length())), PENCIL, PaperSlip.hand())
 	top.position = Vector3(0.0, CARD.y - 0.2, 0.03)
 	sheet.add_child(top)
 	var rule := node(BakeProps.rounded_box(Vector3(1.4, 0.01, 0.004), 0.002), Materials.standard(Color(0.62, 0.36, 0.3), 0.9), Vector3(0.0, CARD.y - 0.37, 0.022))

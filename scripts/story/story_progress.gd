@@ -22,6 +22,9 @@ var care: Dictionary = {}
 var dense: float = 0.0
 ## The recipe picked from the book ("" before that).
 var recipe: StringName = &""
+## What the signature step left for later: "burst" (how far the berries were
+## folded, 0 to 1) and "pattern" (MarblePattern.packed).
+var touches: Dictionary = {}
 ## The cake file of this order ("" before it is baked).
 var cake_id: String = ""
 var coins: int = 0
@@ -50,6 +53,7 @@ func reset() -> void:
 	care.clear()
 	dense = 0.0
 	recipe = &""
+	touches.clear()
 	cake_id = ""
 	coins = 0
 	result.clear()
@@ -166,12 +170,12 @@ func judge(model: CakeModel) -> void:
 	var now: OrderDefinition = order()
 	var happy: bool = now.is_delighted(model)
 	var bonus: int = roundi(float(now.care_bonus) * clampf((total_care() - 0.5) / 0.4, 0.0, 1.0))
-	result = {"delighted": happy, "price": now.price, "care": bonus, "tip": now.tip if happy else 0}
+	result = {"delighted": happy, "price": now.price, "care": bonus, "tip": now.tip if happy else 0, "berries": now.berry_bonus if now.likes_berries(baking(), float(touches.get("burst", 0.0))) else 0}
 	step = &"thanks"
 
 
 func pay() -> int:
-	return int(result.get("price", 0)) + int(result.get("care", 0)) + int(result.get("tip", 0))
+	return int(result.get("price", 0)) + int(result.get("care", 0)) + int(result.get("tip", 0)) + int(result.get("berries", 0))
 
 
 ## Paid and waved goodbye: the next order may come in.
@@ -189,6 +193,7 @@ func close_order() -> void:
 	care.clear()
 	dense = 0.0
 	recipe = &""
+	touches.clear()
 	cake_id = ""
 	result.clear()
 
@@ -219,7 +224,7 @@ func save() -> Error:
 	var care_data: Dictionary = {}
 	for key: StringName in care:
 		care_data[String(key)] = snappedf(float(care[key]), 0.001)
-	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "dense": snappedf(dense, 0.001), "recipe": String(recipe), "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served, "equipment": equipment.map(func(id: StringName) -> String: return String(id)), "using": using}
+	var data := {"version": VERSION, "order": order_index, "order_id": String(order().id) if order() != null else "", "step": String(step), "care": care_data, "dense": snappedf(dense, 0.001), "recipe": String(recipe), "touches": touches, "cake": cake_id, "coins": coins, "sets": sets.map(func(id: StringName) -> String: return String(id)), "result": result, "served": served, "equipment": equipment.map(func(id: StringName) -> String: return String(id)), "using": using}
 	# The new file is whole before the old one makes way.
 	var file := FileAccess.open(path() + ".new", FileAccess.WRITE)
 	if file == null:
@@ -266,6 +271,11 @@ func _take(data: Dictionary) -> bool:
 	recipe = StringName(str(data.get("recipe", "")))
 	if recipe != &"" and StoryContent.recipe(recipe) == null:
 		recipe = &""
+	if data.get("touches") is Dictionary:
+		if data["touches"].get("burst") is float:
+			touches["burst"] = clampf(float(data["touches"]["burst"]), 0.0, 1.0)
+		if data["touches"].get("pattern") is String:
+			touches["pattern"] = data["touches"]["pattern"]
 	cake_id = str(data.get("cake", "")).get_file()
 	coins = maxi(int(data.get("coins", 0)), 0)
 	if data.get("sets") is Array:

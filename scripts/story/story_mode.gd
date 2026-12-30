@@ -19,6 +19,7 @@ var stage: BakingStage
 var _main: Node3D
 var _context: EditorContext
 var _active: bool = false
+var _all_flavours: bool = false
 
 
 func setup(main: Node3D, folder: String) -> void:
@@ -130,6 +131,8 @@ func _show_step(at_once: bool) -> void:
 	ui.show_menu_button(progress.step != &"decorate")
 	stage.recipe = progress.baking()
 	stage.open_recipes = StoryContent.recipes_in(progress.seasons())
+	if _all_flavours:
+		stage.open_recipes.assign(StoryContent.all(&"recipes"))
 	match progress.step:
 		&"choose":
 			_quiet_bakery()
@@ -150,6 +153,7 @@ func _show_step(at_once: bool) -> void:
 		_:
 			ui.card.show_order(order, false, progress.baking())
 			ui.card.visible = true
+			stage.notes = progress.touches.duplicate()
 			stage.notes["dense"] = progress.dense
 			stage.mixer = progress.in_use(&"mixer")
 			stage.start(progress.step, order, at_once)
@@ -200,6 +204,10 @@ func _on_baked(id: StringName, care: float) -> void:
 	progress.care[id] = care
 	if id == &"measure":
 		progress.dense = clampf(float(stage.notes.get("dense", 0.0)), 0.0, 1.0)
+	if id == &"special" or id == &"pour":
+		for each: String in ["burst", "pattern"]:
+			if stage.notes.has(each):
+				progress.touches[each] = stage.notes[each]
 	if id == &"fill" and not _make_cake(progress.order()):
 		return
 	_go_on(id)
@@ -210,7 +218,7 @@ func _make_cake(order: OrderDefinition) -> bool:
 	var store: CakeStore = _main.get("store")
 	store.start_new()
 	var model: CakeModel = _context.model
-	model.replace_all([baked_tier(order, model.new_id(), progress.dense, progress.baking())] as Array[TierData], [] as Array[StrokeData], [] as Array[DecorationData])
+	model.replace_all([baked_tier(order, model.new_id(), progress.dense, progress.baking(), float(progress.touches.get("burst", 0.0)))] as Array[TierData], [] as Array[StrokeData], [] as Array[DecorationData])
 	_context.commands.clear_history()
 	store.current.cake_name = "%s's cake" % StoryContent.customer(order.customer).display_name
 	store.touch()
@@ -222,7 +230,7 @@ func _make_cake(order: OrderDefinition) -> bool:
 
 
 ## The order's cake as it comes from the oven: bare layers with a scrape of cream.
-static func baked_tier(order: OrderDefinition, id: int, dense: float = 0.0, recipe: RecipeDefinition = null) -> TierData:
+static func baked_tier(order: OrderDefinition, id: int, dense: float = 0.0, recipe: RecipeDefinition = null, burst: float = 0.0) -> TierData:
 	if recipe == null:
 		recipe = StoryContent.recipe(order.recipe) if order.recipe != &"" else StoryContent.all(&"recipes")[0] as RecipeDefinition
 	var tier := TierData.new()
@@ -232,7 +240,7 @@ static func baked_tier(order: OrderDefinition, id: int, dense: float = 0.0, reci
 	tier.coated = false
 	tier.coat_color = recipe.filling
 	tier.layers = order.layers
-	tier.sponge = recipe.sponge.darkened(0.05 * dense)
+	tier.sponge = recipe.crumb(burst).darkened(0.05 * dense)
 	tier.filling = recipe.filling
 	tier.flavour = recipe.id
 	return tier
@@ -293,6 +301,22 @@ func _process(_delta: float) -> void:
 		ui.card.modulate.a = 1.0 if (_main.get("hud") as Hud).is_shown() else 0.0
 	else:
 		ui.card.modulate.a = 1.0
+
+
+## While the seasons are not there yet: K in the recipe book opens every flavour
+## (whatever was asked for), and after the last order it brings that customer
+## back. Only when the game is started from the editor.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not _active or not OS.is_debug_build() or not event.is_pressed() or event.is_echo() or (event as InputEventKey).keycode != KEY_K:
+		return
+	if progress.is_finished():
+		progress.order_index = StoryContent.all(&"orders").size() - 1
+		progress.step = &"choose"
+		ui.hide_all()
+		_show_step(false)
+	elif progress.step == &"choose":
+		_all_flavours = true
+		ui.book.open_everything()
 
 
 func _ask_hand_over() -> void:

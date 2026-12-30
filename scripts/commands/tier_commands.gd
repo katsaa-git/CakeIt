@@ -141,7 +141,7 @@ class FlavourTier extends CakeCommand:
 	func _init(tier: TierData, recipe: RecipeDefinition) -> void:
 		tier_id = tier.id
 		before = [tier.flavour, tier.sponge, tier.filling]
-		after = [recipe.id, recipe.sponge, recipe.filling] if recipe != null else [&"", TierData.PLAIN_SPONGE, TierData.PLAIN_FILLING]
+		after = [recipe.id, recipe.crumb(), recipe.filling] if recipe != null else [&"", TierData.PLAIN_SPONGE, TierData.PLAIN_FILLING]
 		label = "Cake flavour"
 
 	func execute(model: CakeModel) -> void:
